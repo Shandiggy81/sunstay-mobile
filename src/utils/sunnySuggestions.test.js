@@ -148,6 +148,14 @@ describe('forecastSummary', () => {
         assert.ok(s.hours.length <= 12);
         assert.equal(forecastSummary(null, null), null);
     });
+
+    it("carries the top bar's rain verdict as rainNow, only while it says rain", () => {
+        const f = forecast();
+        assert.equal('rainNow' in forecastSummary(f, weather(), { now: NOW }), false);
+        const withRain = (rain) => forecastSummary({ ...f, now: { ...f.now, rain } }, weather(), { now: NOW }).rainNow;
+        assert.equal(withRain('likely'), 'rain likely');
+        assert.equal(withRain('raining'), 'raining');
+    });
 });
 
 describe('topTags', () => {

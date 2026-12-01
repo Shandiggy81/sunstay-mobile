@@ -24,8 +24,9 @@ describe('sunnyWeatherLine', () => {
         assert.equal(sunnyWeatherLine(gale), 'Melbourne now: 16°, mostly clear, very windy');
     });
 
-    it('says raining instead of the cloud', () => {
+    it('says raining or rain likely instead of the cloud, as the home sheet does', () => {
         assert.equal(sunnyWeatherLine(rain), 'Melbourne now: 12°, raining, breezy');
+        assert.equal(sunnyWeatherLine({ ...evening, precipProbability: 55 }), 'Melbourne now: 16°, rain likely, light breeze');
     });
 
     it('leaves out what it does not know', () => {
@@ -47,7 +48,8 @@ describe('sunnyGreeting', () => {
     });
 
     it('keeps the advice for rain, high UV and strong wind', () => {
-        assert.equal(sunnyGreeting(rain), "G'day! I'm Sunny. With rain about, I'd pick somewhere cosy and covered. What are you after?");
+        assert.equal(sunnyGreeting(rain), "G'day! I'm Sunny. It's raining, so I'd pick somewhere cosy and covered. What are you after?");
+        assert.equal(sunnyGreeting({ ...evening, precipProbability: 55 }), "G'day! I'm Sunny. Rain is likely, so I'd pick somewhere cosy and covered. What are you after?");
         assert.equal(sunnyGreeting(highUv), "G'day! I'm Sunny. UV is at 9 right now, so I'd pick shade or cover. What are you after?");
         assert.equal(sunnyGreeting(gale), "G'day! I'm Sunny. It's windy out there, so I'd pick somewhere sheltered. What are you after?");
     });

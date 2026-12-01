@@ -24,7 +24,7 @@ import { venueIcon } from '../utils/clayIcons';
 import { sunnyFocusVenues } from '../utils/venueAmenities';
 import { sunnyWarmthAnswer } from '../utils/sunnyWarmth';
 import { venuesNamedInText, withNamedVenues } from '../utils/venueNameMatch.js';
-import { venueSunForecast } from '../utils/venueSun';
+import { citySkyNow, venueSunForecast } from '../utils/venueSun';
 import {
   BRUCEY_LINE,
   isDogIntent,
@@ -138,13 +138,15 @@ const ChatWidget = ({
     onFindIndoor,
     onFindWindSheltered,
   };
-  const liveWeather = readChatWeather(weather);
-  const greeting = sunnyGreeting(weather);
-  const weatherLine = sunnyWeatherLine(weather);
+  // The top bar's sky-now verdict, read once so the greeting, line and chips agree on rain.
+  const sky = citySkyNow(weather);
+  const liveWeather = readChatWeather(weather, { sky });
+  const greeting = sunnyGreeting(weather, { sky });
+  const weatherLine = sunnyWeatherLine(weather, { sky });
   const avatar = CHAT_AVATARS[resolveChatAvatarKind(weather)];
   const reducedMotion = useReducedMotion();
   // Every chip: the first SUNNY_CHIPS_SHOWN are shown, and all of them answer when typed.
-  const quickReplies = buildQuickReplies(weather, melbourneHourNow());
+  const quickReplies = buildQuickReplies(weather, melbourneHourNow(), { sky });
   const { byId, todMinutes } = useMicroclimateState();
   const { setTodMinutes } = useMicroclimateActions();
   const { calculateSunScore } = useWeather();

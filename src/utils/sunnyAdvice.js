@@ -4,9 +4,12 @@
  * Reads the same normalised weather as the header (via headerWeatherSummary),
  * so the temperature Sunny quotes is always the one the header shows. When live
  * weather is unavailable Sunny says so instead of inventing a reading.
+ * Rain is the header's verdict too (citySkyNow): "raining" only with rain in
+ * the current reading, otherwise "rain likely".
  */
-import { headerWeatherSummary, rainChancePercent } from './headerWeatherSummary.js';
+import { headerWeatherSummary } from './headerWeatherSummary.js';
 import { presentWind } from './presentWind.js';
+import { citySkyNow } from './venueSun.js';
 
 function finite(value) {
     if (value == null || value === '') return null;
@@ -16,10 +19,10 @@ function finite(value) {
 
 /**
  * @param {object|null} weather OpenWeather-shaped weather from WeatherContext.
- * @param {{ proTip?: string|null }} [options]
+ * @param {{ proTip?: string|null, now?: Date }} [options]
  * @returns {{ text: string, basis: 'tip'|'loading'|'unavailable'|'live' }}
  */
-export function sunnyAdvice(weather, { proTip = null } = {}) {
+export function sunnyAdvice(weather, { proTip = null, now = new Date() } = {}) {
     const tip = typeof proTip === 'string' ? proTip.trim() : '';
     if (tip) return { text: `Pro tip: ${tip}`, basis: 'tip' };
 
@@ -33,7 +36,7 @@ export function sunnyAdvice(weather, { proTip = null } = {}) {
     }
 
     const windView = presentWind(weather);
-    const summary = headerWeatherSummary(weather, { windView });
+    const summary = headerWeatherSummary(weather, { windView, now });
     const temp = finite(weather.main?.temp);
     if (temp == null) {
         return { text: "I can't read the temperature right now. Check the header for conditions.", basis: 'unavailable' };
@@ -47,17 +50,20 @@ export function sunnyAdvice(weather, { proTip = null } = {}) {
     const sky = String(weather.weather?.[0]?.description || condition).toLowerCase();
     const cloud = finite(weather.clouds?.all);
     const wind = windView.speedKmh;
-    const rain = rainChancePercent(weather);
+    const rain = citySkyNow(weather, { now })?.rain ?? null;
     const rounded = Math.round(temp);
     // Same day/night signal the header uses for its moon icon, so Sunny never
     // promises sun after sunset.
     const isNight = weather.isDay === false;
+    const cosy = `A cosy spot with heaters suits ${isNight ? 'tonight' : 'today'}.`;
 
     let text;
-    if (condition.includes('thunder')) {
+    if (rain === 'raining' && condition.includes('thunder')) {
         text = `${shown} with storms about. Best to stay undercover.`;
-    } else if (condition.includes('rain') || condition.includes('drizzle') || rain >= 60) {
-        text = `${shown} and wet. A cosy spot with heaters suits ${isNight ? 'tonight' : 'today'}.`;
+    } else if (rain === 'raining') {
+        text = `${shown} and raining. ${cosy}`;
+    } else if (rain === 'likely') {
+        text = `${shown} with rain likely. ${cosy}`;
     } else if (wind != null && wind >= 30) {
         text = `${shown} but windy. Look for wind-sheltered spots.`;
     } else if (rounded >= 32) {

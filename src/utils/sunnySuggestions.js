@@ -6,6 +6,7 @@
 
 import { normaliseTag } from './venueOfferings.js';
 import { formatHour } from './sunForecastState.js';
+import { rainClauseWord, skyNow } from './skyNow.js';
 import { venueSubtitle } from './venueSubtitle.js';
 
 export const MAX_SUGGESTIONS = 3;
@@ -149,6 +150,8 @@ const KIND_WORD = Object.freeze({ sun: 'sun', cloud: 'cloud', rain: 'rain', nigh
  * Compact forecast for the rest of today, e.g.
  * { sunrise: '6:38am', sunset: '7:36pm', now: 'cloud', sunLeftMin: 0, nextSun: '5pm',
  *   hours: ['2pm cloud 13° 2%', …] }
+ * While the top bar's verdict (skyNow.js) says rain it also has `rainNow`:
+ * 'raining' with rain in the current reading, otherwise 'rain likely'.
  *
  * @param {object|null} forecast deriveSunForecast() result
  * @param {object|null} weather WeatherContext weather (for temperature and rain chance)
@@ -173,10 +176,12 @@ export function forecastSummary(forecast, weather, { maxHours = 12, now = new Da
             hours.push(parts.join(' '));
         }
     }
+    const rain = skyNow(forecast)?.rain;
     return {
         sunrise: formatHour(forecast.sunriseHour),
         sunset: formatHour(forecast.sunsetHour),
         now: KIND_WORD[forecast.now?.kind] ?? 'unknown',
+        ...(rain ? { rainNow: rainClauseWord(rain) } : {}),
         sunLeftMin: forecast.sunMinutesLeft ?? null,
         nextSun: forecast.nextSunHour != null ? formatHour(forecast.nextSunHour) : null,
         hours,
