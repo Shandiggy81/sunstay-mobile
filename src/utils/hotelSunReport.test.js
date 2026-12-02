@@ -261,3 +261,15 @@ describe('hotel Sun report recommendation windows', () => {
     assert.ok(buildHotelSunReport(hotel([]), { date: DATE }).summary.every(({ windows }) => Array.isArray(windows) && windows.length === 0));
   });
 });
+
+describe('buildHotelSunReport day lanes', () => {
+    it("gives each side today's sun windows and the report today's sunrise, for the side lanes", () => {
+        const venue = { lat: -37.8136, lng: 144.9631, roomTypes: [{ id: 'n', name: 'North side', orientation: 0 }, { id: 'e', name: 'East side', orientation: 90 }] };
+        const report = buildHotelSunReport(venue, { date: '2026-10-19' });
+        assert.ok(report.sunrise instanceof Date && report.sunset instanceof Date && report.sunrise < report.sunset);
+        for (const room of report.rooms) {
+            const day = calculateBalconySunDay({ lat: venue.lat, lng: venue.lng, facing: room.id === 'n' ? 0 : 90, obstructions: [], overhang: null, date: '2026-10-19' });
+            assert.deepEqual(room.windows.map(w => [w.start.getTime(), w.end.getTime()]), day.windows.map(w => [w.start.getTime(), w.end.getTime()]));
+        }
+    });
+});

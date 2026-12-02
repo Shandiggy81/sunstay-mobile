@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compassArcPath, compassPointAt, sunCompassView, sideWind } from './sunCompass.js';
+import { compassArcPath, compassPointAt, sidesWindLine, sunCompassView, sideWind } from './sunCompass.js';
 import { calculateBalconySunDay } from './balconySunEngine.js';
 
 const venue = { lat: -37.8136, lng: 144.9631 };
@@ -118,4 +118,46 @@ test('another date has no "now", so the sky leaves it alone', () => {
     assert.equal(view.live, false);
     assert.equal(view.blocked, false);
     assert.ok(view.sides.every(entry => entry.status === 'Gets direct sun' || entry.status === 'No direct sun'));
+});
+
+test('each side carries its windows and a day lane, all on one axis with now marked', () => {
+    const view = sunCompassView({ rooms, venue, now: MORNING });
+    assert.deepEqual(view.lane.axis, { start: 6, end: 21 });
+    assert.deepEqual(view.lane.ticks.map(tick => tick.label), ['6am', '9am', '12pm', '3pm', '6pm', '9pm']);
+    assert.deepEqual(view.lane.now, { left: 33.33 });
+    assert.equal(view.nowLabel, 'Now');
+    for (const room of rooms) {
+        const entry = side(view, room.id);
+        const day = calculateBalconySunDay({ ...venue, facing: room.orientation, obstructions: [], overhang: null, date: '2026-10-19' });
+        assert.deepEqual(entry.windows.map(w => [w.start.getTime(), w.end.getTime()]), day.windows.map(w => [w.start.getTime(), w.end.getTime()]));
+        assert.deepEqual(entry.lane.axis, view.lane.axis);
+        assert.deepEqual(entry.lane.now, view.lane.now);
+        assert.equal(entry.lane.segments.length, day.windows.length);
+        assert.ok(entry.lane.segments.every(segment => segment.tone === 'sun'));
+    }
+});
+
+test('under rain the lanes turn pale and the pill says so; another date has neither now nor a pill', () => {
+    const rainy = sunCompassView({ rooms, venue, now: MORNING, sky: { blocksSun: true, rain: 'raining', kind: 'rain' } });
+    assert.equal(rainy.nowLabel, 'Now · raining');
+    assert.ok(rainy.sides.flatMap(entry => entry.lane.segments).every(segment => segment.tone === 'clear-sky'));
+    const likely = sunCompassView({ rooms, venue, now: MORNING, sky: { blocksSun: true, rain: 'likely', kind: 'rain' } });
+    assert.equal(likely.nowLabel, 'Now · rain likely');
+    const later = sunCompassView({ rooms, venue, now: MORNING, date: '2026-12-01', sky: { blocksSun: true, rain: 'raining', kind: 'rain' } });
+    assert.equal(later.nowLabel, null);
+    assert.equal(later.lane.now, null);
+    assert.ok(later.sides.flatMap(entry => entry.lane.segments).every(segment => segment.tone === 'sun'));
+});
+
+test('one wind line names the sheltered and facing sides', () => {
+    const view = sunCompassView({ rooms, venue, now: MORNING });
+    assert.equal(sidesWindLine(view.sides, { from: 180, kmh: 7.2 }),
+        'Wind from the south, 7 km/h in the open. Going by the way each side faces, the north side is sheltered and the south side faces it.');
+    assert.equal(sidesWindLine(view.sides, { from: 45 }),
+        'Wind from the north-east. Going by the way each side faces, the south side and the west side are sheltered and the north side and the east side face it.');
+    const pair = [{ title: 'Deluxe King', bearing: 0 }, { title: 'South side', bearing: 180 }];
+    assert.equal(sidesWindLine(pair, { from: 90, kmh: 12 }), 'Wind from the east, 12 km/h in the open. Every side sits side-on to it.');
+    assert.equal(sidesWindLine(pair, { from: 175 }), 'Wind from the south. Going by the way each side faces, Deluxe King is sheltered and the south side faces it.');
+    assert.equal(sidesWindLine(pair, { from: null, kmh: 12 }), null);
+    assert.equal(sidesWindLine([], { from: 90 }), null);
 });

@@ -87,3 +87,8 @@ test('call-outs next to "Now" never overlap it', () => {
     assert.equal(chart.callouts[0].text, 'Now · 9.7h');
     assert.ok(!chart.callouts.some(c => c.label === 'Oct'), 'the Oct peak next to Now loses its label');
 });
+
+test('each month carries its initial, so twelve labels fit a 320px phone', () => {
+    const chart = yearSunChart(monthly, { currentMonth: 10 });
+    assert.deepEqual(chart.points.map(point => point.initial).join(''), 'JFMAMJJASOND');
+});

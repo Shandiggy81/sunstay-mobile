@@ -57,7 +57,8 @@ export function yearSunChart(monthly, { currentMonth = null, maxHours: sharedMax
     const column = width / months.length;
     const yFor = hours => top + (1 - Math.max(0, hours) / maxHours) * (height - top - bottom);
     const points = months.map((m, i) => ({
-        month: m.month, label: m.label, hours: m.hours,
+        // `initial` ("J", "F", …) keeps twelve month labels apart on a 320px phone.
+        month: m.month, label: m.label, initial: String(m.label ?? '').charAt(0), hours: m.hours,
         x: column * (i + 0.5), y: yFor(m.hours),
         xPercent: Math.round(((i + 0.5) / months.length) * 1000) / 10,
         yPercent: Math.round((yFor(m.hours) / height) * 1000) / 10,
