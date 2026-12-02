@@ -10,6 +10,7 @@ const melbourne = (hour, minute = 0) => new Date(Date.UTC(2026, 9, 18, hour + 13
 // Buildings everywhere except the north (330°–30°): a short midday window.
 const HORIZON = Array.from({ length: 36 }, (_, i) => (i >= 33 || i < 3 ? 0 : 75));
 const VENUE = 'Wonderland Bar';
+const STAY = 'Pullman Melbourne City Centre';
 
 function forecastWith(change) {
   const copy = structuredClone(weather);
@@ -224,7 +225,50 @@ test('after dark the verdict says so and offers no times; building shade shows i
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('list rows carry the strip in miniature, and a stay opens with one side and the wind by side', async ({ page, baseURL }) => {
+async function openStay(page) {
+  const list = page.locator('.ss-mobile-sheet');
+  await list.getByRole('button', { name: 'Stays', exact: true }).tap();
+  const search = page.getByRole('combobox', { name: 'Search venues', exact: true });
+  await search.fill(STAY);
+  await search.press('Enter');
+  await list.getByRole('button', { name: /^Venue: / }).filter({ hasText: STAY }).first().tap();
+  const card = page.getByRole('article', { name: STAY, exact: true });
+  await expect(card.locator('[data-sun-compass]')).toBeVisible();
+  return card;
+}
+
+async function expectStayPhoneReady(page, card) {
+  const measurements = await card.evaluate(element => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const smallText = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (!range.getClientRects().length) continue;
+      const fontSize = parseFloat(getComputedStyle(node.parentElement).fontSize);
+      if (fontSize < 12) smallText.push({ text: node.textContent.trim(), fontSize });
+    }
+    return { width: element.scrollWidth, smallText };
+  });
+  expect(measurements.smallText, 'Rendered stay card text must be at least 12px').toEqual([]);
+  expect(measurements.width).toBeLessThanOrEqual(page.viewportSize().width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+}
+
+async function attachStayLanesScreenshot(page, card, testInfo, weatherLabel) {
+  await expect(card).toHaveCSS('transform', 'none');
+  await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
+  const compass = card.locator('[data-sun-compass]');
+  await positionInVenueCard(compass, 0.41);
+  await expect(compass).toBeInViewport({ ratio: 0.99 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const shot = testInfo.outputPath(`stay-lanes-${weatherLabel}-390.png`);
+  await page.screenshot({ path: shot, animations: 'disabled' });
+  await testInfo.attach(`${STAY} lanes, ${weatherLabel}, 390×844`, { path: shot, contentType: 'image/png' });
+}
+
+test('list rows carry the strip in miniature, and a stay shows a day lane for each side', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11));
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   const rows = page.locator('.ss-mobile-sheet').getByRole('button', { name: /^Venue: / });
@@ -235,14 +279,20 @@ test('list rows carry the strip in miniature, and a stay opens with one side and
   await expect(strip).toHaveAttribute('aria-hidden', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  await page.goto('/?venue=dv-melb-stay-01');
-  const card = page.getByRole('article');
+  const card = await openStay(page);
   const compass = card.locator('[data-sun-compass]');
-  await expect(compass).toBeVisible();
-  // Four sides, each with how it sits to today's wind.
-  await expect(compass.locator('[data-side-wind]')).toHaveCount(4);
-  await expect(compass.locator('[data-side-wind="sheltered"]')).toHaveCount(1);
-  await expect(compass.locator('[data-side-wind="facing"]')).toHaveCount(1);
+  const sideRows = compass.locator('[data-side-row]');
+  await expect(sideRows).toHaveCount(4);
+  for (const row of await sideRows.all()) {
+    const lane = row.locator('[data-side-lane]');
+    await expect(lane).toHaveAttribute('aria-hidden', 'true');
+    await expect(lane.locator('[data-side-now]')).toHaveCount(1);
+  }
+  await expect(compass.locator('[data-tone="sun"]').first()).toBeVisible();
+  await expect(compass.locator('[data-side-now-pill]')).toHaveText('Now');
+  await expect(compass.getByText(/Going by the way each side faces/)).toBeVisible();
+  await expectStayPhoneReady(page, card);
+  await attachStayLanesScreenshot(page, card, testInfo, 'clear');
   // Only the sunniest side is open in full until the guest asks for the rest.
   const more = card.getByRole('button', { name: /^Show all 4 sides in full$/ });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -252,4 +302,29 @@ test('list rows carry the strip in miniature, and a stay opens with one side and
   await expect(sideCards).toHaveCount(4);
   await expect(card.getByRole('button', { name: 'Show the sunniest only', exact: true })).toHaveAttribute('aria-expanded', 'true');
   expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('stay lanes show clear-sky sun in the rain', async ({ page, baseURL }, testInfo) => {
+  const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
+  await page.getByRole('button', { name: /Show venue list$/ }).click();
+  const card = await openStay(page);
+  const compass = card.locator('[data-sun-compass]');
+  await expect(compass.locator('[data-side-now-pill]')).toHaveText('Now · raining');
+  await expect(compass.locator('[data-tone="clear-sky"]').first()).toBeVisible();
+  await expect(compass.locator('[data-tone="sun"]')).toHaveCount(0);
+  await attachStayLanesScreenshot(page, card, testInfo, 'rain');
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test.describe('stay lanes at 320×568', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('stay card text is readable and the layout fits', async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(11));
+    await page.getByRole('button', { name: /Show venue list$/ }).click();
+    const card = await openStay(page);
+    await expect(card.locator('[data-side-lane]')).toHaveCount(4);
+    await expectStayPhoneReady(page, card);
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
 });

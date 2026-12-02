@@ -4,7 +4,7 @@ import { FAKE_SUPABASE_URL } from './fixtures/supabase.js';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('sun report puts best sides first and keeps year and season details accessible', async ({ page, baseURL }) => {
+async function openReport(page, baseURL) {
   const errors = [];
   let realSupabaseRequests = 0;
   page.on('pageerror', error => errors.push(error.message));
@@ -25,6 +25,44 @@ test('sun report puts best sides first and keeps year and season details accessi
   await page.goto('/?report=dv-melb-stay-01');
   const report = page.getByRole('dialog', { name: 'Pullman Melbourne City Centre', exact: true });
   await expect(report.getByRole('heading', { level: 1, name: 'Pullman Melbourne City Centre', exact: true })).toBeVisible();
+  return { report, errors, realSupabaseRequests: () => realSupabaseRequests };
+}
+
+async function expectReportPhoneReady(page, report) {
+  const smallText = await report.evaluate(element => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const failures = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (!range.getClientRects().length) continue;
+      const fontSize = parseFloat(getComputedStyle(node.parentElement).fontSize);
+      if (fontSize < 12) failures.push({ text: node.textContent.trim(), fontSize });
+    }
+    return failures;
+  });
+  expect(smallText, 'Rendered report text must be at least 12px').toEqual([]);
+  const { width } = page.viewportSize();
+  expect(await report.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+async function attachReportScreenshot(page, report, testInfo) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await report.evaluate(element => {
+    const toolbar = element.querySelector('.ss-sun-report__toolbar');
+    const sides = element.querySelector('.ss-sun-report__sides');
+    const top = sides.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
+    element.scrollTo({ top: top - toolbar.offsetHeight - 12, behavior: 'instant' });
+  });
+  const shot = testInfo.outputPath('sun-report-side-open-390.png');
+  await page.screenshot({ path: shot, animations: 'disabled' });
+  await testInfo.attach('Sun report with one side open, 390×844', { path: shot, contentType: 'image/png' });
+}
+
+test('sun report puts best sides first and keeps year and season details accessible', async ({ page, baseURL }, testInfo) => {
+  const { report, errors, realSupabaseRequests } = await openReport(page, baseURL);
   const back = report.getByRole('button', { name: 'Back', exact: true });
   await expect(back).toBeFocused();
   await expect(page.locator('#root')).toHaveJSProperty('inert', true);
@@ -47,12 +85,45 @@ test('sun report puts best sides first and keeps year and season details accessi
   await expect(report.locator('.ss-sun-report__footer')).toContainText('less than half of that time of day');
 
   const sides = report.locator('.ss-sun-report__side-toggle');
+  const expectedSides = [
+    ['North side', '9:52am to 5:19pm and 6:34 to 7:11pm'],
+    ['East side', '8:35am to 1:48pm'],
+    ['West side', '1:47 to 2:45pm'],
+    ['South side', 'No direct sun on a clear day'],
+  ];
+  await expect(sides).toHaveCount(expectedSides.length);
+  await expect(report.locator('[data-side-ticks]')).toHaveCount(1);
+  for (const [index, [name, times]] of expectedSides.entries()) {
+    const toggle = sides.nth(index);
+    const lane = toggle.locator('[data-side-lane]');
+    await expect(lane).toHaveAttribute('aria-hidden', 'true');
+    await expect(lane.locator('[data-side-now]')).toHaveCount(0);
+    await expect(toggle.locator('.ss-sun-report__side-times')).toHaveText(times);
+    await expect(toggle).toHaveAccessibleName(new RegExp(`^${name} `));
+  }
   await expect(sides.first()).toHaveAttribute('aria-expanded', 'true');
   const firstPanelId = await sides.first().getAttribute('aria-controls');
   const firstPanel = report.locator(`[id="${firstPanelId}"]`);
+  const year = firstPanel.locator('.ss-year-chart');
+  await expect(year.locator('.ss-year-chart__sun')).toHaveCount(0);
+  await expect(year.locator('.ss-year-chart__now-label')).toHaveText('Now · 7.9h');
+  const months = year.locator('.ss-year-chart__month');
+  await expect(months).toHaveText('J F M A M J J A S O N D'.split(' '));
+  await expect(months.nth(9)).toHaveAttribute('aria-label', /^October:/);
   const table = firstPanel.getByRole('table');
   await expect(table.getByRole('columnheader', { name: 'Summer · 15 Jan', exact: true })).toBeVisible();
   await expect(table.getByRole('columnheader', { name: 'Winter · 15 Jul', exact: true })).toBeVisible();
+  for (const [status, label, background] of [
+    ['sun', 'Sun', 'rgb(245, 158, 11)'],
+    ['some', 'Some sun', 'rgb(253, 230, 138)'],
+    ['shade', 'Shade', 'rgb(226, 232, 240)'],
+  ]) {
+    const capsule = table.locator(`td .ss-sun-report__season-status--${status}`).first();
+    await expect(capsule).toHaveText(label);
+    await expect(capsule).toHaveCSS('height', '28px');
+    await expect(capsule).toHaveCSS('background-color', background);
+    await expect(capsule.locator('img')).toHaveCount(0);
+  }
 
   const second = sides.nth(1);
   await expect(second).toHaveAttribute('aria-expanded', 'false');
@@ -63,22 +134,10 @@ test('sun report puts best sides first and keeps year and season details accessi
   await expect(second).toHaveAttribute('aria-expanded', 'true');
   await expect(secondPanel).toBeVisible();
 
-  const smallText = await report.evaluate(element => {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const failures = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent.trim()) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      if (!range.getClientRects().length) continue;
-      const fontSize = parseFloat(getComputedStyle(node.parentElement).fontSize);
-      if (fontSize < 12) failures.push({ text: node.textContent.trim(), fontSize });
-    }
-    return failures;
-  });
-  expect(smallText, 'Rendered report text must be at least 12px').toEqual([]);
-  expect(await report.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expectReportPhoneReady(page, report);
+  await sides.first().tap();
+  await expect(sides.locator('xpath=self::*[@aria-expanded="true"]')).toHaveCount(1);
+  await attachReportScreenshot(page, report, testInfo);
 
   // Closed disclosures must still be present in a printed report.
   const panels = report.locator('.ss-sun-report__side-panel');
@@ -91,6 +150,18 @@ test('sun report puts best sides first and keeps year and season details accessi
   await page.keyboard.press('Escape');
   await expect(report).toBeHidden();
   await expect(page.locator('#root')).toHaveJSProperty('inert', false);
-  expect(realSupabaseRequests, 'No request to a real Supabase project').toBe(0);
+  expect(realSupabaseRequests(), 'No request to a real Supabase project').toBe(0);
   expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test.describe('sun report at 320×568', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('report text is readable and the layout fits with a side open', async ({ page, baseURL }) => {
+    const { report, errors } = await openReport(page, baseURL);
+    await expect(report.locator('.ss-sun-report__side-toggle [data-side-lane]')).toHaveCount(4);
+    await expect(report.locator('.ss-year-chart__now-label').first()).toBeVisible();
+    await expectReportPhoneReady(page, report);
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
 });

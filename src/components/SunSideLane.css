@@ -1,0 +1,19 @@
+.ss-sun-side-lane {
+    display: block;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+.ss-sun-side-lane__track { display: block; position: relative; height: 12px; overflow: hidden; border-radius: var(--radius-pill); background: #e2e8f0; }
+.ss-sun-side-lane__night, .ss-sun-side-lane__segment { position: absolute; inset-block: 0; }
+.ss-sun-side-lane__night { background: #334155; }
+.ss-sun-side-lane__segment { border-radius: var(--radius-pill); background: var(--color-accent); }
+.ss-sun-side-lane__segment[data-tone='clear-sky'] { background: #fde68a; }
+.ss-sun-side-lane__now { position: absolute; top: -4px; width: 2px; height: 20px; background: var(--color-ink); transform: translateX(-50%); }
+
+.ss-sun-lane-ticks { position: relative; height: 16px; color: #475569; font-size: var(--text-caption); font-weight: 600; line-height: 16px; white-space: nowrap; }
+.ss-sun-lane-ticks > span { position: absolute; transform: translateX(-50%); }
+.ss-sun-lane-ticks > span:first-child { transform: none; }
+.ss-sun-lane-ticks > span:last-child:not(:first-child) { transform: translateX(-100%); }
