@@ -24,3 +24,14 @@ test('missing parts do not produce dangling separators or invented claims', () =
     assert.equal(listRowSunLine({ rowSunLine: null, sunText: 'Now: ', windText: '' }), null);
     assert.equal(listRowSunLine({ sunText: 0, windText: {} }), null);
 });
+test('a row whose badge says rain leaves the rain word out of its line, so it says it once', () => {
+    assert.equal(listRowSunLine({ sunText: 'Rain · no more sun today', windText: 'Calm', rainInBadge: true }), 'No more sun today · Calm');
+    assert.equal(listRowSunLine({ sunText: 'Rain likely · sun from 3pm', windText: 'Light wind', rainInBadge: true }), 'Sun from 3pm · Light wind');
+    assert.equal(listRowSunLine({ sunText: 'Now: Rain likely · sun from 3pm', rainInBadge: true }), 'Sun from 3pm');
+    // No rain badge (a dry hour on the time control): the line keeps its word.
+    assert.equal(listRowSunLine({ sunText: 'Rain likely · sun from 3pm', windText: 'Calm' }), 'Rain likely · sun from 3pm · Calm');
+    // Lines without a rain word are untouched: a café's clear-day hours, or sun now with rain picked later.
+    assert.equal(listRowSunLine({ rowSunLine: '4h 59m sun today', windText: 'Calm', rainInBadge: true }), '4h 59m sun today · Calm');
+    assert.equal(listRowSunLine({ sunText: 'Sunny until 1pm', windText: 'Calm', rainInBadge: true }), 'Sunny until 1pm · Calm');
+    assert.equal(listRowSunLine({ sunText: 'Rain · no more sun today', openSkyHidden: true, rainInBadge: true }), null);
+});

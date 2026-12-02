@@ -41,10 +41,29 @@ export const DIRECT_SUN_FRACTION = 0.5;
  */
 export function forecastKindAt(forecast, minutes) {
   if (!forecast?.hours) return null;
-  const hour = Number.isFinite(minutes)
+  return forecast.hours[hourAt(forecast, minutes)]?.kind ?? null;
+}
+
+/**
+ * Rain at the hour of `minutes` (or now), in the sky-now verdict's words
+ * (skyNow.js): 'raining' only for the current hour with rain in the reading.
+ * Any other rainy hour, with a dry reading or later on the time control, is a
+ * forecast, so 'likely'. Null when that hour isn't rain.
+ *
+ * @param {ReturnType<import('./sunForecastState.js').deriveSunForecast>|null} forecast
+ * @param {number|null} minutes
+ * @returns {'raining'|'likely'|null}
+ */
+export function rainAt(forecast, minutes) {
+  if (forecastKindAt(forecast, minutes) !== 'rain') return null;
+  const currentHour = hourAt(forecast, minutes) === Math.floor(forecast.nowHour);
+  return currentHour && forecast.now?.rain === 'raining' ? 'raining' : 'likely';
+}
+
+function hourAt(forecast, minutes) {
+  return Number.isFinite(minutes)
     ? Math.floor((((Math.round(minutes) % 1440) + 1440) % 1440) / 60)
     : Math.floor(forecast.nowHour);
-  return forecast.hours[hour]?.kind ?? null;
 }
 
 /**

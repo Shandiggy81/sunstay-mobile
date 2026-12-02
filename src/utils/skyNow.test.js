@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { rainClauseWord, rainListWord, rainNowText, skyLeadSentence, skyNow, skyPillWord } from './skyNow.js';
+import { rainBadge, rainClauseWord, rainListWord, rainNowText, skyLeadSentence, skyNow, skyPillWord, withoutRainWord } from './skyNow.js';
 import { citySkyNow, listSunStatus, MELBOURNE_CBD, sunSentence, venueSunForecast } from './venueSun.js';
+import { rainAt } from './venueFilters.js';
+import { listRowSunLine } from './listRowSunLine.js';
+import { nameContainsLabel } from './labelInName.js';
 import { headerWeatherSummary } from './headerWeatherSummary.js';
 import { homeConditions } from './homeConditions.js';
 import { homeSheetClause, mapHomeSummary } from './mapHomeSummary.js';
@@ -63,6 +66,27 @@ describe('skyNow', () => {
         assert.equal(rainListWord(null), 'Rain likely');
         assert.equal(rainClauseWord('raining'), 'raining');
         assert.equal(rainClauseWord('likely'), 'rain likely');
+    });
+
+    it('takes the rain word off a list status whose row badge already says it', () => {
+        assert.equal(withoutRainWord('Rain · no more sun today'), 'No more sun today');
+        assert.equal(withoutRainWord('Rain likely · sun from 3pm'), 'Sun from 3pm');
+        assert.equal(withoutRainWord('Cloudy · sun from 3pm'), 'Cloudy · sun from 3pm');
+        assert.equal(withoutRainWord('Sunny until 1pm'), 'Sunny until 1pm');
+        assert.equal(withoutRainWord('4h 59m sun today'), '4h 59m sun today');
+        assert.equal(withoutRainWord(''), '');
+        assert.equal(withoutRainWord(null), null);
+    });
+
+    it('words the rain badge by the verdict, with the shown word in its title', () => {
+        assert.deepEqual(rainBadge('raining'), { word: 'Rain', title: 'Rain: no direct sun' });
+        assert.deepEqual(rainBadge('likely'), { word: 'Likely', title: 'Rain likely: no direct sun' });
+        assert.equal(rainBadge(null).word, 'Likely', 'never "Rain" without rain in the reading');
+        // Label in Name (WCAG 2.5.3): a name built from the title says the shown word.
+        for (const rain of ['raining', 'likely']) {
+            const { word, title } = rainBadge(rain);
+            assert.equal(nameContainsLabel(title, word), true, `"${title}" contains "${word}"`);
+        }
     });
 
     it('leads a card sentence and the graph pill with the same sky', () => {
@@ -142,5 +166,27 @@ describe('one sky on every screen', () => {
         assert.doesNotMatch(seen.sheet ?? '', /rain/);
         assert.match(seen.list, /^Sunny/);
         assert.match(seen.tile, /^Sun until/);
+    });
+
+    it('a list row in rain says it once: the badge has the verdict\'s word, the line keeps the sun', () => {
+        const row = (weather, minutes = null) => {
+            const forecast = venueSunForecast({ venue: MELBOURNE_CBD, weather, now: NOW });
+            const rain = rainAt(forecast, minutes);
+            return {
+                badge: rain ? rainBadge(rain).word : null,
+                line: listRowSunLine({ sunText: listSunStatus(forecast).text, windText: 'Calm', rainInBadge: Boolean(rain) }),
+            };
+        };
+        const raining = cityWeather({ slot: { rain: 90, code: 63 }, reading: RAINING_READING });
+        assert.deepEqual(row(cityWeather({ slot: { rain: 95 } })), { badge: 'Likely', line: 'No more sun today · Calm' });
+        assert.deepEqual(row(raining), { badge: 'Rain', line: 'No more sun today · Calm' });
+        assert.deepEqual(row(cityWeather({ slot: { rain: 10, code: 1, cloud: 10 }, reading: { precipitation: 0.3 } })),
+            { badge: 'Rain', line: 'Sun from 4pm · Calm' });
+        // A later rainy hour on the time control is a forecast, even while it rains now.
+        assert.equal(row(raining, 17 * 60).badge, 'Likely');
+        // A dry hour has no rain badge, so the line keeps its own words.
+        const dry = row(cityWeather({ slot: { rain: 5, code: 1, cloud: 10 }, reading: { weather: [{ main: 'Clouds', description: 'mostly clear' }], clouds: { all: 10 } } }));
+        assert.equal(dry.badge, null);
+        assert.match(dry.line, /^Sunny.* · Calm$/);
     });
 });
