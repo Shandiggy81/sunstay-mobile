@@ -6,8 +6,9 @@ import React, { useState, useRef, useCallback, useMemo, useEffect, Suspense, laz
 import { WeatherProvider, useWeather } from './context/WeatherContext';
 import { MicroclimateProvider, useVenueMicroclimate, useMicroclimateActions, useMicroclimateState } from './context/MicroclimateContext';
 import { lookupMicroclimateEntry, markerScoreFromMicroclimate, readMicroclimate } from './utils/microclimate';
-import { forecastKindAt, isVenueInDirectSun, matchesTagFilters } from './utils/venueFilters';
+import { forecastKindAt, isVenueInDirectSun, matchesTagFilters, rainAt } from './utils/venueFilters';
 import { scoreDisplayState } from './utils/scoreDisplay.js';
+import { rainBadge } from './utils/skyNow.js';
 import { liveWarmth, liveWarmthNote } from './utils/venueFeaturePin.js';
 import { readVenueLinkId, resolveVenueLink, venueLinkUrl, venueUrlChange } from './utils/venueLink.js';
 import { isPropertyVenue, isStayVenue, matchesPropertyTypeFilters, PROPERTY_FILTERS } from './utils/propertyTypes';
@@ -227,7 +228,7 @@ const CafeRowSunGraph = memo(function CafeRowSunGraph({ sun }) {
     );
 });
 
-const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMoment, compared, onCompare, compareFull, activeFilters, momentKeys, isHighlighted = false, onVenueHover, horizon = null, isNight = false, isRain = false, liveNote = null, comfort = null }) => {
+const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMoment, compared, onCompare, compareFull, activeFilters, momentKeys, isHighlighted = false, onVenueHover, horizon = null, isNight = false, isRain = false, rainKind = null, liveNote = null, comfort = null }) => {
     // Read from context: the list never passed this prop, so venues without a
     // microclimate profile showed no badge.
     const { calculateSunScore, unavailable: weatherUnavailableFlag, error: weatherError } = useWeather();
@@ -284,12 +285,6 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         nowSliderMinutes: localTimeToSliderMinutes(new Date()),
     })) : null), [rowWind, sunForecast, microEntry, rowTimeZone, todMinutes]);
     const cafeSunLine = cafeSun ? rowSunLine(rowSun) : null;
-    const sunLine = listRowSunLine({
-        rowSunLine: cafeSunLine,
-        sunText: chips.find(chip => chip.key === 'sun')?.text ?? sunStatus.text,
-        windText: chips.find(chip => chip.key === 'wind')?.text,
-        openSkyHidden: cafeSun || Boolean(momentMatch),
-    });
     const hover = (type) => (event) => {
         const wanted = type === 'focus' ? isKeyboardFocus(event.currentTarget) : isHoverPointer(event);
         if (wanted) onVenueHover?.(venue.id, 'enter');
@@ -309,6 +304,7 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         return Number.isFinite(raw) ? Math.round(raw) : null;
     }, [micro, calculateSunScore, venue]);
     const badgeState = scoreDisplayState({ isNight, skyKind: isRain ? 'rain' : null });
+    const rainWords = badgeState === 'rain' ? rainBadge(rainKind) : null;
     const scoreVisual = useMemo(
         () => (sunstayScore != null ? getSunstayScoreVisual(sunstayScore) : null),
         [sunstayScore]
@@ -316,6 +312,13 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
 
     const isStay = isStayVenue(venue);
     const stayRow = Boolean(stayMoment && isStay);
+    const sunLine = listRowSunLine({
+        rowSunLine: cafeSunLine,
+        sunText: chips.find(chip => chip.key === 'sun')?.text ?? sunStatus.text,
+        windText: chips.find(chip => chip.key === 'wind')?.text,
+        openSkyHidden: cafeSun || Boolean(momentMatch),
+        rainInBadge: Boolean(scoreVisual) && !stayRow && badgeState === 'rain',
+    });
 
     // `typeLabel` and `vibe` are both nullable in the venues table, so the
     // subtitle is joined from present parts only — never " · Fitzroy".
@@ -332,7 +335,7 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         clearDaySun: !stayRow && Boolean(cafeSunLine),
         windKmh: stayRow ? null : chips.find(chip => chip.key === 'wind')?.kmh ?? null,
         outdoor: stayRow ? [] : chips.filter(chip => chip.key === 'outdoor').map(chip => chip.text),
-        score: sunstayScore != null && !stayRow ? { state: badgeState, value: sunstayScore } : null,
+        score: sunstayScore != null && !stayRow ? { state: badgeState, value: sunstayScore, rain: rainKind } : null,
         feelsLike: stayRow ? null : feelsLike,
         amenities: amenities.map(amenity => amenity.label),
     });
@@ -376,9 +379,9 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                     {stayRow && <button type="button" className="ss-stay-compare-toggle" aria-pressed={compared} disabled={!compared && compareFull} onClick={e => { e.stopPropagation(); onCompare(venue.id); }}>Compare</button>}
                     {scoreVisual && !stayRow && (badgeState !== 'score' ? (
                         // After dark every score is 0, and in rain it is near 0: both read like a bad venue.
-                        <div className="ss-vlc-badge" style={{ background: '#e2e8f0', color: '#334155' }} title={badgeState === 'rain' ? 'Rain: no direct sun' : 'After dark'}>
+                        <div className="ss-vlc-badge" style={{ background: '#e2e8f0', color: '#334155' }} title={rainWords ? rainWords.title : 'After dark'}>
                             <ClayIcon name={badgeState === 'rain' ? 'rain' : 'night'} size={18} />
-                            <span>{badgeState === 'rain' ? 'Rain' : 'Night'}</span>
+                            <span>{rainWords ? rainWords.word : 'Night'}</span>
                         </div>
                     ) : (
                         <ScoreRing score={sunstayScore} size={48} stroke={4} className="ss-vlc-score-ring" />
@@ -434,7 +437,7 @@ const LiveVenueList = memo(function LiveVenueList({
     onLoadMore,
     stayMoment, comparedIds = [], onCompare,
     activeFilters, sunMomentsById,
-    highlightedVenueId = null, onVenueHover, sunHorizons = null, isNight = false, isRain = false, liveVenueFeatures = null,
+    highlightedVenueId = null, onVenueHover, sunHorizons = null, isNight = false, isRain = false, rainKind = null, liveVenueFeatures = null,
     comfortKind = null,
 }) {
     if (venues.length === 0) {
@@ -483,6 +486,7 @@ const LiveVenueList = memo(function LiveVenueList({
                         horizon={sunHorizons?.get(String(venue.id)) ?? null}
                         isNight={isNight}
                         isRain={isRain}
+                        rainKind={rainKind}
                         liveNote={liveWarmthNote(liveVenueFeatures?.[venue.id])}
                         comfort={rowComfortReason(venue, comfortKind, liveWarmth(liveVenueFeatures?.[venue.id]))}
                     />
@@ -801,12 +805,12 @@ const AppContent = () => {
         venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }),
         listTodMinutes,
     ), [weather, listTodMinutes]);
-    // Rain at the list's time (Melbourne CBD forecast): list badges say "Rain",
-    // not a near-zero sun score. Only real forecasts, never demo weather.
-    const cityRain = useMemo(() => {
-        if (!weather || weather.source === 'demo' || weather.unavailable || weather.error) return false;
-        return forecastKindAt(venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }), listTodMinutes) === 'rain';
+    // Rain at the list's time, in the sky-now verdict's words ('raining' | 'likely' | null).
+    const cityRainAt = useMemo(() => {
+        if (!weather || weather.source === 'demo' || weather.unavailable || weather.error) return null;
+        return rainAt(venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }), listTodMinutes);
     }, [weather, listTodMinutes]);
+    const cityRain = cityRainAt != null;
 
     // Sun-moment chips (and Sunny's chat): which venues get sun today in
     // each moment, from their stored building horizon and today's Melbourne
@@ -1470,6 +1474,7 @@ const AppContent = () => {
                                         sunHorizons={sunHorizons}
                                         isNight={cityNight}
                                         isRain={cityRain}
+                                        rainKind={cityRainAt}
                                         liveVenueFeatures={liveVenueFeatures}
                                         comfortKind={comfortSort ? listCondition : null}
                                         weather={weather}
@@ -1722,6 +1727,7 @@ const AppContent = () => {
                                             sunHorizons={sunHorizons}
                                             isNight={cityNight}
                                             isRain={cityRain}
+                                            rainKind={cityRainAt}
                                             liveVenueFeatures={liveVenueFeatures}
                                             comfortKind={comfortSort ? listCondition : null}
                                             weather={weather}
