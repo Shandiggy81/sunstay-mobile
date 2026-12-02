@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { SUNNY_TOOL_NAMES, validateToolCall } from './sunnyTools.js';
 import { SUN_MOMENTS } from './sunMoments.js';
 import { SUN_MOMENT_FILTERS } from './sunMomentFilters.js';
+import { rainClauseWord } from './skyNow.js';
 
 // chat-sunny is Deno TypeScript, so read its source rather than importing it.
 const source = readFileSync(
@@ -58,5 +59,18 @@ describe('chat-sunny tools match the app', () => {
         for (const { id } of SUN_MOMENT_FILTERS) assert.ok(prompt.includes(id), `${id} in SYSTEM_PROMPT`);
         assert.match(prompt, /shadows/);
         assert.match(prompt, /Never name a venue that isn't in visibleVenues or activeVenue/);
+    });
+
+    it("the prompt words rain now from forecastToday.rainNow, in the top bar's words", () => {
+        // The app sends the sky-now verdict worded by rainClauseWord: "raining" or "rain likely".
+        for (const rain of ['raining', 'likely']) {
+            assert.ok(prompt.includes(`"${rainClauseWord(rain)}"`), `"${rainClauseWord(rain)}" in SYSTEM_PROMPT`);
+        }
+        assert.match(prompt, /"raining": you can say it's raining\./);
+        assert.match(prompt, /"rain likely": say rain is likely\. Never say it's raining or wet right now\./);
+        assert.match(prompt, /null: it isn't raining and rain isn't likely this hour, so don't say it is\./);
+        // Bundles from before rainNow send none, and the prompt then reads now and the hourly lines as before.
+        assert.match(prompt, /when forecastToday has rainNow/);
+        assert.match(prompt, /Without rainNow, go by forecastToday's now and hourly lines\./);
     });
 });
