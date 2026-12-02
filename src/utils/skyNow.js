@@ -48,6 +48,40 @@ export function rainListWord(rain) {
     return rain === 'raining' ? 'Rain' : 'Rain likely';
 }
 
+/**
+ * A list status without its leading rain word, for a row whose score badge
+ * already says rain, so the row says it once: "Rain likely · sun from 3pm"
+ * becomes "Sun from 3pm". Text without a rain lead comes back unchanged.
+ */
+export function withoutRainWord(text) {
+    if (typeof text !== 'string') return text;
+    for (const word of [rainListWord('likely'), rainListWord('raining')]) {
+        const lead = `${word} · `;
+        if (text.startsWith(lead)) {
+            const rest = text.slice(lead.length);
+            return rest.charAt(0).toUpperCase() + rest.slice(1);
+        }
+    }
+    return text;
+}
+
+const RAIN_BADGE = Object.freeze({
+    raining: Object.freeze({ word: 'Rain', title: 'Rain: no direct sun' }),
+    likely: Object.freeze({ word: 'Likely', title: 'Rain likely: no direct sun' }),
+});
+
+/**
+ * The list badge that stands in for the sun score while it rains at the
+ * list's time, beside the rain icon: "Rain" with rain in the current reading,
+ * otherwise "Likely" (a rainy forecast hour). Each title contains its shown
+ * word, so a name built from it still passes Label in Name.
+ * @param {'raining'|'likely'|null} rain rainAt() at the list's time
+ * @returns {Readonly<{ word: string, title: string }>} shared, frozen
+ */
+export function rainBadge(rain) {
+    return rain === 'raining' ? RAIN_BADGE.raining : RAIN_BADGE.likely;
+}
+
 /** The home sheet clause's lead: "raining" or "rain likely". */
 export function rainClauseWord(rain) {
     return rain === 'raining' ? 'raining' : 'rain likely';

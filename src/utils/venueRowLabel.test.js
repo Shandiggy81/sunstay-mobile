@@ -50,6 +50,27 @@ describe('venueRowLabel', () => {
             'Venue: Bar. Sun score not shown after dark.');
         assert.equal(venueRowLabel({ venueName: 'Bar', score: { state: 'rain', value: 3 } }),
             'Venue: Bar. Sun score not shown while it rains.');
+        assert.equal(venueRowLabel({ venueName: 'Bar', score: { state: 'rain', value: 3, rain: 'raining' } }),
+            'Venue: Bar. Sun score not shown while it rains.');
+        assert.equal(venueRowLabel({ venueName: 'Bar', score: { state: 'rain', value: 3, rain: 'likely' } }),
+            'Venue: Bar. Sun score not shown while rain is likely.');
+    });
+
+    it('in rain, says the line without its rain word and the reason the venue leads', () => {
+        const row = {
+            venueName: 'Dick Whittington Tavern',
+            subtitle: 'Tavern · St Kilda',
+            sunLine: 'Sun from 3pm · Calm',
+            notes: [null, 'Fireplace', null],
+            windKmh: 7,
+            score: { state: 'rain', value: 2, rain: 'likely' },
+            feelsLike: 22,
+        };
+        const label = venueRowLabel(row);
+        assert.equal(label, 'Venue: Dick Whittington Tavern. Tavern · St Kilda. Sun from 3pm · Calm. Fireplace. '
+            + 'Wind 7 km/h. Sun score not shown while rain is likely. Feels like 22 degrees.');
+        assert.equal(nameContainsLabel(label, visible(row)), true);
+        assert.ok(label.includes('. Fireplace. '), 'the reason this venue leads in rain still reads');
     });
 
     it('gives a stay its sun moment without a score or feels-like', () => {

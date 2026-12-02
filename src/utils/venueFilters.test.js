@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readMicroclimate } from './microclimate.js';
-import { forecastKindAt, isVenueInDirectSun, matchesTagFilters } from './venueFilters.js';
+import { forecastKindAt, isVenueInDirectSun, matchesTagFilters, rainAt } from './venueFilters.js';
 
 const curve = (fn) => Array.from({ length: 24 }, (_, h) => fn(h));
 // Melbourne minutes past midnight for the slider.
@@ -49,6 +49,25 @@ describe('forecastKindAt', () => {
     assert.equal(forecastKindAt(forecast, at(9) + 30), 'sun');
     assert.equal(forecastKindAt(forecast, null), 'cloud');
     assert.equal(forecastKindAt(null, at(9)), null);
+  });
+});
+
+describe('rainAt', () => {
+  // Rain until 2pm, sun after; it's 11:30am.
+  const rainTill2 = (rain) => ({ nowHour: 11.5, now: { rain }, hours: curve((hour) => ({ hour, kind: hour <= 14 ? 'rain' : 'sun' })) });
+
+  it('says raining only for the current hour with rain in the reading', () => {
+    assert.equal(rainAt(rainTill2('raining'), null), 'raining');
+    assert.equal(rainAt(rainTill2('raining'), at(11) + 20), 'raining');
+    assert.equal(rainAt(rainTill2('likely'), null), 'likely');
+    assert.equal(rainAt(rainTill2(null), null), 'likely');
+  });
+
+  it('calls a later rainy hour likely, and a dry hour no rain', () => {
+    assert.equal(rainAt(rainTill2('raining'), at(13)), 'likely');
+    assert.equal(rainAt(rainTill2('raining'), at(16)), null);
+    assert.equal(rainAt({ nowHour: 12, hours: curve((hour) => ({ hour, kind: 'cloud' })) }, null), null);
+    assert.equal(rainAt(null, at(9)), null);
   });
 });
 

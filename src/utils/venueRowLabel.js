@@ -19,7 +19,8 @@
  * @param {boolean} [row.clearDaySun] The sun line is a café's direct-sun hours on a clear day.
  * @param {number|null} [row.windKmh]
  * @param {string[]} [row.outdoor] Outdoor-space words, e.g. "Beer garden".
- * @param {{ state: 'score'|'night'|'rain', value: number }|null} [row.score]
+ * @param {{ state: 'score'|'night'|'rain', value: number, rain?: 'raining'|'likely'|null }|null} [row.score]
+ *   `rain`: rainAt() at the list's time, so a forecast reads "while rain is likely".
  * @param {number|null} [row.feelsLike]
  * @param {string[]} [row.amenities]
  * @returns {string}
@@ -60,6 +61,8 @@ function text(value) {
 function scorePhrase(score) {
     if (!score) return '';
     if (score.state === 'night') return 'Sun score not shown after dark';
-    if (score.state === 'rain') return 'Sun score not shown while it rains';
+    if (score.state === 'rain') {
+        return score.rain === 'likely' ? 'Sun score not shown while rain is likely' : 'Sun score not shown while it rains';
+    }
     return Number.isFinite(score.value) ? `Sun score ${score.value} out of 100` : '';
 }
