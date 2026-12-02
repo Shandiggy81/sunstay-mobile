@@ -1,14 +1,96 @@
-import React, { useId } from 'react';
-import { Sun, Wind } from 'lucide-react';
+import React, { useId, useMemo } from 'react';
+import ClayIcon from './common/ClayIcon.jsx';
+import { HILL_BASELINE, HILL_WIDTH, outsideHill } from '../utils/outsideHill.js';
 import { WIND_FACTOR_STEPS } from '../utils/windComfortView.js';
 import './OutsideToday.css';
 
-const SUN_LEGEND = [
-    ['sun', 'Full sun'], ['part', 'Part sun'], ['shade', 'Shade'], ['cloud', 'Cloud'], ['rain', 'Rain'], ['dark', 'Night'], ['unknown', 'No forecast'],
-];
 const BAR_MAX_PX = 44;
 // 45 km/h at the table fills the lane; anything stronger is drawn at full height.
 const barHeight = kmh => (kmh == null ? 0 : Math.max(4, Math.min(BAR_MAX_PX, Math.round((kmh / 45) * BAR_MAX_PX))));
+const hillLeft = x => `${x / HILL_WIDTH * 100}%`;
+
+function OutsideHillChart({ hill, lanes, hasWind }) {
+    const id = `outside-hill-${useId().replace(/:/g, '')}`;
+    const { marker, peak } = hill;
+
+    return (
+        <div className="ss-outside__chart" aria-hidden="true">
+            <div className="ss-outside__icons">
+                {hill.icons.map(({ hour, x, icon }) => (
+                    <span key={hour} data-hill-icon={icon} style={{ left: hillLeft(x) }}>
+                        <ClayIcon name={icon} size={24} />
+                    </span>
+                ))}
+            </div>
+            <div className="ss-outside__pill-row">
+                <span className="ss-outside__pill" data-hill-pill style={{ '--ss-outside-pill-at': `${marker.labelX / HILL_WIDTH * 100}cqw` }}>
+                    {marker.label}
+                </span>
+            </div>
+            <div className="ss-outside__hill">
+                <svg viewBox={`0 0 ${HILL_WIDTH} ${HILL_BASELINE}`} width="100%" data-outside-hill>
+                    <defs>
+                        <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stopColor="var(--color-sky-100)" />
+                            <stop offset="0.65" stopColor="var(--color-surface)" />
+                            <stop offset="1" stopColor="var(--color-amber-50)" />
+                        </linearGradient>
+                        <linearGradient id={`${id}-hill`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stopColor="var(--color-amber-200)" />
+                            <stop offset="1" stopColor="var(--color-accent)" />
+                        </linearGradient>
+                        <clipPath id={`${id}-band`}>
+                            <rect width={HILL_WIDTH} height={HILL_BASELINE} rx="16" />
+                        </clipPath>
+                        {hill.blocked.length > 0 && <>
+                            <clipPath id={`${id}-blocked`}>
+                                {hill.blocked.map(({ x0, x1 }) => (
+                                    <rect key={x0} x={x0} width={x1 - x0} height={HILL_BASELINE} />
+                                ))}
+                            </clipPath>
+                            <pattern id={`${id}-hatch`} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+                                <rect width="2" height="6" fill="#94a3b8" />
+                            </pattern>
+                        </>}
+                    </defs>
+                    <rect width={HILL_WIDTH} height={HILL_BASELINE} rx="16" fill={`url(#${id}-sky)`} />
+                    <g clipPath={`url(#${id}-band)`}>
+                        {hill.nights.map(({ x0, x1 }) => (
+                            <rect key={x0} x={x0} width={x1 - x0} height={HILL_BASELINE} fill="#334155" opacity="0.9" />
+                        ))}
+                        {hill.path && <>
+                            <path data-hill d={hill.path} fill={`url(#${id}-hill)`} />
+                            {hill.blocked.length > 0 && (
+                                <g data-hill-blocked clipPath={`url(#${id}-blocked)`}>
+                                    <path d={hill.path} fill="#fde68a" />
+                                    <path d={hill.path} fill={`url(#${id}-hatch)`} opacity="0.35" />
+                                </g>
+                            )}
+                        </>}
+                        <line x1={marker.x} x2={marker.x} y1="4" y2={HILL_BASELINE} stroke="var(--color-ink)" strokeWidth="1.5" strokeDasharray="4 4" />
+                        <circle cx={marker.x} cy={HILL_BASELINE - 4} r="3" fill="var(--color-ink)" stroke="var(--color-surface)" strokeWidth="1.5" />
+                    </g>
+                </svg>
+                {peak && (
+                    <span className="ss-outside__peak" style={{ left: hillLeft(peak.x), top: `${peak.y / HILL_BASELINE * 100}%` }}>
+                        <ClayIcon name={peak.icon} size={36} />
+                    </span>
+                )}
+            </div>
+            {hasWind && (
+                <div className="ss-outside__wind" style={{ '--ss-outside-cols': lanes.length }}>
+                    {lanes.map(lane => (
+                        <i key={lane.hour} data-band={lane.windBand ?? undefined} data-estimated={lane.estimated ? '' : undefined}
+                            style={{ height: barHeight(lane.windKmh) }} />
+                    ))}
+                </div>
+            )}
+            <div className="ss-outside__axis">
+                {hill.ticks.map(({ hour, x, label }) => <span key={hour} style={{ left: hillLeft(x) }}>{label}</span>)}
+            </div>
+        </div>
+    );
+}
 
 /** The card's headline: sun and wind in one line, for now or the hour the guest picked. */
 export function OutsideVerdict({ model }) {
@@ -24,55 +106,30 @@ export function OutsideVerdict({ model }) {
 /**
  * Today's sun and wind at this venue on one time axis, with a slider that
  * moves the whole app's time of day (the same one the map and list read).
- * `children` is the weather row for the chosen hour, so it sits by the strip.
+ * `children` is the weather row for the chosen hour, so it sits by the chart.
  *
  * @param {{ model: ReturnType<typeof import('../utils/outsideToday.js').outsideToday>, onSelectMinutes: (minutes: number|null) => void,
- *   shelter?: object|null, children?: React.ReactNode }} props
+ *   sky?: ReturnType<typeof import('../utils/skyNow.js').skyNow>|null, shelter?: object|null, children?: React.ReactNode }} props
  */
-export default function OutsideToday({ model, onSelectMinutes, shelter = null, children = null }) {
+export default function OutsideToday({ model, onSelectMinutes, sky = null, shelter = null, children = null }) {
     const headingId = useId();
     const timesId = useId();
+    const hill = useMemo(() => outsideHill(model, { sky }), [model, sky]);
     if (!model) return null;
     const { lanes, range, nowHour, selectedHour } = model;
-    const present = new Set(lanes.map(lane => (lane.sun === 'dawn' ? 'dark' : lane.sun)));
     const hasEstimates = lanes.some(lane => lane.estimated);
     const hasWind = lanes.some(lane => lane.windKmh != null);
     const pick = hour => onSelectMinutes(hour === nowHour ? null : hour * 60);
 
     return (
-        <section className="ss-outside" aria-labelledby={headingId} data-outside-today style={{ '--ss-outside-cols': lanes.length }}>
+        <section className="ss-outside" aria-labelledby={headingId} data-outside-today>
             <div className="ss-outside__head">
                 <h3 id={headingId}>Today outside</h3>
                 <span>{model.isNow ? `${model.timeLabel}, now` : model.timeLabel}</span>
             </div>
 
             {/* The picture is decoration for a screen reader: the slider's value text and the row below say the same in words. */}
-            <div className="ss-outside__chart" aria-hidden="true">
-                <div className="ss-outside__lane">
-                    <span className="ss-outside__label is-sun"><Sun size={16} strokeWidth={2.4} />Sun</span>
-                    <div className="ss-outside__cells">
-                        {lanes.map(lane => <i key={lane.hour} data-sun={lane.sun} />)}
-                    </div>
-                </div>
-                {hasWind ? (
-                    <div className="ss-outside__lane is-wind">
-                        <span className="ss-outside__label"><Wind size={16} strokeWidth={2.4} />Wind</span>
-                        <div className="ss-outside__cells is-bars">
-                            {lanes.map(lane => (
-                                <i key={lane.hour} data-band={lane.windBand ?? undefined} data-estimated={lane.estimated ? '' : undefined}
-                                    style={{ height: barHeight(lane.windKmh) }} />
-                            ))}
-                        </div>
-                    </div>
-                ) : null}
-                <div className="ss-outside__lane is-axis">
-                    <span className="ss-outside__label" />
-                    <div className="ss-outside__cells">
-                        {lanes.map(lane => <span key={lane.hour}>{lane.hour % 3 === 0 ? lane.label : ''}</span>)}
-                    </div>
-                </div>
-                <span className="ss-outside__marker" style={{ '--ss-outside-at': model.marker }} />
-            </div>
+            {hill && <OutsideHillChart hill={hill} lanes={lanes} hasWind={hasWind} />}
 
             <input
                 type="range"
@@ -88,8 +145,8 @@ export default function OutsideToday({ model, onSelectMinutes, shelter = null, c
 
             <div className="ss-outside__foot">
                 <ul className="ss-outside__legend">
-                    {SUN_LEGEND.filter(([state]) => present.has(state)).map(([state, label]) => (
-                        <li key={state}><i data-sun={state} />{label}</li>
+                    {hill?.legend.map(({ key, label }) => (
+                        <li key={key}><i data-hill-legend={key} />{label}</li>
                     ))}
                 </ul>
                 <button type="button" className="ss-outside__now" onClick={() => onSelectMinutes(null)} disabled={model.isNow}>Back to now</button>
@@ -99,7 +156,7 @@ export default function OutsideToday({ model, onSelectMinutes, shelter = null, c
                 <p className="ss-outside__note">
                     Wind bars: taller and darker is windier.
                     {hasEstimates ? ' Paler bars are estimates, because this venue’s shelter is measured for the wind direction now.' : ''}
-                    {model.shadeSource ? '' : ' The buildings around this venue are not mapped yet, so the sun lane shows the sky only.'}
+                    {model.shadeSource ? '' : ' The buildings around this venue are not mapped yet, so the hill shows the sky only.'}
                 </p>
             ) : null}
 

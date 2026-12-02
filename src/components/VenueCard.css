@@ -29,12 +29,20 @@
 .ss-venue-moments-summary > p:first-of-type { font-size: var(--text-title); padding: 0; }
 .ss-venue-moments-summary > p:nth-of-type(2) { padding: 0; }
 .ss-venue-moments-summary > img { display: none; }
-.ss-venue-moment-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
-.ss-venue-moment-list > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 3px 8px; border: 0; border-top: 1px solid var(--color-warm-rule); border-radius: 0; padding: 10px 0; background: white; box-shadow: none; }
-.ss-venue-moment-list > li > img { width: 28px; height: 28px; grid-row: span 2; }
-.ss-venue-moment-list > li > span { font-size: var(--text-caption); }
-.ss-venue-moment-list > li > span:first-of-type { font-size: var(--text-body); }
-.ss-venue-moment-list > li > span:last-child { background: transparent; color: #64748b; padding: 0; }
+.ss-venue-moment-list > li {
+  display: grid;
+  grid-template: "icon title forecast" "icon times forecast" / 32px minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 56px;
+  padding: 8px 0;
+}
+.ss-venue-moment-list > li + li { border-top: 1px solid var(--color-warm-rule); }
+.ss-venue-moment-list .ss-venue-moment-icon { grid-area: icon; }
+.ss-venue-moment-list .ss-venue-moment-title { grid-area: title; }
+.ss-venue-moment-list .ss-venue-moment-times { grid-area: times; }
+.ss-venue-moment-list .ss-venue-moment-forecast { grid-area: forecast; align-self: center; justify-self: end; }
 .ss-venue-weather-now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 16px 16px; }
 .ss-venue-weather-now > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0 5px; text-align: center; }
 .ss-venue-weather-now > div + div { border-left: 1px solid var(--color-warm-rule); }

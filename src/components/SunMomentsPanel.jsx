@@ -21,11 +21,8 @@ function formatDuration(minutes) {
 }
 
 /**
- * Sun moments, in the app's 3D clay style: a hero with today's total sun and
- * the day bar, then a 2×2 grid of moments (morning coffee, long lunch,
- * afternoon, sunset drinks), each with its own clay icon, sun times and the
- * forecast sky. Used by hotel rooms (RoomSunCard) and by bars and cafes
- * (VenueCard "Sun moments today").
+ * A summary of today's total sun, an optional day graph, and the sun times
+ * and forecast for each moment. Venue cards use rows, and room cards use tiles.
  *
  * @param {object} props
  * @param {object} props.daily calculateBalconySunDay() result
@@ -33,21 +30,22 @@ function formatDuration(minutes) {
  * @param {string} props.timeZone
  * @param {Date} props.now
  * @param {string} props.label "sun on the balcony", "sun in the outdoor area", …
+ * @param {boolean} [props.graph] show the day graph alongside the total
  * @param {object|null} [props.forecast] today's deriveSunForecast() result. The
  *   total is clear-sky sun, so when the forecast gives less (or there is none
  *   to check) it reads "on a clear day" with the forecast's amount beneath.
  */
-export default function SunMomentsPanel({ daily, summary, timeZone, now, label = 'direct sun', dayLabel = 'today', compact = false, forecast = null }) {
+export default function SunMomentsPanel({ daily, summary, timeZone, now, label = 'direct sun', dayLabel = 'today', compact = false, forecast = null, graph = true }) {
   const total = summary?.totalMinutes ?? 0;
   // The same sun-on-a-hill graph as the cafe and partner views. The flat bar
   // is only a fallback when the day can't be read.
-  const sun = useMemo(() => cardSunWindows(daily), [daily]);
+  const sun = useMemo(() => (graph ? cardSunWindows(daily) : null), [daily, graph]);
   const today = dayLabel === 'today';
   const clear = useMemo(
     () => (today && total > 0 ? clearSkyTotal({ totalMinutes: total, windows: daily?.windows, forecast, timeZone }) : null),
     [today, total, daily, forecast, timeZone],
   );
-  const sky = today ? skyNow(forecast) : null;
+  const sky = graph && today ? skyNow(forecast) : null;
   return (
     <div className={compact ? "ss-venue-moments" : "flex flex-col gap-3"}>
       <div className={compact ? "ss-venue-moments-summary" : "relative overflow-hidden rounded-3xl border border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white px-4 pb-1 pt-4"}>
@@ -61,9 +59,9 @@ export default function SunMomentsPanel({ daily, summary, timeZone, now, label =
         </p>
         {/* Right padding only beside the corner icon, which shows without the graph. */}
         {clear?.forecastText ? <p data-sun-forecast className={`mt-1.5 ${!compact && !sun ? 'pr-20 ' : ''}text-secondary font-semibold text-slate-600`}>{clear.forecastText}</p> : null}
-        {sun
+        {graph && (sun
           ? <div className="mb-3 mt-3"><SunWindowsGraph {...sun} now={now} sky={sky} showSummary={false} className={compact ? "ss-card-sun-graph ss-card-sun-graph--moments" : ""} /></div>
-          : <SunDayTimeline daily={daily} timeZone={timeZone} now={now} label={label} />}
+          : <SunDayTimeline daily={daily} timeZone={timeZone} now={now} label={label} />)}
       </div>
 
       <ul className={compact ? "ss-venue-moment-list" : "grid grid-cols-2 gap-2"} aria-label="Sun moments">
@@ -75,17 +73,17 @@ export default function SunMomentsPanel({ daily, summary, timeZone, now, label =
           return (
             <li
               key={m.key}
-              className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${m.available
+              className={compact ? undefined : `flex flex-col gap-1.5 rounded-2xl border p-3 ${m.available
                 ? 'border-amber-200/80 bg-white shadow-e2'
                 : 'border-slate-200/80 bg-slate-50'}`}
             >
-              <ClayIcon name={m.icon} size={compact ? 28 : 44} className={m.available ? '' : 'opacity-45 grayscale'} />
-              <span className="text-body font-extrabold leading-tight text-slate-900">{m.title}</span>
-              <span className={`text-caption font-semibold leading-snug ${m.available ? 'text-amber-900' : 'text-slate-500'}`}>
+              <ClayIcon name={m.icon} size={compact ? 32 : 44} className={`ss-venue-moment-icon${m.available ? '' : ' opacity-45 grayscale'}`} />
+              <span className="ss-venue-moment-title text-body font-extrabold leading-tight text-slate-900">{m.title}</span>
+              <span className={`ss-venue-moment-times font-semibold leading-snug ${compact ? 'text-secondary' : 'text-caption'} ${m.available ? 'text-amber-900' : 'text-slate-500'}`}>
                 {when}
               </span>
               {sky ? (
-                <span className={`inline-flex items-center gap-1 self-start rounded-pill py-0.5 pl-0.5 pr-2 text-caption font-bold ${sky.className}`}>
+                <span className={`ss-venue-moment-forecast inline-flex items-center gap-1 self-start rounded-pill py-0.5 pl-0.5 pr-2 text-caption font-bold ${sky.className}`}>
                   <ClayIcon name={sky.icon} size={16} />
                   {sky.text}
                 </span>

@@ -82,7 +82,7 @@ export function CafeSunFacts({ venue, microclimateEntry, now, venueType = 'cafe'
 }
 
 export default function CafeSunSection({
-  venue, daily, horizon, geometryConfidence, microclimateEntry, forecast, now, timeZone, showDetails = true,
+  venue, daily, horizon, geometryConfidence, microclimateEntry, forecast, now, timeZone, showDetails = true, showGraph = true,
 }) {
   const sun = useMemo(() => cardSunWindows(daily), [daily]);
   const layout = useMemo(() => {
@@ -94,7 +94,7 @@ export default function CafeSunSection({
   if (!sun || !layout) return null;
 
   return <section aria-label="Outdoor Table Sun" data-cafe-sun className="ss-cafe-sun">
-    <SunWindowsGraph {...sun} now={now} sky={skyNow(forecast)} showSummary={false} className="ss-card-sun-graph" />
+    {showGraph && <SunWindowsGraph {...sun} now={now} sky={skyNow(forecast)} showSummary={false} className="ss-card-sun-graph" />}
     <div className="ss-venue-sun-window">
       <ClayIcon name="sun" size={22} />
       <span>{layout.windowCount ? layout.windows.map(w => w.rangeLabel).join(' · ') : 'No direct sun today'}</span>

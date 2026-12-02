@@ -3,7 +3,7 @@ import { weather } from './fixtures/weather.js';
 import { FAKE_SUPABASE_URL } from './fixtures/supabase.js';
 
 // The venue card's sun-and-wind block (src/components/OutsideToday.jsx):
-// one verdict, one strip for the day, and a slider that moves the app's time.
+// one verdict, one hill for the day, and a slider that moves the app's time.
 
 // Melbourne daylight time on the fixture's day (UTC+11).
 const melbourne = (hour, minute = 0) => new Date(Date.UTC(2026, 9, 18, hour + 13, minute));
@@ -64,7 +64,17 @@ async function openVenue(page, { defaultMode = 'Sun' } = {}) {
   return page.getByRole('article', { name: VENUE });
 }
 
-/** Nothing in the block is smaller than the design allows: 12px text, 44px targets, no sideways scroll. */
+async function positionInVenueCard(locator, fraction) {
+  await locator.evaluate((element, position) => {
+    const scroller = element.closest('[data-venue-card-scroller]');
+    const rect = element.getBoundingClientRect();
+    const center = rect.top - scroller.getBoundingClientRect().top + scroller.scrollTop + rect.height / 2;
+    // Scroll only the card content so its surrounding dialog stays in place.
+    scroller.scrollTo({ top: center - scroller.clientHeight * position, behavior: 'instant' });
+  }, fraction);
+}
+
+/** Check text size, touch targets, and that the hill fits on the phone. */
 async function expectPhoneReady(page, card) {
   const report = await card.locator('[data-outside-today]').evaluate((block) => {
     const hasOwnText = el => [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
@@ -77,6 +87,25 @@ async function expectPhoneReady(page, card) {
   expect(report.smallText, 'text under 12px').toEqual([]);
   expect(report.smallTargets, 'touch targets under 44px').toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  const pill = card.locator('[data-hill-pill]');
+  await positionInVenueCard(pill, 0.5);
+  await expect(pill).toBeInViewport({ ratio: 0.99 });
+  const [cardBox, pillBox] = await Promise.all([card.boundingBox(), pill.boundingBox()]);
+  expect(pillBox.x).toBeGreaterThanOrEqual(cardBox.x);
+  expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+}
+
+async function attachHillScreenshot(page, card, testInfo, weatherLabel) {
+  // Wait for the venue card to finish sliding up and fading in.
+  await expect(card).toHaveCSS('transform', 'none');
+  await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
+  const hill = card.locator('[data-outside-hill]');
+  await positionInVenueCard(hill, 0.33);
+  await expect(hill).toBeInViewport({ ratio: 0.99 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const shot = testInfo.outputPath(`outside-today-${weatherLabel}-390.png`);
+  await page.screenshot({ path: shot, animations: 'disabled' });
+  await testInfo.attach(`${VENUE}, ${weatherLabel}, 390×844`, { path: shot, contentType: 'image/png' });
 }
 
 test('one verdict for sun and wind, and the slider moves the whole card at 390×844', async ({ page, baseURL }, testInfo) => {
@@ -96,10 +125,15 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(slider).toHaveAttribute('aria-valuetext', /^Now: Sunny/);
   await expect(slider).toHaveValue('11');
   await expect(card.getByRole('button', { name: 'Back to now', exact: true })).toBeDisabled();
-  // The old single bar is replaced by the strip, not shown beside it.
+  // The hill is the day's graph on the card.
   await expect(card.getByRole('heading', { name: 'Today’s sun' })).toHaveCount(0);
   await expect(card.getByRole('heading', { name: 'Today outside', exact: true })).toBeVisible();
+  await expect(card.locator('[data-outside-hill] [data-hill]')).toHaveCount(1);
+  await expect(card.locator('[data-hill-pill]')).toHaveText('Now');
+  await expect(card.locator('[data-hill-icon="sun"]').first()).toBeVisible();
+  await expect(card.locator('[data-hill-blocked]')).toHaveCount(0);
   await expectPhoneReady(page, card);
+  await attachHillScreenshot(page, card, testInfo, 'clear');
 
   // Another hour: the headline, the weather row and the score follow the slider.
   await slider.fill('16');
@@ -107,12 +141,10 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(slider).toHaveAttribute('aria-valuetext', /^4pm: Sunny/);
   await expect(card.getByLabel('Weather at 4pm')).toBeVisible();
   await expect(card.getByLabel('Weather at 4pm').getByText('Rain at 4pm', { exact: true })).toBeVisible();
+  await expect(card.locator('[data-hill-pill]')).toHaveText('4pm');
   // The sun line describes this moment, so it is not shown for another hour.
   await expect(card.getByLabel('Current venue conditions')).toHaveCount(0);
   await expect(card.locator('.ss-venue-sun-sentence')).toHaveText(/^Full sun until \d+pm\. Feels \d+° /);
-  const shot = testInfo.outputPath('outside-today-4pm-390.png');
-  await page.screenshot({ path: shot });
-  await testInfo.attach(`${VENUE} at 4pm, 390×844`, { path: shot, contentType: 'image/png' });
 
   // A time chip picks its hour; "Back to now" returns.
   const times = card.getByRole('list', { name: 'Good times to sit outside', exact: true });
@@ -126,15 +158,34 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('the verdict says rain when the sun line does', async ({ page, baseURL }) => {
+test('the verdict says rain when the sun line does', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
   const card = await openVenue(page);
   await expect(card.getByLabel('Current venue conditions').locator('dd')).toHaveText('Raining');
   await expect(card.locator('[data-outside-verdict]')).toHaveAttribute('data-outside-verdict', 'rain');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*(Rain|Wet)/);
+  await expect(card.locator('[data-hill-pill]')).toHaveText('Now · raining');
+  await expect(card.locator('[data-hill-blocked]')).toHaveCount(1);
+  await expect(card.locator('[data-hill-icon="rain"]').first()).toBeVisible();
+  await expect(card.locator('[data-hill-icon="sun"]')).toHaveCount(0);
   // No hour of this day is a good time to sit outside.
   await expect(card.locator('[data-outside-times] button.is-good')).toHaveCount(0);
+  await attachHillScreenshot(page, card, testInfo, 'rain');
   expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test.describe('the hill at 320×568', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('the morning rain-likely pill fits inside the venue card', async ({ page, baseURL }) => {
+    const forecast = structuredClone(rainy);
+    Object.assign(forecast.current, { time: '2026-10-19T07:00', precipitation: 0, weather_code: 3 });
+    const { errors } = await boot(page, baseURL, melbourne(7), { forecast });
+    const card = await openVenue(page);
+    await expect(card.locator('[data-hill-pill]')).toHaveText('Now · rain likely');
+    await expectPhoneReady(page, card);
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
 });
 
 // Its own test: the app caches weather for the session, so one page cannot see two forecasts.
@@ -148,7 +199,7 @@ test('a gale reads as sunny but windy, with no good time to sit outside', async 
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('after dark the verdict says so and offers no times; building shade shows in the strip', async ({ page, baseURL }, testInfo) => {
+test('after dark the verdict says so and offers no times; building shade shows in the hill', async ({ page, baseURL }) => {
   let { errors } = await boot(page, baseURL, melbourne(21));
   let card = await openVenue(page, { defaultMode: 'After Dark' });
   await expect(card.getByLabel('Current venue conditions').locator('dd')).toHaveText('Sun has set');
@@ -156,23 +207,20 @@ test('after dark the verdict says so and offers no times; building shade shows i
   await expect(card.locator('[data-outside-times]')).toHaveCount(0);
   expect(errors, 'Unhandled browser errors').toEqual([]);
 
-  // With a stored horizon the strip shows the buildings' shade, beside the sun
+  // With a stored horizon the hill shows the buildings' shade, beside the sun
   // moments (titled Beer Garden Sun: the venue's own label is "Beer Garden").
   await page.unroute('**/*');
   ({ errors } = await boot(page, baseURL, melbourne(11), { horizon: HORIZON }));
   card = await openVenue(page);
-  await expect(card.getByRole('heading', { name: 'Beer Garden Sun', exact: true })).toBeVisible();
-  const strip = card.locator('[data-outside-today]');
-  await expect(strip.locator('.ss-outside__cells > [data-sun="shade"]').first()).toBeAttached();
-  await expect(strip.locator('.ss-outside__cells > [data-sun="sun"]').first()).toBeAttached();
-  expect(await strip.locator('.ss-outside__cells > [data-sun="sun"]').count()).toBeLessThan(6);
+  const moments = card.getByRole('region', { name: 'Beer Garden Sun', exact: true });
+  await expect(moments.getByRole('list', { name: 'Sun moments' })).toBeVisible();
+  await expect(moments.locator('svg[data-sun-graph]')).toHaveCount(0);
+  await expect(card.locator('[data-outside-hill] [data-hill]')).toHaveCount(1);
+  await expect(card.locator('.ss-outside__legend').getByText('Shade', { exact: true })).toBeVisible();
   // The verdict for now uses the same reading as the sun line.
   const line = (await card.getByLabel('Current venue conditions').locator('dd').innerText()).trim();
   await expect(card.locator('[data-outside-verdict]')).toHaveAttribute('data-outside-verdict', /^Sun until/.test(line) ? 'sun' : 'shade');
   await expectPhoneReady(page, card);
-  const shot = testInfo.outputPath('outside-today-shade-390.png');
-  await page.screenshot({ path: shot });
-  await testInfo.attach(`${VENUE} with building shade, 390×844`, { path: shot, contentType: 'image/png' });
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
