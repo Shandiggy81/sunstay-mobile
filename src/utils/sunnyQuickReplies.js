@@ -6,10 +6,15 @@
  * answer when typed: "dog friendly" or "any rooftop bars?" gets the same reply,
  * map filter and venue rows as a tap, worked out on the phone. Only asks a chip
  * can't answer go to chat-sunny, which spends Gemini.
+ *
+ * Rain is the top bar's verdict (readChatWeather). While it says rain, the
+ * rain chip leads and no answer promises sun: those lead with the cards'
+ * sentence, "Raining right now." or "Rain likely right now.".
  */
 
 import { chatUvText, readChatWeather } from './chatWeather.js';
 import { foldSearchText } from './searchText.js';
+import { skyLeadSentence } from './skyNow.js';
 import { timeOfDayChip } from './sunnySuggestions.js';
 
 export const DOG_TAG = 'Pet Friendly';
@@ -20,6 +25,17 @@ const lead = (chips, intents) => [
     ...chips.filter((chip) => !intents.includes(chip.intent)),
 ];
 
+// What follows the rain sentence in the answers that otherwise promise sun.
+const RAIN_ANSWERS = Object.freeze({
+    sunny: 'These get the best sun when it clears.',
+    lunch: 'These get the best sun when it clears.',
+    morning: 'Here are a few good coffee spots.',
+});
+
+const forSky = (chip, rain) => (rain && chip && RAIN_ANSWERS[chip.intent]
+    ? { ...chip, response: `${skyLeadSentence({ rain })} ${RAIN_ANSWERS[chip.intent]}` }
+    : chip);
+
 /**
  * Every chip for this weather and Melbourne hour, in the order they're offered.
  * `tag` picks the venue rows under the reply (null = best sun score overall);
@@ -27,9 +43,10 @@ const lead = (chips, intents) => [
  *
  * @param {object|null} weather WeatherContext weather
  * @param {number} hour Melbourne wall-clock hour, 0–23
+ * @param {{ now?: Date, sky?: object|null }} [options] readChatWeather() options
  */
-export function buildQuickReplies(weather, hour) {
-    const cw = readChatWeather(weather);
+export function buildQuickReplies(weather, hour, options) {
+    const cw = readChatWeather(weather, options);
     const all = [
         { intent: 'sunny',      icon: 'sun',           text: 'Sunny outdoor spots',   tag: null,                    response: `Ripper! ${chatUvText(cw)}. These are getting the best sun right now.`, action: 'onFindSunny' },
         { intent: 'cloudy',     icon: 'umbrella',      text: 'Covered and cosy',      tag: 'Indoor Warmth',         response: 'Smart move. Here are some covered, cosy spots.',                       action: 'onFindIndoor' },
@@ -46,13 +63,13 @@ export function buildQuickReplies(weather, hour) {
 
     // Weather-led chips come first.
     let ordered;
-    if (cw.isRain) ordered = lead(all, ['indoor']);
+    if (cw.rain) ordered = lead(all, ['indoor']);
     else if ((cw.uv ?? 0) >= 8) ordered = lead(all, ['cloudy']);
     else if ((cw.windKmh ?? 0) > 30) ordered = lead(all, ['wind']);
     else ordered = lead(all, ['sunny', 'rooftop']);
 
     // A chip for this part of the day (morning coffee, lunch, after-work, sunset) leads.
-    return [timeOfDayChip(hour), ...ordered].filter(Boolean);
+    return [timeOfDayChip(hour), ...ordered].filter(Boolean).map((chip) => forSky(chip, cw.rain));
 }
 
 // "dogs" and "dog", "puppies" and "puppy": both sides go through this.

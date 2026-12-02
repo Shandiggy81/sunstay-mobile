@@ -4,21 +4,30 @@
  * clouds.all, weather[0].main). Missing values are null, never a default:
  * the chat used to read weather.current.*, which is never set, so it always
  * said 20°C and UV 0.
+ *
+ * Rain is the sky-now verdict the top bar, home sheet, list and cards word
+ * (citySkyNow, skyNow.js), not a rule of the chat's own: `rain` is 'raining'
+ * only with rain in the current reading, 'likely' when the reading is dry but
+ * this hour's forecast is rain, otherwise null.
  */
 
 import { chatWindKmh } from './windUnits.js';
+import { citySkyNow } from './venueSun.js';
 
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
-export function readChatWeather(weather) {
-  const empty = { available: false, temp: null, uv: null, cloud: null, windKmh: null, isRain: false };
+/**
+ * @param {object|null} weather WeatherContext weather
+ * @param {{ now?: Date, sky?: ReturnType<typeof citySkyNow> }} [options] `sky` when the caller already has it
+ */
+export function readChatWeather(weather, { now = new Date(), sky } = {}) {
+  const empty = { available: false, temp: null, uv: null, cloud: null, windKmh: null, rain: null };
   if (!weather || typeof weather !== 'object' || weather.unavailable || weather.source === 'demo') return empty;
 
   const temp = finite(weather.main?.temp) ?? finite(weather.temp);
   const uv = finite(weather.uvi) ?? finite(weather.uvIndex);
   const cloud = finite(weather.cloudCoverPct) ?? finite(weather.clouds?.all);
-  const condition = `${weather.weather?.[0]?.main ?? ''} ${weather.weather?.[0]?.description ?? ''}`;
-  const isRain = /rain|drizzle|shower|thunder/i.test(condition) || (finite(weather.precipitation) ?? 0) >= 0.2;
+  const verdict = sky === undefined ? citySkyNow(weather, { now }) : sky;
 
   return {
     available: temp != null || uv != null || cloud != null,
@@ -26,7 +35,7 @@ export function readChatWeather(weather) {
     uv: uv == null ? null : Math.round(uv),
     cloud,
     windKmh: chatWindKmh(weather),
-    isRain,
+    rain: verdict?.rain ?? null,
   };
 }
 

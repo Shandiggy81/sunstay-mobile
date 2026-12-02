@@ -42,8 +42,15 @@ describe('sunnyAdvice', () => {
 
     it('does not call a rainy day perfect for a stroll', () => {
         const advice = sunnyAdvice(live({ weather: [{ main: 'Rain', description: 'light rain' }], precipProbability: 80 }));
-        assert.match(advice.text, /wet/);
+        assert.equal(advice.text, '27° and raining. A cosy spot with heaters suits today.');
         assert.doesNotMatch(advice.text, /sunny|stroll/i);
+    });
+
+    it('says rain is likely from a 50% chance, as the header does, and never "wet" without rain in the reading', () => {
+        const likely = live({ precipProbability: 55 });
+        assert.equal(headerWeatherSummary(likely).condition, 'Rain likely');
+        assert.equal(sunnyAdvice(likely).text, '27° with rain likely. A cosy spot with heaters suits today.');
+        assert.match(sunnyAdvice(live({ precipProbability: 45 })).text, /^27° and sunny/);
     });
 
     it('warns about storms before anything else', () => {
