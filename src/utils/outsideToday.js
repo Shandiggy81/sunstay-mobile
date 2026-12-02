@@ -109,8 +109,9 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  *   isNow: boolean, nowHour: number, selectedHour: number, timeLabel: string, whenLabel: string, spoken: string,
  *   shadeSource: 'windows'|'curve'|null,
  *   verdict: null | { state: string, headline: string, sunSentence: string, feelsSentence: string },
- *   range: { start: number, end: number }, marker: number,
- *   lanes: Array<{ hour: number, label: string, sun: string, windKmh: number|null, windBand: number|null, estimated: boolean }>,
+ *   range: { start: number, end: number }, sunriseHour: number|null, sunsetHour: number|null, marker: number,
+ *   lanes: Array<{ hour: number, label: string, sun: string, sky: 'sun'|'cloud'|'rain'|'night'|'unknown', share: number,
+ *     windKmh: number|null, windBand: number|null, estimated: boolean }>,
  *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean },
  *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>,
  * }} null when there is no hourly sky to draw
@@ -196,6 +197,10 @@ export function outsideToday(input = {}) {
             hour,
             label: formatHour(hour),
             sun: entry.isDaylight && !entry.skyKnown ? 'unknown' : sunStates[hour] ?? 'unknown',
+            // The sky alone, before any shade: the day graph's weather icons and pale hours (outsideHill.js).
+            sky: !entry.isDaylight ? 'night' : !entry.skyKnown ? 'unknown' : entry.rain ? 'rain' : sky[hour]?.kind === 'cloud' ? 'cloud' : 'sun',
+            // How much of the hour this spot is in direct sun on a clear day, 0 to 1: the same reading as `sun`.
+            share: entry.isDaylight ? clamp01(entry.sunFraction) : 0,
             windKmh: entry.windKmh == null ? null : Math.round(entry.windKmh),
             windBand: windBand(entry.windKmh),
             estimated: entry.estimated,
@@ -223,6 +228,9 @@ export function outsideToday(input = {}) {
             ? { state: result.state, headline: result.verdict, sunSentence: result.sunSentence, feelsSentence: result.feelsSentence }
             : null,
         range: { start, end },
+        // Local decimal hours, or null: the day graph rises from sunrise and sets at sunset.
+        sunriseHour: hasSunTimes ? sunrise : null,
+        sunsetHour: hasSunTimes ? sunset : null,
         marker: (selectedHour - start + 0.5) / (end - start + 1),
         lanes,
         readout: {

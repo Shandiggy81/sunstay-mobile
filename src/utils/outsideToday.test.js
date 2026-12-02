@@ -119,6 +119,24 @@ describe('outsideToday', () => {
         assert.equal(model.readout.rainChance, 5);
     });
 
+    it('gives each hour its sky and its share of direct sun, for the day graph', () => {
+        const hourly = hourlyBlock({ cloud: hour => (hour === 9 ? 95 : 10), rainChance: hour => (hour === 14 ? 90 : 5) });
+        const shade = shadeByHour({ windows: [{ start: at(10, 30), end: at(13, 15) }], timeZone: TZ });
+        const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), shade });
+        const pick = hour => [lane(model, hour).sky, lane(model, hour).share];
+        assert.deepEqual(pick(5), ['night', 0]);
+        assert.deepEqual(pick(9), ['cloud', 0]);
+        assert.deepEqual(pick(10), ['sun', 0.5]);
+        assert.deepEqual(pick(12), ['sun', 1]);
+        assert.deepEqual(pick(13), ['sun', 0.25]);
+        // Rain is the sky; the share is still the buildings' answer on a clear day.
+        assert.deepEqual(pick(14), ['rain', 0]);
+        assert.deepEqual(pick(20), ['night', 0]);
+        // Sunrise 6:02am and sunset 8:05pm, as decimal hours.
+        assert.ok(Math.abs(model.sunriseHour - (6 + 2 / 60)) < 1e-9);
+        assert.ok(Math.abs(model.sunsetHour - (20 + 5 / 60)) < 1e-9);
+    });
+
     it('draws the day from the hour before sunrise to the hour of sunset', () => {
         const hourly = hourlyBlock();
         const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly) });
