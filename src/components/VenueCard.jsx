@@ -788,7 +788,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
 
                     {outside ? (
                       <ForecastErrorBoundary>
-                        <OutsideToday model={outside} onSelectMinutes={selectOutsideMinutes} shelter={outsideShelter}>
+                        <OutsideToday model={outside} sky={skyNowView} onSelectMinutes={selectOutsideMinutes} shelter={outsideShelter}>
                           <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance} at={outside.isNow ? null : outside.timeLabel} />
                         </OutsideToday>
                       </ForecastErrorBoundary>
@@ -825,7 +825,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                       </section>
                     ) : null}
 
-                    {/* The strip above already draws today's sun; this bar is the fallback without an hourly forecast. */}
+                    {/* The bar is the fallback when the hourly forecast cannot draw today's hill. */}
                     {sunSection === 'today' && !outside ? (
                       <ForecastErrorBoundary>
                         <TodaysSun forecast={forecast} />
@@ -836,7 +836,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                       <ForecastErrorBoundary>
                         <section aria-labelledby={headingIds.moments} className="flex flex-col gap-3">
                           <h3 id={headingIds.moments} className={SECTION_TITLE}>{typedMoments ? SUN_CARD_TYPES[typedMoments].title : 'Sun moments today'}</h3>
-                          <SunMomentsPanel daily={outdoorDay} summary={outdoorMoments} timeZone={venueTimeZone} now={now} label="sun at this venue" forecast={forecast} compact />
+                          <SunMomentsPanel daily={outdoorDay} summary={outdoorMoments} timeZone={venueTimeZone} now={now} label="sun at this venue" forecast={forecast} graph={!outside} compact />
                         </section>
                       </ForecastErrorBoundary>
                     ) : null}
@@ -851,6 +851,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           microclimateEntry={microclimateEntry}
                           forecast={liveWeather ? forecast : null}
                           showDetails={false}
+                          showGraph={!outside}
                           now={now}
                           timeZone={venueTimeZone}
                         />
