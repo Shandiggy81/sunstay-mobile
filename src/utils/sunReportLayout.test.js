@@ -250,3 +250,24 @@ test('a few minutes of sun is the best side but never a sunny pick (real engine)
         });
     }
 });
+
+test('side rows carry their sun times and day lanes on one shared axis', () => {
+    const venue = { lat: -37.8136, lng: 144.9631, roomTypes: [
+        { id: 'n', name: 'North side', orientation: 0 },
+        { id: 's', name: 'South side', orientation: 180, obstructions: [{ start: 0, end: 360, minAltitude: 89 }] },
+    ] };
+    const report = buildHotelSunReport(venue, { date: '2026-10-19' });
+    const [north, south] = sideRows(report.rooms, report);
+    assert.match(north.times, /^\d{1,2}(:\d{2})?(am|pm)? to \d{1,2}(:\d{2})?(am|pm)$/);
+    assert.equal(north.lane.segments.length, 1);
+    assert.equal(north.lane.segments[0].tone, 'sun');
+    assert.deepEqual(north.lane.axis, south.lane.axis);
+    assert.equal(south.times, 'No direct sun on a clear day');
+    assert.deepEqual(south.lane.segments, []);
+    assert.deepEqual(north.lane.ticks.map(tick => tick.label), ['6am', '9am', '12pm', '3pm', '6pm', '9pm']);
+    // Without the day's sun times there is no lane, and an uncalculated side has neither.
+    assert.equal(sideRows(report.rooms)[0].lane, null);
+    assert.ok(sideRows(report.rooms)[0].times);
+    const broken = sideRows([{ id: 'x', name: 'X', durationText: 'Unavailable', totalMinutes: null, error: 'bad' }], report)[0];
+    assert.deepEqual([broken.times, broken.lane], [null, null]);
+});

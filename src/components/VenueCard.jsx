@@ -800,20 +800,20 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           <h3 id={headingIds.stay} className={SECTION_TITLE}>{stayDisplay?.headline ?? (venue.typeCategory === 'Residential' ? 'Your property' : 'Your stay')}</h3>
                           {stayDisplay?.trustLine ? <p className="mt-1 text-caption font-semibold text-slate-500">{stayDisplay.trustLine}</p> : null}
                         </div>
+                        <SunCompass rooms={roomTypes} venue={venue} date={stayMatch?.daily?.date ?? todayKey} now={now} sky={skyNowView}
+                          wind={liveWeather ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
                         {onOpenSunReport && canShowHotelSunReport(venue) ? (
                           <button
                             type="button"
                             onClick={() => onOpenSunReport(venue)}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-body font-bold text-amber-900 shadow-e1 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:bg-amber-100"
+                            className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-pill border border-slate-200 bg-white px-4 py-2 text-body font-bold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 active:bg-slate-50"
                           >
-                            <ClayIcon name="hotel-views" size={32} />
+                            <ClayIcon name="hotel-views" size={28} />
                             See the sun report
                           </button>
                         ) : null}
-                        <SunCompass rooms={roomTypes} venue={venue} date={stayMatch?.daily?.date ?? todayKey} now={now} sky={skyNowView}
-                          wind={liveWeather ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
                         <RoomIntelligencePanel roomIntelligence={roomIntelligence} />
-                        {/* The compass above already says each side in a line, so only the sunniest side opens in full. */}
+                        {/* The lanes summarise each side. The sunniest opens in full first. */}
                         {roomsBySunToday(roomTypes, venue, stayMatch?.daily?.date ?? todayKey, stayMatch?.bestRoom).map((room, i) => (i === 0 || allSidesOpen
                           ? <RoomSunCard key={room?.id ?? i} room={room} venue={venue} date={stayMatch?.daily?.date} highlighted={stayMatch?.bestRoom === room} forecast={stayMatch?.daily?.date && stayMatch.daily.date !== todayKey ? null : forecast} />
                           : null))}

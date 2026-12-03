@@ -8,6 +8,9 @@ import {
     calculateBalconySunDay, DEFAULT_TIME_ZONE, angularDifference, formatGuestTime, parseFacing, venueLocalDate,
 } from './balconySunEngine.js';
 import { formatSunDuration } from './formatSunDuration.js';
+import { skyPillWord } from './skyNow.js';
+import { laneAxis, sunLane } from './sunLane.js';
+import { venueHour } from './venueTime.js';
 
 const RAD = Math.PI / 180;
 const normalise = degrees => ((degrees % 360) + 360) % 360;
@@ -33,10 +36,12 @@ const STATE_ORDER = { now: 0, later: 1, some: 1, done: 2, none: 3 };
  *   `sky` is the sky-now verdict (skyNow.js). While rain or cloud blocks the
  *   sun, the live sides' times are told as clear-sky sun, not "In sun".
  * @returns {null | { live: boolean, night: boolean, blocked: boolean, date: string, sun: {bearing:number, altitude:number}|null,
+ *   lane: { axis: object, ticks: object[], now: {left:number}|null, nights: object[] }, nowLabel: string|null,
  *   spread: number, buildingRotation: number, sides: object[], ranked: object[] }}
  *   null when fewer than two sides can be modelled. Each side's `display` is
  *   the state to draw: a side in its clear-sky window under a blocked sky is
- *   drawn as 'some' (gets sun on a clear day), not gold for "sun now".
+ *   drawn as 'some' (gets sun on a clear day), not gold for "sun now". Each side
+ *   also carries its `windows` and its day `lane` (sunLane.js) on the shared axis.
  */
 export function sunCompassView({ rooms, venue, date = null, now = new Date(), titleFor = null, sky = null } = {}) {
     const lat = Number(venue?.lat), lng = Number(venue?.lng);
@@ -48,6 +53,7 @@ export function sunCompassView({ rooms, venue, date = null, now = new Date(), ti
     const blocked = live && sky?.blocksSun === true;
 
     const sides = [];
+    let sunrise = null, sunset = null;
     rooms.forEach((room, index) => {
         const bearing = parseFacing(room?.orientation);
         if (bearing === null) return;
@@ -68,9 +74,21 @@ export function sunCompassView({ rooms, venue, date = null, now = new Date(), ti
             id: room?.id ?? `side-${index}`, title: titleFor?.(room) || `${direction} side`, bearing, state, status,
             display: blocked && state === 'now' ? 'some' : state,
             totalMinutes: daily.totalMinutes, total: formatSunDuration(daily.totalMinutes),
+            windows: daily.windows.map(({ start, end }) => ({ start, end })),
         });
+        if (!sunrise && daily.sunrise && daily.sunset) ({ sunrise, sunset } = daily);
     });
     if (sides.length < 2) return null;
+
+    // Every side shares one day lane, so their sun lines up hour by hour (sunLane.js).
+    // Under a blocked sky the sun is pale: what each side gets on a clear day.
+    const axis = laneAxis(sunrise ? venueHour(sunrise, timeZone) : null, sunset ? venueHour(sunset, timeZone) : null,
+        live ? venueHour(at, timeZone) : null);
+    for (const entry of sides) {
+        entry.lane = sunLane({ windows: entry.windows, sunrise, sunset, now: live ? at : null, timeZone, pale: blocked, axis });
+    }
+    const shared = sunLane({ sunrise, sunset, now: live ? at : null, timeZone, axis });
+    const word = blocked ? skyPillWord(sky) : null;
 
     let sun = null;
     if (live) {
@@ -83,6 +101,10 @@ export function sunCompassView({ rooms, venue, date = null, now = new Date(), ti
     for (const a of sides) for (const b of sides) if (a !== b) tightest = Math.min(tightest, angularDifference(a.bearing, b.bearing));
     return {
         live, night: live && !sun, blocked, date: day, sun,
+        // The day lane every side shares: its hours, time labels, and the Now pill
+        // ("Now", or "Now · raining" / "rain likely" / "cloudy" while the sky hides the sun).
+        lane: { axis: shared.axis, ticks: shared.ticks, now: shared.now, nights: shared.nights },
+        nowLabel: live ? (word ? `Now · ${word}` : 'Now') : null,
         spread: Math.max(6, Math.min(36, tightest / 2 - 6)),
         buildingRotation: round(sides[0].bearing % 90),
         sides,
@@ -104,4 +126,35 @@ export function sideWind(facing, windFrom) {
     if (gap <= 50) return { key: 'facing', text: 'Faces the wind' };
     if (gap >= 130) return { key: 'sheltered', text: 'Sheltered side' };
     return { key: 'side-on', text: 'Side-on to the wind' };
+}
+
+const WIND_FROM = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const sideName = side => (/\bside$/i.test(side?.title ?? '') ? `the ${side.title.toLowerCase()}` : side?.title ?? '');
+const listOf = names => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/**
+ * The stay card's one wind line, in place of a wind word on every side:
+ * "Wind from the south, 7 km/h in the open. Going by the way each side faces,
+ * the north side is sheltered and the south side faces it." Side-on sides go
+ * unnamed. An estimate, like sideWind: it knows the facing alone.
+ *
+ * @param {Array<{ title: string, bearing: number }>} sides sunCompassView().sides
+ * @param {{ from?: number|null, kmh?: number|null }|null} wind the open-air wind now
+ * @returns {string|null} null without a wind direction or sides
+ */
+export function sidesWindLine(sides, wind) {
+    const from = Number(wind?.from);
+    if (!Array.isArray(sides) || sides.length === 0 || wind?.from == null || !Number.isFinite(from)) return null;
+    const kmh = Number(wind?.kmh);
+    const head = `Wind from the ${WIND_FROM[Math.round(normalise(from) / 45) % 8]}`
+        + `${wind?.kmh != null && Number.isFinite(kmh) ? `, ${Math.round(kmh)} km/h in the open` : ''}.`;
+    const named = key => sides.filter(side => sideWind(side.bearing, from)?.key === key).map(sideName).filter(Boolean);
+    const sheltered = named('sheltered');
+    const facing = named('facing');
+    const clauses = [
+        sheltered.length ? `${listOf(sheltered)} ${sheltered.length > 1 ? 'are' : 'is'} sheltered` : null,
+        facing.length ? `${listOf(facing)} ${facing.length > 1 ? 'face' : 'faces'} it` : null,
+    ].filter(Boolean);
+    if (!clauses.length) return `${head} Every side sits side-on to it.`;
+    return `${head} Going by the way each side faces, ${clauses.join(' and ')}.`;
 }

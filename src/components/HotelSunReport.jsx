@@ -2,12 +2,16 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Printer, Share2, ChevronDown } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
+import SunSideLane, { SunLaneTicks } from './SunSideLane.jsx';
 import { DEFAULT_TIME_ZONE, formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
 import { buildStaySunReport } from '../utils/stayRoomTypes.js';
 import { hotelSunReportUrl } from '../utils/hotelSunReportRoute.js';
 import { bestSideRows, sideRows, sidesSubtitle, defaultOpenSideId, sunniestMonthsText, seasonTable, sharedEvidence, reportTrustText, reportWords } from '../utils/sunReportLayout.js';
 import { formatHours, yearSunChart } from '../utils/yearSunChart.js';
 import '../styles/hotel-sun-report.css';
+
+const fullMonth = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' });
+const seasonStatus = { sun: 'Sun', some: 'Some sun', shade: 'Shade', unknown: 'Unavailable' };
 
 function melbourneNow(timeZone = DEFAULT_TIME_ZONE) {
   const parts = new Intl.DateTimeFormat('en-AU', { timeZone, year: 'numeric', month: 'numeric' }).formatToParts(new Date());
@@ -22,10 +26,10 @@ function YearSunChart({ monthly, year, sharedMax }) {
   const chart = yearSunChart(monthly, { currentMonth: now.year === Number(year) ? now.month : null, maxHours: sharedMax });
   if (!chart) return null;
   const nowPoint = chart.callouts.find(c => c.kind === 'now');
-  const edge = x => (x < 12 ? 'ss-year-chart__callout--start' : x > 88 ? 'ss-year-chart__callout--end' : '');
+  const nowPosition = nowPoint ? { '--ss-year-now-x': `${nowPoint.xPercent}cqw`, '--ss-year-now-y': `${nowPoint.yPercent}%` } : undefined;
   return (
     <div className="ss-year-chart">
-      <div className="ss-year-chart__plot">
+      <div className="ss-year-chart__plot" style={nowPosition}>
         <svg viewBox={`0 0 ${chart.width} ${chart.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -39,26 +43,16 @@ function YearSunChart({ monthly, year, sharedMax }) {
           <line x1="0" x2={chart.width} y1={chart.baseline} y2={chart.baseline} className="ss-year-chart__baseline" vectorEffect="non-scaling-stroke" />
         </svg>
         {chart.ticks.map(tick => <span key={tick.hours} className="ss-year-chart__tick" style={{ top: `${tick.yPercent}%` }} aria-hidden="true">{tick.label}</span>)}
-        {/* The clay sun on the sunniest month, like the daily graph's peak; shaded when there is no direct sun all year. */}
-        <span className={`ss-year-chart__sun ss-year-chart__sun--${chart.sun.kind}`} style={{ left: `${chart.sun.xPercent}%`, top: `${chart.sun.yPercent}%` }} aria-hidden="true">
-          <ClayIcon name={chart.sun.kind === 'sun' ? 'sun' : 'shaded'} size={28} />
-        </span>
-        {chart.callouts.map(c => {
-          const onSun = c.placement === 'sun';
-          const x = onSun ? chart.sun.xPercent : c.xPercent;
-          return (
-            <React.Fragment key={c.month}>
-              {!onSun && <span className={`ss-year-chart__dot ss-year-chart__dot--${c.kind}`} style={{ left: `${c.xPercent}%`, top: `${c.yPercent}%` }} aria-hidden="true" />}
-              <span className={`ss-year-chart__callout ss-year-chart__callout--${c.kind} ss-year-chart__callout--${c.placement} ${edge(x)}`} style={{ left: `${x}%`, top: `${c.yPercent}%` }} aria-hidden="true">{c.text}</span>
-            </React.Fragment>
-          );
-        })}
+        {nowPoint && <>
+          <span className="ss-year-chart__dot" aria-hidden="true" />
+          <span className="ss-year-chart__now-label" aria-hidden="true">{nowPoint.text}</span>
+        </>}
       </div>
       <ol className="ss-year-chart__months" aria-label="Monthly direct sun in hours">
         {chart.points.map(p => (
-          <li key={p.month} className={p.month === nowPoint?.month ? 'ss-year-chart__month--now' : undefined}
-            aria-label={`${p.label}: ${formatHours(p.hours).replace('h', '')} hours of direct sun`}>
-            <span aria-hidden="true">{p.label}</span>
+          <li key={p.month} className={`ss-year-chart__month${p.month === nowPoint?.month ? ' ss-year-chart__month--now' : ''}`}
+            aria-label={`${fullMonth.format(new Date(Date.UTC(2000, p.month - 1, 1)))}: ${formatHours(p.hours).replace('h', '')} hours of direct sun`}>
+            <span aria-hidden="true">{p.initial}</span>
           </li>
         ))}
       </ol>
@@ -79,11 +73,12 @@ function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence }
       <button id={titleId} type="button" className="ss-sun-report__side-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
         <span className="ss-sun-report__side-label">
           <span id={`${titleId}-name`}>{side.name}</span>
-          {side.share !== null && <span className="ss-sun-report__side-bar" aria-hidden="true"><span style={{ width: `${side.share * 100}%` }} /></span>}
-          {showEvidence && room.display && <span className="ss-sun-report__side-evidence">{room.display.chip ?? room.display.evidenceLabel}</span>}
-        </span>
+          {side.times && <>{' '}<span className="ss-sun-report__side-times">{side.times}</span></>}
+          {showEvidence && room.display && <>{' '}<span className="ss-sun-report__side-evidence">{room.display.chip ?? room.display.evidenceLabel}</span></>}
+        </span>{' '}
         <span className="ss-sun-report__side-duration">{side.durationText}</span>
         <ChevronDown size={18} aria-hidden="true" />
+        {side.lane && <span className="ss-sun-report__side-lane"><SunSideLane lane={side.lane} /></span>}
       </button>
       <div id={panelId} className="ss-sun-report__side-panel" hidden={!open}>
         {room.error ? <p className="ss-sun-report__notice">Sun estimates are unavailable for this {room.display?.kind === 'facade_side' ? 'side of the building' : 'room'}. Its location or bearing needs to be checked.</p> : <>
@@ -107,9 +102,7 @@ function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence }
                 <th scope="row"><span className="ss-sun-report__moment-title"><ClayIcon name={row.icon} size={24} />{row.title}</span></th>
                 {row.cells.map((cell, index) => <td key={table.columns[index].key}>
                   <span className={`ss-sun-report__season-status ss-sun-report__season-status--${cell}`}>
-                    {cell === 'sun' ? <><ClayIcon name="sun" size={18} />Sun</>
-                      : cell === 'some' ? <><ClayIcon name="sun" size={18} className="ss-sun-report__some-sun" />Some sun</>
-                      : cell === 'shade' ? <><span className="ss-sun-report__shade-dot" aria-hidden="true" />Shade</> : 'Unavailable'}
+                    {seasonStatus[cell]}
                   </span>
                 </td>)}
               </tr>)}</tbody>
@@ -210,6 +203,9 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
   const venueName = venue?.venueName || venue?.name || 'Hotel';
   const venueAddress = venue?.address || venue?.full_street_address;
   const firstOpenSide = defaultOpenSideId(report?.rooms);
+  const sides = report ? sideRows(report.rooms, report) : [];
+  const laneTicks = sides.find(side => side.lane)?.lane.ticks;
+  const sharedMax = report ? reportMaxHours(report.rooms) : 0;
   const evidence = sharedEvidence(report?.rooms);
   const trustText = reportTrustText(report);
   const words = reportWords(report?.display?.mode);
@@ -286,8 +282,9 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
             {report.rooms.length ? <section className="ss-sun-report__sides" aria-labelledby={`${titleId}-sides`}>
               <h2 id={`${titleId}-sides`}>{words.list}</h2>
               <p className="ss-sun-report__section-subtitle">{sidesSubtitle(report)}</p>
-              {sideRows(report.rooms).map((side, index) => <RoomReport key={side.id} side={side} room={report.rooms[index]} year={report.year}
-                sharedMax={reportMaxHours(report.rooms)} initiallyOpen={side.id === firstOpenSide} showEvidence={evidence === null} />)}
+              {laneTicks && <SunLaneTicks ticks={laneTicks} />}
+              {sides.map((side, index) => <RoomReport key={side.id} side={side} room={report.rooms[index]} year={report.year}
+                sharedMax={sharedMax} initiallyOpen={side.id === firstOpenSide} showEvidence={evidence === null} />)}
             </section> : <p className="ss-sun-report__notice">Sun by side of the building is not available for this hotel yet.</p>}
             <footer className="ss-sun-report__footer">Estimates from the sun&apos;s path and nearby buildings, not a weather forecast. Cloud, curtains and unrecorded obstructions can change the sun you get. &ldquo;Only&rdquo; and &ldquo;Some sun&rdquo; mean direct sun for less than half of that time of day. The year uses the 15th of each month in {report.year}; summer and winter use 15 January and 15 July in the hotel&apos;s local time.</footer>
           </>}

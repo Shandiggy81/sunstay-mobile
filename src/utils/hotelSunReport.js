@@ -55,7 +55,7 @@ export function buildHotelSunReport(venue, { now = new Date(), date } = {}) {
       name: typeof room?.name === 'string' && room.name.trim() ? room.name.trim() : `Room side ${index + 1}`,
       source: room?.source ?? null,
       floorLevel: room?.floorLevel ?? null,
-      totalMinutes: null, durationText: 'Unavailable', monthly: [], sunniestMonths: [], seasons: [], error: null,
+      totalMinutes: null, durationText: 'Unavailable', windows: [], monthly: [], sunniestMonths: [], seasons: [], error: null,
     };
     try {
       const options = roomOptions(room, location);
@@ -80,6 +80,8 @@ export function buildHotelSunReport(venue, { now = new Date(), date } = {}) {
     const monthly = calculateMonthlySunSummary({ ...options, year });
     result.totalMinutes = daily.totalMinutes;
     result.durationText = formatSunDuration(daily.totalMinutes);
+    // Today's direct-sun windows, for the side's day lane (sunLane.js).
+    result.windows = daily.windows.map(({ start, end }) => ({ start, end }));
     result.monthly = monthly.map(({ month, date: sampleDate, totalMinutes }) => ({
       month, label: MONTHS[month - 1], date: sampleDate, totalMinutes,
       hours: Number((totalMinutes / 60).toFixed(1)), barPercent: 0,
@@ -118,5 +120,7 @@ export function buildHotelSunReport(venue, { now = new Date(), date } = {}) {
   // Every side shares the hotel's location, so any calculated side gives
   // today's sunset (the end of the sunset drinks window). Null without one.
   const sunset = validRecords[0]?.daily?.sunset ?? null;
-  return { date: localDate, timeZone, year, rooms, summary, sunset };
+  // and sunrise, so each side's day lane starts and ends like the venue card's hill.
+  const sunrise = validRecords[0]?.daily?.sunrise ?? null;
+  return { date: localDate, timeZone, year, rooms, summary, sunrise, sunset };
 }
