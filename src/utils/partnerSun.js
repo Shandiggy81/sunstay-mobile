@@ -1,0 +1,102 @@
+import { DEFAULT_TIME_ZONE, venueLocalDate } from './balconySunEngine.js';
+import { isCafeVenue } from './cafeCardTiles.js';
+import { forecastKindIconName } from './clayIcons.js';
+import { resolveSunFraction } from './microclimate.js';
+import { outdoorSunSummary } from './outdoorSunSummary.js';
+import { outsideToday, shadeByHour, venueDayWind } from './outsideToday.js';
+import { skyNow } from './skyNow.js';
+import { outdoorSunDay, sunMomentsFromDay } from './sunMoments.js';
+import { roundedSunDay } from './sunWindowsCard.js';
+import { localTimeToSliderMinutes } from './todMinutes.js';
+import { venueCardSunSection } from './venueCardSunFlow.js';
+import { windChip } from './venueConditionChips.js';
+import { venueFeelsLike, venueSunForecast } from './venueSun.js';
+
+const finite = value => {
+    if (value == null || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+};
+
+/**
+ * The partner preview's Sun tab day: the venue card's "Today outside" hill for
+ * this venue, built the way VenueCard.jsx builds it (forecast, the buildings'
+ * shade from the stored horizon, the wind rows and now), so the partner sees
+ * the same day guests see. Keep the two in step when either changes.
+ *
+ * Weather that is demo, unavailable or failed is not drawn as a forecast: the
+ * model is then null and the tab says the forecast is unavailable.
+ *
+ * @param {object} input
+ * @param {object} input.venue
+ * @param {object|null} [input.weather] WeatherContext's weather
+ * @param {boolean} [input.weatherUnavailable] WeatherContext's unavailable flag or an error
+ * @param {object|null} [input.microclimate] freshMicroclimateEntry() for the venue
+ * @param {number[]|null} [input.horizon] useVenueSunProfile()'s horizon
+ * @param {Date} [input.now]
+ * @param {number|null} [input.selectedMinutes] the app's time of day (todMinutes)
+ * @returns {null | { model: object|null, sky: object|null, summary: object|null, forecast: object }}
+ *   null without coordinates or a usable time zone
+ */
+export function partnerDayModel({ venue, weather = null, weatherUnavailable = false, microclimate = null, horizon = null, now = new Date(), selectedMinutes = null } = {}) {
+    const lat = finite(venue?.lat);
+    const lng = finite(venue?.lng);
+    if (lat == null || lng == null) return null;
+    const timeZone = venue.timeZone ?? venue.timezone ?? DEFAULT_TIME_ZONE;
+    let dayKey;
+    try { dayKey = venueLocalDate(now, timeZone); } catch { return null; }
+
+    const liveWeather = weatherUnavailable || !weather || weather.unavailable || weather.source === 'demo' ? null : weather;
+    const forecast = venueSunForecast({
+        venue: { lat, lng, timeZone, obstacle_height: venue.obstacle_height, obstacle_distance: venue.obstacle_distance },
+        weather: liveWeather,
+        now,
+    });
+    const sky = skyNow(forecast);
+    const cafe = isCafeVenue(venue);
+    const day = horizon ? outdoorSunDay({ lat, lng, horizon, date: dayKey, timeZone }) : null;
+    const daily = day && cafe ? roundedSunDay(day) : day;
+    const moments = daily ? sunMomentsFromDay({ daily, forecast, timeZone }) : null;
+    const section = venueCardSunSection({ showStay: false, outdoorDay: daily, outdoorMoments: moments, cafe });
+    const summary = section === 'moments' || section === 'cafe'
+        ? outdoorSunSummary({ daily, forecast, now, timeZone })
+        : null;
+
+    const feelsLike = venueFeelsLike(venue, liveWeather, microclimate);
+    const dayWind = venueDayWind({ weather: liveWeather, venue, microclimate, dayKey, timeZone });
+    const windNow = liveWeather ? windChip(venue, liveWeather, microclimate) : null;
+    const model = dayWind ? outsideToday({
+        forecast,
+        shade: shadeByHour({ windows: daily?.windows ?? null, curve: microclimate?.sun_hour_fraction ?? null, timeZone }),
+        windRows: dayWind.rows,
+        live: {
+            sunKind: (summary ?? forecast.now)?.kind ?? null,
+            rain: sky?.rain ?? null,
+            sunFraction: resolveSunFraction(microclimate, null),
+            windKmh: windNow?.kmh ?? null,
+            feelsLike,
+            windFrom: dayWind.direction,
+            windSource: dayWind.factor?.source ?? null,
+        },
+        selectedMinutes,
+        nowSliderMinutes: localTimeToSliderMinutes(now),
+    }) : null;
+    return { model, sky, summary, forecast };
+}
+
+/**
+ * The Today tab's one sun line, in words: the outdoor space and the same short
+ * text as the guest card's sun tile ("Beer garden · Sun until 4:10pm",
+ * "Terrace · Raining"). Null when the venue has no outdoor space of its own,
+ * or no modelled sun day: then Today shows no sun line.
+ *
+ * @param {{ space: ReturnType<import('./partnerVenueControls.js').partnerOutdoorSpace>, summary: object|null }} input
+ * @returns {null | { icon: string, text: string, state: string, kind: string }}
+ */
+export function partnerSunLine({ space, summary } = {}) {
+    if (!space?.label || space.communal || space.room || !summary?.statText) return null;
+    const label = `${space.label.charAt(0).toUpperCase()}${space.label.slice(1)}`;
+    // Shade is the space's own icon; sun, rain, cloud and night read as the sky.
+    const icon = summary.kind === 'shaded' ? space.icon : forecastKindIconName(summary.kind);
+    return { icon, text: `${label} · ${summary.statText}`, state: summary.state, kind: summary.kind };
+}
