@@ -475,7 +475,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         <p className="ss-partner-help">{hasHours ? 'Use your actual opening hours to preview your next service and its weather.' : 'Set your opening hours here to preview your next service and its weather.'}</p>
                         <div className="ss-partner-hours">
                             {DAYS.map(day => <div key={day} className="ss-partner-day"><span>{DAY_LABELS[day]}</span>
-                                <button type="button" aria-label={`${DAY_LABELS[day]} open`} aria-pressed={!hours[day].closed} onClick={() => setHours(previous => ({ ...previous, [day]: { ...previous[day], closed: !previous[day].closed } }))}>{hours[day].closed ? 'Closed' : 'Open'}</button>
+                                {/* The name says what the button shows ("Mon Closed"), so a voice command for the words on it works. */}
+                                <button type="button" aria-label={`${DAY_LABELS[day]} ${hours[day].closed ? 'Closed' : 'Open'}`} onClick={() => setHours(previous => ({ ...previous, [day]: { ...previous[day], closed: !previous[day].closed } }))}>{hours[day].closed ? 'Closed' : 'Open'}</button>
                                 {!hours[day].closed && <div className="ss-partner-time-range">
                                     <input aria-label={`${DAY_LABELS[day]} opening time`} type="time" value={hours[day].open} onChange={event => setHours(previous => ({ ...previous, [day]: { ...previous[day], open: event.target.value } }))} />
                                     <span>to</span>

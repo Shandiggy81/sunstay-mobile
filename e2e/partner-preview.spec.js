@@ -242,7 +242,7 @@ test('missing data: no forecast and unreadable hours are asked for, not guessed'
   // The hours sheet opens with the week ready to fill in.
   const hours = panel.locator('[data-partner-sheet="hours"]');
   await expect(hours.getByRole('heading', { name: 'Service hours' })).toBeFocused();
-  await expect(hours.getByRole('button', { name: 'Mon open' })).toBeVisible();
+  await expect(hours.getByRole('button', { name: /^Mon (Open|Closed)$/ })).toBeVisible();
   await expect(hours.getByRole('button', { name: 'Preview service hours' })).toBeVisible();
   expect(tulk.errors).toEqual([]);
 });
