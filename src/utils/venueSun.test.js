@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasObstacleData, hourlyStrip, listSunStatus, sunSentence, sunStatText, venueFeelsLike, venueSunForecast } from './venueSun.js';
+import { hasObstacleData, hourlyStrip, listSunStatus, sunSentence, sunStatText, venueFeelsLike, venueSunForecast, withoutAfterDark } from './venueSun.js';
 import { calculateApparentTemp, getWindProfile } from '../data/windIntelligence.js';
 import { heroSunChip } from './sunForecastState.js';
 
@@ -215,5 +215,21 @@ describe('isNightAt', () => {
         const { isNightAt } = await import('./venueSun.js');
         assert.equal(isNightAt(null, 22 * 60), false);
         assert.equal(isNightAt({ sunriseHour: null, sunsetHour: 19 }, 22 * 60), false);
+    });
+});
+
+describe('withoutAfterDark', () => {
+    it('drops the list status "After dark", for a row whose badge says Night', () => {
+        assert.equal(withoutAfterDark('After dark'), '');
+        assert.equal(withoutAfterDark('After dark · sun up 6am'), 'Sun up 6am');
+    });
+
+    it('leaves every other status alone', () => {
+        assert.equal(withoutAfterDark('Sun up 6:30am'), 'Sun up 6:30am');
+        assert.equal(withoutAfterDark('Sunny · until 2pm'), 'Sunny · until 2pm');
+        assert.equal(withoutAfterDark('4h 59m sun today'), '4h 59m sun today');
+        assert.equal(withoutAfterDark('After darkness'), 'After darkness');
+        assert.equal(withoutAfterDark(''), '');
+        assert.equal(withoutAfterDark(null), null);
     });
 });
