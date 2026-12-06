@@ -6,14 +6,15 @@ import { HEATING_CHOICES } from '../utils/partnerWalkthrough.js';
 /**
  * A listing that disagrees with itself, said plainly (Airbnb's "Add a payout
  * method" issue card): what guests are told, what the record says, and the
- * three answers. The guest view follows the answer straight away.
+ * three answers. The guest view follows the answer straight away. In a sheet
+ * (`labelledBy`), the sheet's heading names it instead of its own.
  */
-export function PartnerListingCheck({ conflict, heating, onHeatingChange }) {
-    return <section className="ss-partner-card ss-partner-check" aria-labelledby="partner-check-heading">
-        <div className="ss-partner-check-head">
+export function PartnerListingCheck({ conflict, heating, onHeatingChange, labelledBy = null }) {
+    return <section className="ss-partner-card ss-partner-check" aria-labelledby={labelledBy ?? 'partner-check-heading'}>
+        {labelledBy ? null : <div className="ss-partner-check-head">
             <h3 id="partner-check-heading"><ClayIcon name="heater" size={32} />Your heating info doesn’t match</h3>
             <span className="ss-partner-preview-pill ss-chip ss-chip--preview">Preview only</span>
-        </div>
+        </div>}
         <p className="ss-partner-check-problem">{conflict.summary} {conflict.risk}</p>
         <fieldset className="ss-partner-check-step">
             <legend className="ss-partner-check-question">Which is right?</legend>

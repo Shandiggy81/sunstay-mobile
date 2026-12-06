@@ -8,7 +8,7 @@ const hasTag = (tags, values) => values.some(value => tags.has(value));
 // Device-local "Preview tags" replace the venue's own tags for the controls. Nothing is saved.
 const withPreviewTags = (venue, previewTags) => Array.isArray(previewTags) ? { ...venue, tags: previewTags } : venue;
 
-export const PARTNER_SUN_HINT = 'Got a beer garden, terrace or courtyard? Add it in your tags below to preview sun switches.';
+export const PARTNER_SUN_HINT = 'Got a beer garden, terrace or courtyard? Add it to your tags on the Listing tab to preview sun switches.';
 
 /** Outdoor access must be explicit. Facade-only room estimates are not balconies. */
 export function partnerOutdoorSpace(baseVenue, previewTags) {

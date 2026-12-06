@@ -5,7 +5,7 @@ import DataBadge from './DataBadge.jsx';
 import { useMicroclimateState } from '../context/MicroclimateContext';
 import { lookupMicroclimateEntry } from '../utils/microclimate.js';
 import { fetchOpenMeteoWeatherWithMeta } from '../utils/weatherService.js';
-import { partnerDataStatus, partnerTodayView } from '../utils/partnerToday.js';
+import { partnerDataStatus, partnerTodayHeadline, partnerTodayView } from '../utils/partnerToday.js';
 import { PARTNER_DAYS } from '../utils/partnerTools.js';
 import { partnerSpecialSave } from '../utils/partnerToolsForm.js';
 
@@ -33,34 +33,32 @@ function useVenueForecast(venue) {
     return forecast?.lat === lat && forecast.lng === lng ? forecast : null;
 }
 
-/** Today: the date and the next service with its weather (Jobber's next-visit card). */
-export function PartnerToday({ venue, now, whatsOn = null }) {
+/**
+ * Today: the date, the next service as a headline with its weather, and the
+ * sun on the venue's outdoor space in one line (the day graph is on the Sun tab).
+ */
+export function PartnerToday({ venue, now, whatsOn = null, sunLine = null }) {
     const forecast = useVenueForecast(venue);
     const { byId } = useMicroclimateState();
     const view = partnerTodayView({ venue, forecast: forecast?.data ?? null, now });
     const { service, weather } = view;
+    const headline = partnerTodayHeadline(view);
     // Each source gets its own status: the forecast by its fetch time, the venue reading by its own.
     const status = partnerDataStatus({ forecastFetchedAt: forecast?.fetchedAt, reading: lookupMicroclimateEntry(byId, venue.id),
         now, timeZone: venue.timeZone ?? venue.timezone });
-    return <section className="ss-partner-today" aria-labelledby="partner-today-heading">
-        <div className="ss-partner-check-head">
-            <div>{view.dateLabel ? <p className="ss-partner-today-date">{view.dateLabel}</p> : null}<h3 id="partner-today-heading">Today</h3></div>
-            <span className="ss-partner-preview-pill ss-chip ss-chip--preview">Preview only</span>
+    return <section className="ss-partner-card ss-partner-today" aria-labelledby="partner-today-heading">
+        {view.dateLabel ? <p className="ss-partner-today-date">{view.dateLabel}</p> : null}
+        <div className="ss-partner-headline">
+            <div>
+                <h3 id="partner-today-heading">{headline.title}</h3>
+                <p className="ss-partner-headline-detail">{headline.detail}</p>
+            </div>
+            <ClayIcon name={weather?.icon ?? 'sun-cloud'} size={40} />
         </div>
-        <p className="ss-partner-help">Changes stay on this device until partner editing launches.</p>
-
-        <article className="ss-partner-service" aria-labelledby="partner-service-heading">
-            <p className="ss-partner-service-kicker">Next service</p>
-            <h4 id="partner-service-heading">{service ? service.label : 'Hours not set'}</h4>
-            {service ? <p className="ss-partner-service-span">{service.span}</p>
-                : <p className="ss-partner-service-span">Add your service hours to see your next service and its weather.</p>}
-            {service ? <div className="ss-partner-service-weather">
-                <ClayIcon name={weather?.icon ?? 'sun-cloud'} size={40} />
-                <div>
-                    <p>{weather ? weather.text : 'Forecast unavailable right now'}</p>
-                    <p className="ss-partner-service-detail">{weather ? weather.detail : 'We won’t guess the weather for this service.'}</p>
-                </div>
-            </div> : null}
+        {sunLine ? <p className="ss-partner-sun-line" data-partner-sun-line={sunLine.state}>
+            <ClayIcon name={sunLine.icon} size={28} /><span>{sunLine.text}</span>
+        </p> : null}
+        {view.tip || service || status.reading ? <div className="ss-partner-today-notes">
             {view.tip ? <p className="ss-partner-service-tip"><ClayIcon name={view.tip.icon} size={28} /><span><strong>{view.tip.timeLabel}</strong> {view.tip.text}</span></p> : null}
             {service ? <div className="ss-partner-service-source">
                 {!view.forecastMissing ? <DataBadge kind="forecast" updatedAt={forecast?.fetchedAt} source="Open-Meteo" /> : null}
@@ -72,13 +70,13 @@ export function PartnerToday({ venue, now, whatsOn = null }) {
                 {status.reading.status === 'fresh' ? <DataBadge kind="calculated" updatedAt={status.reading.updatedAt} source="SunStay venue reading" /> : null}
                 <span>{status.reading.text}</span>
             </p> : null}
-            {/* Pubs and bars: what's on sits with the next service, one tap from adding it. */}
-            {whatsOn ? <div className="ss-partner-service-on">
-                <ClayIcon name="live-music" size={28} />
-                <p><strong>What’s on</strong> {whatsOn.next ? `${whatsOn.next.title} · ${whatsOn.next.when}` : 'Nothing added yet'}</p>
-                <button type="button" className="ss-partner-button ss-partner-button--soft" onClick={whatsOn.onAdd}>{whatsOn.next ? 'Add another' : 'Add an event'}</button>
-            </div> : null}
-        </article>
+        </div> : null}
+        {/* Pubs and bars: what's on sits with the next service, one tap from adding it. */}
+        {whatsOn ? <div className="ss-partner-service-on">
+            <ClayIcon name="live-music" size={28} />
+            <p><strong>What’s on</strong> {whatsOn.next ? `${whatsOn.next.title} · ${whatsOn.next.when}` : 'Nothing added yet'}</p>
+            <button type="button" className="ss-partner-button ss-partner-button--soft" onClick={whatsOn.onAdd}>{whatsOn.next ? 'Add another' : 'Add an event'}</button>
+        </div> : null}
     </section>;
 }
 
@@ -87,7 +85,7 @@ export function PartnerTodoList({ tasks, onTask, heading = 'Before service' }) {
     return <section className="ss-partner-todo-section" aria-labelledby="partner-todo-heading">
         <h3 className="ss-partner-todo-heading" id="partner-todo-heading">{heading}</h3>
         <ul className="ss-partner-todo">{tasks.map(task => <li key={task.key}>
-            <button type="button" onClick={() => onTask(task.target)} data-done={task.done || undefined}>
+            <button type="button" onClick={event => onTask(task.target, event.currentTarget)} data-done={task.done || undefined}>
                 <ClayIcon name={task.icon} size={32} />
                 <span><strong>{task.title}</strong><small>{task.detail}</small></span>
                 {task.done ? <Check size={20} aria-label="Done" /> : <ChevronRight size={20} aria-hidden="true" />}
@@ -99,9 +97,9 @@ export function PartnerTodoList({ tasks, onTask, heading = 'Before service' }) {
 /**
  * The special, saved on this device as it's typed (no Save button), into the
  * same partner tools the guest card's Specials line already reads. Days and
- * times turn it into a happy hour.
+ * times turn it into a happy hour. It opens in a sheet, whose heading names it.
  */
-export const PartnerSpecialEditor = forwardRef(function PartnerSpecialEditor({ tools, update, placeholder = 'e.g. Mulled wine $12 from 5pm', note = null, icon = 'pint' }, inputRef) {
+export const PartnerSpecialEditor = forwardRef(function PartnerSpecialEditor({ tools, update, placeholder = 'e.g. Mulled wine $12 from 5pm', note = null, labelledBy }, inputRef) {
     const [form, setForm] = useState(() => ({ ...EMPTY_SPECIAL, ...tools?.happyHour,
         days: tools?.happyHour?.days ?? [], start: tools?.happyHour?.start ?? '', end: tools?.happyHour?.end ?? '', deal: tools?.happyHour?.deal ?? '' }));
     const [showTimes, setShowTimes] = useState(() => Boolean(tools?.happyHour?.start));
@@ -127,11 +125,7 @@ export const PartnerSpecialEditor = forwardRef(function PartnerSpecialEditor({ t
     useEffect(() => () => flush(), []);
     const edit = patch => { dirty.current = true; setForm(previous => ({ ...previous, ...patch })); setStatus(previous => ({ ...previous, saved: false })); };
 
-    return <section className="ss-partner-card ss-partner-tools-card ss-partner-special" aria-labelledby="partner-special-heading">
-        <div className="ss-partner-check-head">
-            <div className="ss-partner-section-heading"><ClayIcon name={icon} size={40} /><h3 id="partner-special-heading">Special</h3></div>
-            <span className="ss-partner-preview-pill ss-chip ss-chip--preview">Preview only</span>
-        </div>
+    return <section className="ss-partner-card ss-partner-tools-card ss-partner-special" aria-labelledby={labelledBy}>
         {note ? <p className="ss-partner-help ss-partner-special-note">{note}</p> : null}
         <label className="ss-partner-special-label" htmlFor="partner-special-deal">What’s on special?</label>
         <input ref={inputRef} id="partner-special-deal" type="text" maxLength={80} autoComplete="off" value={form.deal}
