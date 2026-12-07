@@ -13,6 +13,7 @@ import { formatSunDuration } from './formatSunDuration.js';
 import { clockLabel } from './partnerToday.js';
 import { propertyTypeCategory } from './propertyTypes.js';
 import { roomSunOptions } from './stayRanking.js';
+import { sunLane } from './sunLane.js';
 import { ROOM_TYPE_KIND, stayRoomTypesDisplay } from './stayRoomTypes.js';
 import { normaliseTag } from './venueOfferings.js';
 import { venueKind } from './venueKind.js';
@@ -130,13 +131,19 @@ export function staySides(venue) {
         .filter(side => side.room && typeof side.room === 'object' && parseFacing(side.room.orientation) !== null);
 }
 
-/** Direct sun on one side on one date, or null when its geometry can't be read. */
+/**
+ * Direct sun on one side on one date, or null when its geometry can't be read.
+ * `lane` is the day lane the stay card and the sun report draw (sunLane.js):
+ * direct sun on a clear day, with no now, since the date can be any day.
+ */
 export function sideSun(venue, side, date) {
     try {
         const day = calculateBalconySunDay({ ...roomSunOptions(venue, side.room), date });
+        const windows = day.windows.map(({ start, end }) => ({ start, end }));
         return { totalMinutes: day.totalMinutes, durationText: formatSunDuration(day.totalMinutes),
             windowsText: day.totalMinutes > 0 ? sunWindowsText(day.windows, tz(venue)) : 'No direct sun',
-            morning: day.morningCoffee.available, sunset: day.sunsetDrinks.available };
+            morning: day.morningCoffee.available, sunset: day.sunsetDrinks.available,
+            windows, lane: sunLane({ windows, sunrise: day.sunrise, sunset: day.sunset, timeZone: tz(venue) }) };
     } catch { return null; }
 }
 
@@ -223,7 +230,9 @@ export function compareRoomTypes({ venue, rooms, date }) {
         verdict = Math.abs(gap) < SAME_SUN_MINUTES ? `About the same sun on ${stayDateLabel(date)}`
             : `${gap > 0 ? a.name : b.name} gets ${formatSunDuration(Math.abs(gap))} more sun on ${stayDateLabel(date)}`;
     }
-    return { date, dateLabel: stayDateLabel(date), rows, verdict };
+    // Both lanes share the venue's day, so one row of time labels serves them.
+    const ticks = rows.find(row => row.sun?.lane)?.sun.lane.ticks ?? [];
+    return { date, dateLabel: stayDateLabel(date), rows, verdict, ticks };
 }
 
 /**

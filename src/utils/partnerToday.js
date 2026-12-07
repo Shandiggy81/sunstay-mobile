@@ -180,7 +180,8 @@ const instantAt = (date, minutes, timeZone) => venueTimeAt(addDays(date, Math.fl
 /**
  * The service on now, or the next one within a week.
  * @returns {{ status: 'open'|'today'|'tomorrow'|'later', start: Date, end: Date, late: boolean,
- *             label: string, span: string } | null}
+ *             label: string, span: string, opens: string, closes: string } | null}
+ *   `opens` and `closes` are the span's two ends ("12pm", "11pm" or "late").
  */
 export function nextService({ hours, now, timeZone = DEFAULT_TIME_ZONE }) {
     const at = now == null ? NaN : new Date(now).getTime();
@@ -196,7 +197,8 @@ export function nextService({ hours, now, timeZone = DEFAULT_TIME_ZONE }) {
             const label = status === 'open' ? `Open now · until ${close}`
                 : status === 'today' ? `Opens ${opens} ${period.open >= 17 * 60 ? 'tonight' : 'today'}`
                 : status === 'tomorrow' ? `Opens ${opens} tomorrow` : `Opens ${weekday} ${opens}`;
-            return { status, start: instantAt(date, startMinutes, timeZone), end: instantAt(date, period.close, timeZone), late: period.late, label, span };
+            return { status, start: instantAt(date, startMinutes, timeZone), end: instantAt(date, period.close, timeZone), late: period.late, label, span,
+                opens, closes: close };
         };
         const yesterday = addDays(local.date, -1);
         const overnight = servicePeriod(hours[dayKey(yesterday)]);
@@ -290,6 +292,68 @@ export function partnerTodayView({ venue, forecast, now, timeZone = venue?.timeZ
         forecastMissing: !usableForecast(forecast),
         tip: tip ? { icon: tip.icon, text: tip.text, timeLabel: tip.timeLabel } : null,
     };
+}
+
+/** "Sunny, 23°, dry through service"; "Rain likely from 3pm · 60% chance · 18°". */
+function weatherWords(weather) {
+    if (!weather) return 'Forecast unavailable right now';
+    const text = weather.text.replace(/\.$/, '');
+    if (weather.kind === 'sun' && weather.detail) return `${text}, ${weather.detail[0].toLowerCase()}${weather.detail.slice(1)}`;
+    return [text, weather.detail].filter(Boolean).join(' · ');
+}
+
+/**
+ * The partner Today tab's headline for the next service, from
+ * partnerTodayView(): "Opens 12pm" over "Until 11pm · Sunny, 23°, dry through
+ * service". The date line above it says which day, so today's opening drops
+ * "today"; tomorrow's and later ones keep their day ("Opens 12pm tomorrow").
+ * @returns {{ title: string, detail: string }}
+ */
+export function partnerTodayHeadline(view) {
+    const service = view?.service ?? null;
+    if (!service) return { title: 'Hours not set', detail: 'Add your service hours to see your next service and its weather.' };
+    const until = service.closes === 'late' ? 'Until late' : `Until ${service.closes}`;
+    const soon = service.status === 'open' || service.status === 'today';
+    const title = service.status === 'open' ? 'Open now' : service.status === 'today' ? `Opens ${service.opens}` : service.label;
+    return { title, detail: `${soon ? until : `${service.opens} to ${service.closes}`} · ${weatherWords(view.weather)}` };
+}
+
+const SHORT_DAYS = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+// More runs than this reads as a timetable, not a line.
+const MAX_HOUR_RUNS = 3;
+
+/** "Mon", "Sat and Sun", "Mon to Fri". */
+function dayRun(days) {
+    const first = SHORT_DAYS[days[0]], last = SHORT_DAYS[days.at(-1)];
+    return days.length === 1 ? first : days.length === 2 ? `${first} and ${last}` : `${first} to ${last}`;
+}
+
+/**
+ * The week's service hours in a few words, Monday first, for the Listing tab:
+ * "Every day 12pm to 11pm", "Mon to Sat 12pm to 11pm · Sun closed", or "Hours
+ * vary by day" past three runs. Days the map doesn't mention are left out,
+ * never called closed. Null when no day reads.
+ * @param {object|null} hours a weekly map, as partnerServiceHours() gives
+ * @returns {string|null}
+ */
+export function serviceHoursSummary(hours) {
+    if (!hours || typeof hours !== 'object') return null;
+    const runs = [];
+    let previous = null;
+    for (const day of PARTNER_DAY_KEYS) {
+        const record = hours[day];
+        const period = record && typeof record === 'object' ? servicePeriod(record) : null;
+        const words = !record || typeof record !== 'object' ? null
+            : record.closed === true ? 'closed'
+                : period ? `${clockLabel(period.open)} to ${period.late ? 'late' : clockLabel(period.close)}` : null;
+        if (words === null) { previous = null; continue; }
+        if (previous && previous.words === words) previous.days.push(day);
+        else { previous = { words, days: [day] }; runs.push(previous); }
+    }
+    if (!runs.length) return null;
+    if (runs.length === 1 && runs[0].days.length === 7) return runs[0].words === 'closed' ? 'Closed every day' : `Every day ${runs[0].words}`;
+    if (runs.length > MAX_HOUR_RUNS) return 'Hours vary by day';
+    return runs.map(run => `${dayRun(run.days)} ${run.words}`).join(' · ');
 }
 
 const LEFT_OFF = 'left off your guest card until it refreshes';

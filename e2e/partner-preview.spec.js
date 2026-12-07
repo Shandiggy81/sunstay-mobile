@@ -40,9 +40,9 @@ async function openPartnerPreview(page, baseURL, { venue, name, now, forecast, r
   const card = page.getByRole('article', { name, exact: true });
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: new RegExp(`^Run ${name}\\?`) }).click();
-  const panel = page.getByRole('dialog', { name });
-  // Each partner type opens on its own heading: Today for a venue, Room sun for a hotel, Your home for a short stay.
-  await expect(panel.getByRole('heading', { name: /^(Today|Room sun|Your home)$/ })).toBeVisible();
+  const panel = page.getByRole('dialog', { name, exact: true });
+  // Every partner type opens on the Today tab.
+  await expect(panel.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
   return { errors, card, panel };
 }
 
@@ -81,17 +81,41 @@ async function expectTouchTargets(locator) {
   }
 }
 
-test('sunny lunch: next service, a special, and the real guest card one tap away at 390×844', async ({ page, baseURL }) => {
-  const { errors, card, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: sunny });
-  const service = panel.getByRole('article', { name: 'Open now · until 5pm' });
-  await expect(service).toContainText('8am–5pm');
-  await expect(service).toContainText('Sunny, 23°');
-  await expect(service).toContainText('Hours from your listing');
-  await expectTouchTargets(panel.locator('.ss-partner-todo button, .ss-partner-viewbar button'));
+// What the editor shows: no text under 12px, and nothing scrolls sideways.
+async function expectReadableEditor(panel) {
+  const audit = await panel.locator('.ss-partner-content').evaluate(content => {
+    const small = [];
+    for (const element of content.querySelectorAll('*')) {
+      if (!element.getClientRects().length) continue;
+      const text = [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent.trim()).join('');
+      if (text && parseFloat(getComputedStyle(element).fontSize) < 12) small.push(`${element.tagName} ${element.getAttribute('class') ?? ''}: ${text.slice(0, 30)}`);
+    }
+    return { small, sideways: content.scrollWidth - content.clientWidth };
+  });
+  expect(audit.small).toEqual([]);
+  expect(audit.sideways).toBeLessThanOrEqual(0);
+}
 
-  // Edit a special: it saves on this device as it's typed, no Save button.
-  await panel.getByRole('button', { name: /^Add a special/ }).click();
-  await expect(panel.getByLabel('What’s on special?')).toBeFocused();
+test('sunny lunch: the next service, a special in its sheet, and the real guest card one tap away at 390×844', async ({ page, baseURL }) => {
+  const { errors, card, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: sunny });
+  const today = panel.getByRole('tabpanel', { name: 'Today' });
+  await expect(today.getByRole('heading', { name: 'Open now', exact: true })).toBeVisible();
+  await expect(today).toContainText('Until 5pm · Sunny, 23°, dry through service');
+  await expect(today).toContainText('Hours from your listing');
+  // One line under the name says what this is and where changes go, instead of the editor's "Preview only" pills.
+  // (The guest view keeps its own pill.)
+  await expect(panel.locator('.ss-partner-subtitle')).toHaveText(/ · Partner preview, changes stay on this phone$/);
+  const editor = panel.locator('.ss-partner-header, .ss-partner-content');
+  await expect(editor.getByText('Preview only', { exact: true })).toHaveCount(0);
+  await expect(editor.getByText('until partner editing launches')).toHaveCount(0);
+  await expectTouchTargets(panel.locator('[role="tab"], .ss-partner-todo button, .ss-partner-viewbar button'));
+
+  // The special opens in a sheet in place of the tabs, and saves on this device as it's typed.
+  const task = panel.getByRole('button', { name: /^Add a special/ });
+  await task.click();
+  const sheet = panel.locator('[data-partner-sheet="special"]');
+  await expect(sheet.getByRole('heading', { name: 'Special', exact: true })).toBeFocused();
+  await expect(panel.getByRole('tablist')).toBeHidden();
   await panel.getByLabel('What’s on special?').fill(SPECIAL);
   await expect(panel.getByText('Saved on this device · Preview only')).toBeVisible();
 
@@ -112,13 +136,19 @@ test('sunny lunch: next service, a special, and the real guest card one tap away
   await guest.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
   await expectOwnIds(page, 'Mr Tulk');
 
-  // Back to editing: the draft and the place in the editor are kept.
+  // Back to editing: the sheet and the draft are kept, and Done returns to the task that opened it.
   await viewSwitch.getByRole('button', { name: 'Edit' }).tap();
   await expect(panel.getByLabel('What’s on special?')).toHaveValue(SPECIAL);
-  await expect(panel.getByRole('button', { name: /^Special added/ })).toContainText(`“${SPECIAL}”`);
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(panel.locator('[data-partner-sheet]')).toHaveCount(0);
+  // The same to-do, now done, has focus back.
+  const added = panel.getByRole('button', { name: /^Special added/ });
+  await expect(added).toBeFocused();
+  await expect(added).toContainText(`“${SPECIAL}”`);
 
-  // The heating answer reaches the same guest card.
-  await panel.getByRole('radio', { name: /No, our heating is indoors only/ }).check();
+  // The heating answer, in its own sheet, reaches the same guest card.
+  await panel.getByRole('button', { name: /^Fix your heating info/ }).click();
+  await panel.locator('[data-partner-sheet="heating"]').getByRole('radio', { name: /No, our heating is indoors only/ }).check();
   await viewSwitch.getByRole('button', { name: 'Guest view' }).tap();
   // The card names a warm indoor space twice (a chip up top and Good to know).
   await expect(guest.getByText('Outdoor heaters', { exact: true })).toHaveCount(0);
@@ -129,36 +159,91 @@ test('sunny lunch: next service, a special, and the real guest card one tap away
   await panel.getByRole('button', { name: 'Close partner preview' }).click();
   await expect(card.locator('.ss-venue-fact').filter({ hasText: /^Outdoor heaters$/ })).toHaveCount(1);
   await card.getByRole('button', { name: /^Run Mr Tulk\?/ }).click();
+  await panel.getByRole('button', { name: /^Special added/ }).click();
   await expect(panel.getByLabel('What’s on special?')).toHaveValue(SPECIAL);
+  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: /^Heating info fixed/ }).click();
   await expect(panel.getByRole('radio', { name: /No, our heating is indoors only/ })).toBeChecked();
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(errors).toEqual([]);
 });
 
+test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a sheet before the preview', async ({ page, baseURL }) => {
+  const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(12, 15), forecast: sunny });
+  const tablist = panel.getByRole('tablist', { name: 'Partner preview sections' });
+  await expect(tablist.getByRole('tab')).toHaveText(['Today', 'Sun', 'Listing']);
+  const [todayTab, sunTab, listingTab] = ['Today', 'Sun', 'Listing'].map(name => tablist.getByRole('tab', { name }));
+  await todayTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(sunTab).toBeFocused();
+  await expect(sunTab).toHaveAttribute('aria-selected', 'true');
+  await expect(todayTab).toHaveAttribute('aria-selected', 'false');
+  await expect(panel.getByRole('tabpanel', { name: 'Today' })).toBeHidden();
+
+  // The Sun tab is the guest card's day: the same hill and its pill, then the map pin switches as rows.
+  const sun = panel.getByRole('tabpanel', { name: 'Sun' });
+  await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
+  await expect(sun.locator('[data-outside-today]')).toBeVisible();
+  await expect(sun.locator('[data-hill-pill]').first()).toBeVisible();
+  await expect(sun.getByRole('heading', { name: 'Right now on your map pin' })).toBeVisible();
+  await expectTouchTargets(sun.getByRole('switch'));
+
+  await page.keyboard.press('End');
+  await expect(listingTab).toBeFocused();
+  await expect(listingTab).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(todayTab).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(listingTab).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(todayTab).toHaveAttribute('aria-selected', 'true');
+
+  // Escape closes an open sheet first, back on the row that opened it; the next Escape closes the preview.
+  await listingTab.click();
+  const row = panel.locator('[data-partner-row="tags"]');
+  await row.click();
+  await expect(panel.locator('[data-partner-sheet="tags"]').getByRole('heading', { name: 'Your venue’s tags' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel.locator('[data-partner-sheet]')).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('rainy evening: the next service warns about rain before opening', async ({ page, baseURL }) => {
   const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-25', name: 'La La Land Windsor', now: melbourne(16, 10), forecast: rainy });
-  const service = panel.getByRole('article', { name: 'Opens 5pm tonight' });
-  await expect(service).toContainText('5pm–1am');
-  await expect(service).toContainText('Rain likely from 6pm');
-  await expect(service).toContainText('80% chance · 14°');
-  await expect(service).toContainText('Plan for wet arrivals');
+  const today = panel.getByRole('tabpanel', { name: 'Today' });
+  await expect(today.getByRole('heading', { name: 'Opens 5pm', exact: true })).toBeVisible();
+  await expect(today).toContainText('Until 1am · Rain likely from 6pm · 80% chance · 14°');
+  await expect(today).toContainText('Plan for wet arrivals');
   expect(errors).toEqual([]);
 });
 
 test('missing data: no forecast and unreadable hours are asked for, not guessed', async ({ page, baseURL }) => {
   const tulk = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: null });
-  await expect(tulk.panel.getByRole('article', { name: 'Open now · until 5pm' })).toContainText('Forecast unavailable right now');
-  await expect(tulk.panel.getByText('We won’t guess the weather for this service.')).toBeVisible();
+  const today = tulk.panel.getByRole('tabpanel', { name: 'Today' });
+  await expect(today.getByRole('heading', { name: 'Open now', exact: true })).toBeVisible();
+  await expect(today).toContainText('Until 5pm · Forecast unavailable right now');
+  // No day is drawn without a forecast.
+  await tulk.panel.getByRole('tab', { name: 'Sun' }).click();
+  await expect(tulk.panel.getByText('Forecast unavailable right now. We won’t guess the weather for your venue.')).toBeVisible();
+  await expect(tulk.panel.locator('[data-outside-today]')).toHaveCount(0);
   await tulk.panel.getByRole('button', { name: 'Close partner preview' }).click();
 
   await page.goto('/?venue=dv-22');
   const card = page.getByRole('article', { name: 'Arbory Afloat', exact: true });
   await card.getByRole('button', { name: /^Run Arbory Afloat\?/ }).click();
   const panel = page.getByRole('dialog', { name: 'Arbory Afloat' });
-  await expect(panel.getByRole('article', { name: 'Hours not set' })).toContainText('Add your service hours');
+  await expect(panel.getByRole('heading', { name: 'Hours not set', exact: true })).toBeVisible();
+  await expect(panel.getByRole('tabpanel', { name: 'Today' })).toContainText('Add your service hours to see your next service and its weather.');
   await panel.getByRole('button', { name: /^Add your service hours/ }).click();
-  await expect(panel.getByRole('button', { name: 'Hide service hours' })).toBeVisible();
+  // The hours sheet opens with the week ready to fill in.
+  const hours = panel.locator('[data-partner-sheet="hours"]');
+  await expect(hours.getByRole('heading', { name: 'Service hours' })).toBeFocused();
+  await expect(hours.getByRole('button', { name: /^Mon (Open|Closed)$/ })).toBeVisible();
+  await expect(hours.getByRole('button', { name: 'Preview service hours' })).toBeVisible();
   expect(tulk.errors).toEqual([]);
 });
 
@@ -169,7 +254,9 @@ test('phone switch: the keyboard reaches both views and focus comes back where i
   const guestButton = viewSwitch.getByRole('button', { name: 'Guest view' });
   const guest = panel.getByRole('region', { name: 'Mr Tulk guest card preview' });
   await expect(panel.getByRole('button', { name: 'Close partner preview' })).toBeFocused();
+  await panel.getByRole('button', { name: /^Add a special/ }).click();
   await panel.getByLabel('What’s on special?').fill(SPECIAL);
+  await panel.getByRole('button', { name: 'Done' }).click();
   await panel.getByRole('button', { name: 'Close partner preview' }).focus();
 
   // The switch closes the panel's tab loop: Shift+Tab from Close lands on it, Enter and Space work it.
@@ -184,7 +271,7 @@ test('phone switch: the keyboard reaches both views and focus comes back where i
   await page.keyboard.press('Space');
   await expect(editButton).toHaveAttribute('aria-pressed', 'true');
   await expect(editButton).toBeFocused();
-  await expect(panel.getByLabel('What’s on special?')).toHaveValue(SPECIAL);
+  await expect(panel.getByRole('button', { name: /^Special added/ })).toContainText(SPECIAL);
 
   // A to-do row hides as it opens the guest view, so focus goes to the guest view's heading,
   // Tab carries on into the card, and the card's own close comes back to that row.
@@ -199,7 +286,7 @@ test('phone switch: the keyboard reaches both views and focus comes back where i
   await page.keyboard.press('Enter');
   await expect(editButton).toHaveAttribute('aria-pressed', 'true');
   await expect(row).toBeFocused();
-  await expect(panel.getByLabel('What’s on special?')).toHaveValue(SPECIAL);
+  await expect(panel.getByRole('button', { name: /^Special added/ })).toContainText(SPECIAL);
   expect(errors).toEqual([]);
 });
 
@@ -213,10 +300,10 @@ for (const reading of [
       weather_computed_at: new Date(now - reading.computedMinutesAgo * 60000).toISOString(),
       ...(reading.expiresMinutesAgo == null ? {} : { expires_at: new Date(now - reading.expiresMinutesAgo * 60000).toISOString() }) };
     const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now, forecast: sunny, rows: [row] });
-    const service = panel.getByRole('article', { name: 'Open now · until 5pm' });
-    await expect(service.getByRole('img', { name: 'Forecast, Updated just now, Source Open-Meteo' })).toBeVisible();
-    await expect(service).toContainText(reading.line);
-    await expect(service.getByRole('img', { name: 'Calculated, Updated 10 minutes ago, Source SunStay venue reading' }))
+    const today = panel.getByRole('tabpanel', { name: 'Today' });
+    await expect(today.getByRole('img', { name: 'Forecast, Updated just now, Source Open-Meteo' })).toBeVisible();
+    await expect(today).toContainText(reading.line);
+    await expect(today.getByRole('img', { name: 'Calculated, Updated 10 minutes ago, Source SunStay venue reading' }))
       .toHaveCount(reading.status === 'fresh' ? 1 : 0);
 
     // The guest card shows the reading only while it's fresh, so an expired one is never called live.
@@ -234,15 +321,27 @@ for (const reading of [
   });
 }
 
-// Short phones: the guest card shrinks and scrolls in its frame, and the bar under it stays clear.
+// Short phones: every tab reads at 12px or more without sideways scroll, the guest card
+// shrinks and scrolls in its frame, and the bar under it never covers a control.
 for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 667 }]) {
   test.describe(`short phone ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport });
 
-    test('guest view leaves the Edit | Guest view bar uncovered and tappable', async ({ page, baseURL }) => {
+    test('each tab fits, and the Edit | Guest view bar stays uncovered and tappable', async ({ page, baseURL }) => {
       const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: sunny });
-      await panel.getByLabel('What’s on special?').fill(SPECIAL);
       const viewSwitch = panel.getByRole('group', { name: 'Partner preview view' });
+      const barTop = await viewSwitch.evaluate(bar => bar.getBoundingClientRect().top);
+      for (const name of ['Today', 'Sun', 'Listing']) {
+        await panel.getByRole('tab', { name }).click();
+        await expectReadableEditor(panel);
+        // The editor scrolls above the bar, so no control can slide under it.
+        expect(await panel.locator('.ss-partner-content').evaluate(content => content.getBoundingClientRect().bottom)).toBeLessThanOrEqual(barTop);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+
+      await panel.getByRole('tab', { name: 'Today' }).click();
+      await panel.getByRole('button', { name: /^Add a special/ }).click();
+      await panel.getByLabel('What’s on special?').fill(SPECIAL);
       await viewSwitch.getByRole('button', { name: 'Guest view' }).tap();
       const guest = panel.getByRole('region', { name: 'Mr Tulk guest card preview' });
       // The jump to Specials lands inside the shorter frame, and the frame ends where the bar starts.
@@ -275,6 +374,7 @@ test.describe('wide window', () => {
     const guest = panel.getByRole('region', { name: 'Mr Tulk guest card preview' });
     await expect(guest).toBeVisible();
     await expect(panel.getByRole('group', { name: 'Partner preview view' })).toBeHidden();
+    await panel.getByRole('button', { name: /^Add a special/ }).click();
     await panel.getByLabel('What’s on special?').fill(SPECIAL);
     const specials = guest.getByRole('region', { name: 'Specials', exact: true });
     await expect(specials).toContainText(SPECIAL);
@@ -291,24 +391,40 @@ test.describe('partner types', () => {
     return { ...opened, panel: page.getByRole('dialog', { name, exact: true }) };
   };
 
-  test('hotel: two room types compared on a date, the shared pool kept apart', async ({ page, baseURL }) => {
+  test('hotel: two room types compared on a date as day lanes, the shared pool kept apart', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, 'dv-17', 'Lancemore Crossley St');
+    await expect(panel.getByRole('tabpanel', { name: 'Today' }).getByRole('heading', { name: 'Before you host' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: /^(Open now|Opens|Hours not set)/ })).toHaveCount(0);
+    await panel.getByRole('tab', { name: 'Sun' }).click();
     await expect(panel.getByRole('heading', { name: 'Room sun', exact: true })).toBeVisible();
-    await expect(panel.getByRole('article', { name: /^Next service|^Open now|^Opens|^Hours not set/ })).toHaveCount(0);
     // It starts from the sunniest and shadiest sides on today's date, unnamed, and says what isn't known.
     const compare = panel.getByRole('article', { name: 'Room type A gets 4h 49m more sun on Mon 19 Oct' });
     await expect(compare).toContainText('North side · Level 5');
     await expect(compare).toContainText('Room name not set · A and B');
     await expect(compare).toContainText('Sun modelled at Level 5 only · A and B');
+    // One row of times, and a day lane in each room type's row.
+    await expect(compare.locator('[data-side-ticks]')).toHaveCount(1);
+    const roomRows = compare.locator('.ss-partner-compare-room');
+    await expect(roomRows).toHaveCount(2);
+    for (const index of [0, 1]) await expect(roomRows.nth(index).locator('[data-side-lane]')).toHaveCount(1);
     await expect(panel.getByRole('region', { name: 'Shared pool' })).toContainText('Not recorded. Guests aren’t told about a pool.');
-    // A lobby bar in the listing keeps specials and events; outdoor furniture and service hours are a venue's.
-    await expect(panel.getByText('Your listing mentions a lobby bar, so specials and events stay here.')).toBeVisible();
-    await expect(panel.getByRole('heading', { name: 'Tonight & events' })).toHaveCount(1);
-    await expect(panel.getByRole('heading', { name: 'Outdoor setup' })).toHaveCount(0);
-    await expect(panel.getByRole('heading', { name: 'Service hours' })).toHaveCount(0);
 
+    // A lobby bar in the listing keeps specials and events; outdoor furniture and service hours are a venue's.
+    await panel.getByRole('tab', { name: 'Listing' }).click();
+    for (const key of ['special', 'events']) await expect(panel.locator(`[data-partner-row="${key}"]`)).toHaveCount(1);
+    for (const key of ['outdoor', 'hours']) await expect(panel.locator(`[data-partner-row="${key}"]`)).toHaveCount(0);
+    const specialRow = panel.locator('[data-partner-row="special"]');
+    await specialRow.click();
+    await expect(panel.getByText('Your listing mentions a lobby bar, so specials and events stay here.')).toBeVisible();
+    await panel.getByRole('button', { name: 'Done' }).click();
+    await expect(specialRow).toBeFocused();
+
+    await panel.getByRole('tab', { name: 'Sun' }).click();
     await panel.getByLabel('Date to check').fill('2026-11-21');
+    // The rooms task lands on the Sun tab with the room name field focused.
+    await panel.getByRole('tab', { name: 'Today' }).click();
     await panel.getByRole('button', { name: /^Name the two room types/ }).click();
+    await expect(panel.getByRole('tab', { name: 'Sun' })).toHaveAttribute('aria-selected', 'true');
     await expect(panel.getByLabel('Room name').first()).toBeFocused();
     const rooms = panel.locator('.ss-partner-room-fields');
     // Typed key by key, as a manager would: the space between words must survive each save.
@@ -323,10 +439,11 @@ test.describe('partner types', () => {
     const done = panel.getByRole('article', { name: 'King room gets 1h 41m more sun on Sat 21 Nov' });
     await expect(done).toContainText('3h 43m');
     await expect(done).toContainText('Balcony roof not modelled · A');
-    await expect(panel.getByRole('button', { name: /^Room types compared/ })).toHaveAttribute('data-done', 'true');
     await panel.getByRole('region', { name: 'Shared pool' }).getByRole('button', { name: 'Rooftop pool' }).click();
     await expect(panel.getByRole('region', { name: 'Shared pool' })).toContainText('Up to 14h 10m of sun on Sat 21 Nov under open sky');
     await expect(panel.getByRole('region', { name: 'Shared pool' })).toContainText('Nearby towers not modelled');
+    await panel.getByRole('tab', { name: 'Today' }).click();
+    await expect(panel.getByRole('button', { name: /^Room types compared/ })).toHaveAttribute('data-done', 'true');
 
     // The guest card now shows the two room types for that date, still marked modelled.
     await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
@@ -341,26 +458,37 @@ test.describe('partner types', () => {
     // Closing and reopening keeps the answers on this device.
     await panel.getByRole('button', { name: 'Close partner preview' }).click();
     await page.getByRole('article', { name: 'Lancemore Crossley St', exact: true }).getByRole('button', { name: /^Run Lancemore Crossley St\?/ }).click();
+    await panel.getByRole('tab', { name: 'Sun' }).click();
     await expect(panel.getByRole('article', { name: 'King room gets 1h 41m more sun on Sat 21 Nov' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
-  test('short stay: one home, its private balcony’s sun, and a garden the host places', async ({ page, baseURL }) => {
+  test('short stay: one home, its private balcony’s sun as a lane, and a garden the host places', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, SHORT_STAY_FIXTURE.id, SHORT_STAY_FIXTURE.venueName);
+    await expect(panel.getByRole('tabpanel', { name: 'Today' }).getByRole('heading', { name: 'Before you host' })).toBeVisible();
+    // A home doesn't have specials, events, service hours or outdoor furniture to manage.
+    await panel.getByRole('tab', { name: 'Listing' }).click();
+    for (const key of ['special', 'events', 'hours', 'outdoor']) await expect(panel.locator(`[data-partner-row="${key}"]`)).toHaveCount(0);
+    await expect(panel.locator('[data-partner-row="access"]')).toHaveCount(1);
+
+    await panel.getByRole('tab', { name: 'Sun' }).click();
     await expect(panel.getByRole('heading', { name: 'Your home', exact: true })).toBeVisible();
     const balcony = panel.getByRole('article', { name: 'Private balcony · 6h 28m of sun' });
     await expect(balcony).toContainText('North-west side · Level 1');
+    await expect(balcony.locator('[data-side-ticks]')).toHaveCount(1);
+    await expect(balcony.locator('[data-side-lane]')).toHaveCount(1);
     await expect(panel.locator('.ss-partner-stay .ss-partner-unknowns')).toContainText('Whether the garden is private or shared');
-    // A home doesn't have specials, events, service hours or outdoor furniture to manage.
-    for (const heading of ['Special', 'Tonight & events', 'Service hours', 'Outdoor setup']) {
-      await expect(panel.getByRole('heading', { name: heading, exact: true })).toHaveCount(0);
-    }
+
+    // The garden task lands on the Sun tab at the question.
+    await panel.getByRole('tab', { name: 'Today' }).click();
     await panel.getByRole('button', { name: /^Who can use the garden\?/ }).click();
+    await expect(panel.getByRole('tab', { name: 'Sun' })).toHaveAttribute('aria-selected', 'true');
     await expect(panel.getByRole('button', { name: 'Only these guests' })).toBeFocused();
+    await expectTouchTargets(panel.locator('.ss-partner-garden button, .ss-partner-stay-date input'));
     await panel.getByRole('button', { name: 'Shared with other residents' }).click();
     await expect(panel.getByRole('article', { name: 'Other outdoor areas' })).toContainText('Shared garden');
+    await panel.getByRole('tab', { name: 'Today' }).click();
     await expect(panel.getByRole('button', { name: /^Garden answered/ })).toHaveAttribute('data-done', 'true');
-    await expectTouchTargets(panel.locator('.ss-partner-garden button, .ss-partner-stay-date input'));
 
     await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
     const guest = panel.getByRole('region', { name: `${SHORT_STAY_FIXTURE.venueName} guest card preview` });
@@ -369,20 +497,35 @@ test.describe('partner types', () => {
     expect(errors).toEqual([]);
   });
 
-  test('pub: the listing’s bar hours are read, and what’s on is one tap from the first screen', async ({ page, baseURL }) => {
+  test('pub: the listing’s bar hours are read, and what’s on is one tap from Today', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, 'dv-18', 'The Corner Hotel');
-    const service = panel.getByRole('article', { name: 'Opens 12pm tomorrow' });
-    await expect(service).toContainText('12pm–late');
-    await expect(service).toContainText('Rooftop bar hours from your listing');
-    await expect(service).toContainText('What’s on Nothing added yet');
-    await service.getByRole('button', { name: 'Add an event' }).click();
-    await expect(panel.getByLabel('Event title')).toBeFocused();
-    await panel.getByLabel('Event title').fill('Local bands');
-    await panel.getByLabel('Event kind').selectOption('live-music');
-    await panel.getByLabel('Event date').fill('2026-10-20');
-    await panel.getByLabel('Event starts').fill('20:00');
-    await panel.getByRole('button', { name: 'Add event' }).click();
-    await expect(service).toContainText('What’s on Local bands · Tomorrow 8pm');
+    const today = panel.getByRole('tabpanel', { name: 'Today' });
+    await expect(today.getByRole('heading', { name: 'Opens 12pm tomorrow', exact: true })).toBeVisible();
+    await expect(today).toContainText('12pm to late');
+    await expect(today).toContainText('Rooftop bar hours from your listing');
+    await expect(today).toContainText('What’s on Nothing added yet');
+
+    // The Listing tab reads the listing's hours, and the row opens them in a sheet.
+    await panel.getByRole('tab', { name: 'Listing' }).click();
+    const hoursRow = panel.locator('[data-partner-row="hours"]');
+    await expect(hoursRow).toContainText('12pm to late');
+    await expect(hoursRow).toContainText('From your listing');
+    await hoursRow.click();
+    await expect(panel.locator('[data-partner-sheet="hours"]').getByRole('heading', { name: 'Service hours' })).toBeFocused();
+    await panel.getByRole('button', { name: 'Done' }).click();
+    await expect(hoursRow).toBeFocused();
+
+    await panel.getByRole('tab', { name: 'Today' }).click();
+    await today.getByRole('button', { name: 'Add an event' }).click();
+    const events = panel.locator('[data-partner-sheet="events"]');
+    await expect(events.getByRole('heading', { name: 'Tonight & events' })).toBeFocused();
+    await events.getByLabel('Event title').fill('Local bands');
+    await events.getByLabel('Event kind').selectOption('live-music');
+    await events.getByLabel('Event date').fill('2026-10-20');
+    await events.getByLabel('Event starts').fill('20:00');
+    await events.getByRole('button', { name: 'Add event' }).click();
+    await events.getByRole('button', { name: 'Done' }).click();
+    await expect(today).toContainText('What’s on Local bands · Tomorrow 8pm');
     await expect(panel.getByRole('button', { name: /^Event added/ })).toContainText('“Local bands” · Tomorrow 8pm');
     await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
     await expect(panel.getByRole('region', { name: 'The Corner Hotel guest card preview' }).locator('.ss-venue-fact').filter({ hasText: 'Local bands' }))
@@ -392,8 +535,11 @@ test.describe('partner types', () => {
 
   test('café: the morning service and a café special; no what’s-on row', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, 'dv-14', 'Industry Beans Fitzroy');
-    await expect(panel.getByRole('article', { name: 'Open now · until 3:30pm' })).toContainText('7am–3:30pm');
+    const today = panel.getByRole('tabpanel', { name: 'Today' });
+    await expect(today.getByRole('heading', { name: 'Open now', exact: true })).toBeVisible();
+    await expect(today).toContainText('Until 3:30pm');
     await expect(panel.locator('.ss-partner-service-on')).toHaveCount(0);
+    await panel.getByRole('button', { name: /^Add a special/ }).click();
     const special = panel.getByLabel('What’s on special?');
     await expect(special).toHaveAttribute('placeholder', 'e.g. Coffee + pastry $9 before 10am');
     await special.fill('Flat white and a pastry $9 before 10am');

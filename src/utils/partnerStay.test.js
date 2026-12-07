@@ -52,6 +52,32 @@ test('a hotel compares two named room types on one date, with what isn’t known
     assert.deepEqual(twin.unknowns, ['Sun modelled at Level 5 only']);
 });
 
+test('each room type’s sun is a day lane, as on the stay card and the sun report, under one row of times', () => {
+    const rooms = [
+        { name: 'King room', sideId: sideId(lancemore, 'East side'), outdoor: 'balcony' },
+        { name: 'Twin room', sideId: sideId(lancemore, 'West side'), outdoor: 'window_only' },
+    ];
+    const compared = compareRoomTypes({ venue: lancemore, rooms, date: DATE });
+    const [king, twin] = compared.rows;
+    // Direct sun on a clear day: the date can be any day, so no now and never pale.
+    for (const row of [king, twin]) {
+        assert.equal(row.sun.lane.now, null);
+        assert.ok(row.sun.lane.segments.length > 0);
+        assert.ok(row.sun.lane.segments.every(segment => segment.tone === 'sun'));
+        assert.equal(row.sun.lane.nights.length, 2);
+        assert.equal(row.sun.windows.length > 0, true);
+    }
+    // King's sun is the morning's, Twin's the afternoon's.
+    assert.ok(king.sun.lane.segments[0].left < twin.sun.lane.segments[0].left);
+    // One building, one day: both lanes share their hours, so one row of times serves both.
+    assert.deepEqual(king.sun.lane.axis, twin.sun.lane.axis);
+    assert.deepEqual(compared.ticks, king.sun.lane.ticks);
+    assert.deepEqual(compared.ticks.map(tick => tick.label), ['6am', '9am', '12pm', '3pm', '6pm', '9pm']);
+    // No modelled side: no lane and no times.
+    const unset = compareRoomTypes({ venue: lancemore, rooms: [{ name: 'Suite', sideId: null, outdoor: null }], date: DATE });
+    assert.deepEqual(unset.ticks, []);
+});
+
 test('the starting pair is the sunniest and shadiest side, unnamed, and nothing is guessed', () => {
     const start = defaultRoomTypes(lancemore, DATE);
     assert.deepEqual(start.map(room => room.sideId), [sideId(lancemore, 'North side'), sideId(lancemore, 'South-east side')]);

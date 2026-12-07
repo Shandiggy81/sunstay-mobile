@@ -30,7 +30,14 @@ function Heading({ id, icon, children }) {
     return <div className="ss-partner-section-heading"><ClayIcon name={icon} size={40} /><h3 id={id}>{children}</h3></div>;
 }
 
-export default function PartnerToolsEditor({ venueId, showEvents = true, showOutdoor = true }) {
+/**
+ * The partner tools' cards: events, access facts and outdoor setup. `only`
+ * shows one card ('events', 'access' or 'outdoor'), as a sheet does; with
+ * `labelledBy` the card takes the sheet's heading instead of its own.
+ */
+export default function PartnerToolsEditor({ venueId, only = null, labelledBy = null }) {
+    const shows = key => only == null || only === key;
+    const label = id => labelledBy ?? id;
     const { tools, update } = usePartnerTools(venueId);
     const [event, setEvent] = useState(EMPTY_EVENT);
     const [access, setAccess] = useState(() => tools?.access ?? {});
@@ -55,10 +62,10 @@ export default function PartnerToolsEditor({ venueId, showEvents = true, showOut
         <button type="button" className="ss-partner-button ss-partner-button--soft" onClick={clear}>Clear</button>
     </div>;
 
-    // Specials and happy hour are edited in PartnerSpecialEditor (PartnerToday.jsx), near the top.
+    // Specials and happy hour are edited in PartnerSpecialEditor (PartnerToday.jsx), in their own sheet.
     return <>
-        {showEvents ? <section className="ss-partner-card ss-partner-tools-card" aria-labelledby="partner-events-heading">
-            <Heading id="partner-events-heading" icon="live-music">Tonight &amp; events</Heading>
+        {shows('events') ? <section className="ss-partner-card ss-partner-tools-card" aria-labelledby={label('partner-events-heading')}>
+            {labelledBy ? null : <Heading id="partner-events-heading" icon="live-music">Tonight &amp; events</Heading>}
             <p className="ss-partner-help">{events.length}/{MAX_EVENTS} events · today to {EVENT_DAYS_AHEAD} days ahead · Melbourne time</p>
             {events.length > 0 && <ul className="ss-partner-events">{events.map(event => <li key={event.id}>
                 <ClayIcon name={EVENT_KINDS[event.kind].icon} size={32} />
@@ -88,8 +95,8 @@ export default function PartnerToolsEditor({ venueId, showEvents = true, showOut
             {confirmation('events')}
         </section> : null}
 
-        <section className="ss-partner-card ss-partner-tools-card" aria-labelledby="partner-access-heading">
-            <Heading id="partner-access-heading" icon="wheelchair">Access facts</Heading>
+        {shows('access') ? <section className="ss-partner-card ss-partner-tools-card" aria-labelledby={label('partner-access-heading')}>
+            {labelledBy ? null : <Heading id="partner-access-heading" icon="wheelchair">Access facts</Heading>}
             <form onSubmit={event => { event.preventDefault(); save('access', { ...access,
                 access_entry_steps: numberOrNull(access.access_entry_steps), access_toilet_distance_m: numberOrNull(access.access_toilet_distance_m) }); }}>
                 {ACCESS_CHOICES.map(([key, label]) => <Choice key={key} label={label} value={access[key] ?? null} unsure onChange={value => edit('access', setAccess, { [key]: value })} />)}
@@ -102,10 +109,10 @@ export default function PartnerToolsEditor({ venueId, showEvents = true, showOut
                 {actions('access', () => { setAccess({}); save('access', null); })}
             </form>
             {confirmation('access')}
-        </section>
+        </section> : null}
 
-        {showOutdoor ? <section className="ss-partner-card ss-partner-tools-card" aria-labelledby="partner-outdoor-heading">
-            <Heading id="partner-outdoor-heading" icon="garden-table">Outdoor setup</Heading>
+        {shows('outdoor') ? <section className="ss-partner-card ss-partner-tools-card" aria-labelledby={label('partner-outdoor-heading')}>
+            {labelledBy ? null : <Heading id="partner-outdoor-heading" icon="garden-table">Outdoor setup</Heading>}
             <form onSubmit={event => { event.preventDefault(); save('outdoor', { ...outdoor, seats: numberOrNull(outdoor.seats) }); }}>
                 <label>Outdoor seats<input type="number" min={0} max={2000} step={1} value={outdoor.seats ?? ''} onChange={event => edit('outdoor', setOutdoor, { seats: event.target.value })} /></label>
                 {OUTDOOR_CHOICES.map(([key, label]) => <Choice key={key} label={label} value={outdoor[key] ?? null} onChange={value => edit('outdoor', setOutdoor, { [key]: value })} />)}
