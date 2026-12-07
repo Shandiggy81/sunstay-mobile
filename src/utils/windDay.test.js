@@ -145,17 +145,34 @@ describe('windDayChart', () => {
         assert.ok(strong.peak.x >= 24 && strong.peak.x <= DAY_CHART_WIDTH - 24);
     });
 
-    it('fades the hours the forecast does not reach, and says so', () => {
-        // The forecast stops at 6pm; later hours follow the usual daily pattern.
+    it('leaves the chart blank after the forecast ends', () => {
         const { model, rows } = dayFor({ hourly: hourlyBlock({ hours: 18 }), selectedMinutes: 19 * 60 });
         const chart = windDayChart(model, { rows });
         const last = model.lanes.at(-1).hour;
         assert.ok(last >= 19);
         const from = Math.round(((18 - model.lanes[0].hour) / model.lanes.length) * DAY_CHART_WIDTH * 10) / 10;
-        assert.deepEqual(chart.faded, [{ x0: from, x1: DAY_CHART_WIDTH }]);
-        assert.deepEqual(chart.estimates, { pattern: true, shelter: false });
+        assert.deepEqual(chart.faded, []);
         assert.deepEqual(chart.solid, [{ x0: 0, x1: from }]);
-        assert.match(chart.readout.sentence, /^7pm: \d+ km\/h here.*\(estimate\)\.$/);
+        assert.ok(chart.area.endsWith(`L ${from} ${DAY_CHART_BASELINE} Z`));
+        assert.equal(chart.readout.sentence, '7pm: no wind forecast for this hour.');
+    });
+
+    it('breaks the wind and gust paths at missing samples and keeps confirmed zero', () => {
+        const hourly = hourlyBlock({
+            wind: hour => hour === 15 ? null : hour === 16 ? 0 : 20,
+            gusts: hour => hour === 14 ? null : 32,
+        });
+        const { model, rows } = dayFor({ hourly, selectedMinutes: 16 * 60 });
+        const chart = windDayChart(model, { rows });
+        const wind = heights(chart.area);
+        const gusts = heights(chart.gustLine);
+        assert.equal(chart.area.match(/M /g).length, 2);
+        assert.equal(chart.gustLine.match(/M /g).length, 2);
+        assert.equal(wind.has(centre(model, 15)), false);
+        assert.equal(gusts.has(centre(model, 14)), false);
+        assert.equal(gusts.has(centre(model, 15)), false);
+        assert.equal(wind.get(centre(model, 16)), DAY_CHART_BASELINE);
+        assert.equal(chart.readout.kmh, 0);
     });
 
     it('returns null when there is no wind to draw', () => {

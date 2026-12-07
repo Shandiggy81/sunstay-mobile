@@ -36,14 +36,14 @@ test('the comfort scale covers 0–100% without gaps and has no marker for a mis
     assert.equal(comfortScale(-40).position, 0);
 });
 
-test('a venue without a profile now gets the real hourly forecast, not the daily pattern', () => {
+test('a venue without a profile uses the available hourly wind forecast', () => {
     const rows = generateHourlyForecast(20, 5, 50, cafe, 0, 10, forecastOptions);
     assert.equal(rows.length, 24);
     assert.deepEqual(rows.slice(0, 3).map(row => [row.temp, row.wind, row.source]), [[21, 36, 'forecast'], [19, 18, 'forecast'], [17, 9, 'forecast']]);
     assert.equal(rows[0].time.toISOString(), '2026-10-14T04:00:00.000Z');
     assert.equal(rows[0].label, 'Now');
-    assert.equal(rows[3].source, 'estimate', 'hours past the forecast fall back to the daily pattern');
-    assert.ok(rows.every(row => Number.isFinite(row.temp) && Number.isFinite(row.wind) && Number.isFinite(row.feelsLike)));
+    assert.ok(rows.slice(0, 3).every(row => Number.isFinite(row.feelsLike)));
+    assert.ok(rows.slice(3).every(row => row.wind === null && row.feelsLike === null));
 });
 
 test('with no hourly forecast every row is an estimate and still renders', () => {
@@ -98,10 +98,14 @@ test('wind levels are worded for someone choosing a table, with no event-planner
     }
 });
 
-test('the best-time reason reads as a sentence at every wind level', () => {
-    for (const wind of [1, 7, 11, 18]) {
-        const best = getOptimalBookingTime(generateHourlyForecast(22, wind, 50, { vibe: 'Rooftop' }, 0, null, { now: new Date('2026-10-14T02:00Z') }));
-        assert.match(best.reason, /^Feels like -?\d+° with (calm air|a steady breeze|gusty wind|strong wind)$/);
+test('the best-time reason names the forecast temperature and usable wind', () => {
+    for (const speed of [5, 22]) {
+        const options = {
+            ...forecastOptions,
+            hourly: { ...hourly, wind_speed_10m: [speed, speed, speed], wind_gusts_10m: [speed, speed, speed] },
+        };
+        const best = getOptimalBookingTime(generateHourlyForecast(22, speed / 3.6, 50, { vibe: 'Rooftop' }, 0, null, options));
+        assert.match(best?.reason, /^Feels like -?\d+° with (calm air|a steady breeze)$/);
     }
 });
 
