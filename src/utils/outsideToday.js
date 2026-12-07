@@ -15,7 +15,7 @@ import { windBand, windWord } from './venueConditionChips.js';
 import { venueHour, venueTimeParts } from './venueTime.js';
 import { rowWindKmh } from './windComfortView.js';
 import { venueDayBounds } from './balconySunEngine.js';
-import { generateHourlyForecast, getVenueWindExposure, measuredWindOptions, resolveVenueWindFactor } from '../data/windIntelligence.js';
+import { generateHourlyForecast, getVenueWindExposure, measuredWindOptions, readWindSpeed, resolveVenueWindFactor } from '../data/windIntelligence.js';
 
 const HOURS_IN_DAY = 24;
 const WIND_LEVELS = Object.freeze(['green', 'light', 'yellow', 'orange', 'red']);
@@ -251,13 +251,13 @@ export function outsideToday(input = {}) {
  *
  * @param {{ weather: object|null, venue: object, microclimate?: object|null, dayKey: string|null, timeZone?: string }} input
  *   `weather` is WeatherContext's live weather; `dayKey` the venue-local YYYY-MM-DD
- * @returns {null | { rows: object[], direction: number|null, openAirKmh: number, factor: object, exposure: object }}
+ * @returns {null | { rows: object[], direction: number|null, openAirKmh: number|null, factor: object, exposure: object }}
  */
 export function venueDayWind({ weather, venue, microclimate = null, dayKey, timeZone = 'Australia/Melbourne' } = {}) {
     if (!weather?.hourly || !dayKey) return null;
     const temp = finite(weather.main?.temp);
     if (temp == null) return null;
-    const windMs = finite(weather.wind?.speed) ?? 0;
+    const windMs = readWindSpeed(weather.wind?.speed);
     const direction = finite(weather.windDirection ?? weather.wind?.deg);
     const gustKmh = finite(weather.windGusts);
     const gustMs = gustKmh == null ? null : gustKmh / 3.6;
@@ -270,7 +270,7 @@ export function venueDayWind({ weather, venue, microclimate = null, dayKey, time
         // Only today's hours: a forecast that starts mid-day runs on into tomorrow.
         rows: rowsForLocalDay(rows, dayKey, timeZone),
         direction,
-        openAirKmh: Math.round(windMs * 3.6),
+        openAirKmh: windMs === null ? null : Math.round(windMs * 3.6),
         factor: resolveVenueWindFactor(venue, { direction, ...measured }),
         exposure: getVenueWindExposure(windMs, venue, direction, gustMs, measured),
     };

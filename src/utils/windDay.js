@@ -23,12 +23,11 @@ const windIcon = kmh => ((windBand(kmh) ?? 0) >= WINDSOCK_FROM_BAND ? 'windsock'
  * place on both and one time of day moves them together.
  *
  * Unlike the sun, the wind has no rise and set: the filled curve is the wind
- * at the venue hour by hour, as the forecast has it, carried flat to both
- * edges rather than shaped into a hill. A pale band above it reaches the
+ * at the venue hour by hour, carried flat to the edges of each run of
+ * known hours. A pale band above it reaches the
  * gusts, under a dashed line. Calm and light-wind hours get the sheltered clay
  * icon, breezier ones the windsock, and every third hour says where the wind
- * comes from. Hours the forecast does not reach (the usual daily pattern
- * instead) are returned so the graph can fade them.
+ * comes from. Estimated hours can be faded and unknown hours leave gaps.
  *
  * @param {ReturnType<typeof import('./outsideToday.js').outsideToday>} model the hours, the chosen hour and sunrise and sunset
  * @param {{ rows?: object[], now?: { kmh?: number|null, gustKmh?: number|null, direction?: number|null, feelsLike?: number|null }|null }} [options]
@@ -85,14 +84,21 @@ export function windDayChart(model, { rows = [], now = null } = {}) {
     // Tall enough for the strongest gust, so the profile is never cut off.
     const scaleKmh = Math.max(SCALE_FLOOR_KMH, ...known.map(hour => hour.gustKmh ?? hour.kmh));
     const y = kmh => round(DAY_CHART_BASELINE - clamp(kmh / scaleKmh, 0, 1) * DAY_CHART_PEAK);
-    // The first and last hours' wind runs flat to the edges, not up from calm.
-    const across = value => {
-        const nodes = known.map(hour => ({ x: x(hour.hour + 0.5), y: y(value(hour)) }));
-        return smoothLine([{ x: 0, y: nodes[0].y }, ...nodes, { x: DAY_CHART_WIDTH, y: nodes.at(-1).y }]);
+    const byHour = new Map(hours.map(hour => [hour.hour, hour]));
+    const curves = (available, value) => runs(hours, available, x).map(({ first, last, x0, x1 }) => {
+        const nodes = [];
+        for (let hour = first.hour; hour <= last.hour; hour += 1) {
+            nodes.push({ x: x(hour + 0.5), y: y(value(byHour.get(hour))) });
+        }
+        const line = smoothLine([{ x: x0, y: nodes[0].y }, ...nodes, { x: x1, y: nodes.at(-1).y }]);
+        return { line, area: `M ${x0} ${DAY_CHART_BASELINE} L${line.slice(1)} L ${x1} ${DAY_CHART_BASELINE} Z` };
+    });
+    const windCurves = curves(hour => hour.kmh != null, hour => hour.kmh);
+    const gustCurves = curves(hour => hour.gustKmh != null, hour => hour.gustKmh);
+    const asPath = (segments, key) => segments.map(segment => segment[key]).join(' ');
+    const toSpans = test => {
+        return runs(hours, test, x).map(({ x0, x1 }) => ({ x0, x1 }));
     };
-    const toArea = line => `M 0 ${DAY_CHART_BASELINE} L${line.slice(1)} L ${DAY_CHART_WIDTH} ${DAY_CHART_BASELINE} Z`;
-    const hasGusts = known.some(hour => hour.gustKmh != null);
-    const gustLine = hasGusts ? across(hour => hour.gustKmh ?? hour.kmh) : null;
 
     // The windiest hour; on a steady day, the one nearest the middle rather than the first.
     const strongest = Math.max(...known.map(hour => hour.kmh));
@@ -107,13 +113,12 @@ export function windDayChart(model, { rows = [], now = null } = {}) {
     };
 
     const nights = dayNights(model, axis);
-    const byHour = new Map(hours.map(hour => [hour.hour, hour]));
     const { labelled, ticks } = dayTicks(axis);
     const third = labelled.map(lane => byHour.get(lane.hour));
     const icons = third.filter(hour => hour.kmh != null)
         .map(hour => ({ hour: hour.hour, x: x(hour.hour + 0.5), icon: windIcon(hour.kmh) }));
     // Letters for where the wind comes from; an arrow can point the way it blows.
-    const directions = third.filter(hour => hour.from)
+    const directions = third.filter(hour => hour.kmh != null && hour.from)
         .map(hour => ({ hour: hour.hour, x: x(hour.hour + 0.5), from: hour.from, towards: round((((hour.direction + 180) % 360) + 360) % 360) }));
 
     const chosen = byHour.get(model.selectedHour) ?? null;
@@ -125,19 +130,18 @@ export function windDayChart(model, { rows = [], now = null } = {}) {
             + `${chosen.gustKmh != null ? `, gusts ${chosen.gustKmh}` : ''}. ${word}`
             + `${chosen.feelsLike != null ? `, feels like ${chosen.feelsLike}°` : ''}${chosen.estimated ? ' (estimate)' : ''}.`;
     const faded = hours.filter(hour => hour.estimated && hour.kmh != null);
-    const fadedSpans = runs(faded, () => 'estimate', x).map(({ x0, x1 }) => ({ x0, x1 }));
 
     return {
         width: DAY_CHART_WIDTH,
         baseline: DAY_CHART_BASELINE,
         scaleKmh,
-        area: toArea(across(hour => hour.kmh)),
-        gustArea: gustLine ? toArea(gustLine) : null,
-        gustLine,
+        area: asPath(windCurves, 'area'),
+        gustArea: asPath(gustCurves, 'area') || null,
+        gustLine: asPath(gustCurves, 'line') || null,
         nights,
         days: spansBetween(nights),
-        faded: fadedSpans,
-        solid: spansBetween(fadedSpans),
+        faded: toSpans(hour => hour.kmh != null && hour.estimated),
+        solid: toSpans(hour => hour.kmh != null && !hour.estimated),
         // Why the faded hours are estimates, for the note under the graph.
         estimates: { pattern: faded.some(hour => hour.pattern), shelter: faded.some(hour => !hour.pattern) },
         peak,
@@ -159,7 +163,7 @@ export function windDayChart(model, { rows = [], now = null } = {}) {
         },
         legend: [
             { key: 'wind', label: 'Wind here' },
-            hasGusts ? { key: 'gust', label: 'Gusts' } : null,
+            gustCurves.length ? { key: 'gust', label: 'Gusts' } : null,
             nights.length ? { key: 'night', label: 'Night' } : null,
         ].filter(Boolean),
     };

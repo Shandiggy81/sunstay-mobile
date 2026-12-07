@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clusterSourceFeatures, heatmapSourceData, HEATMAP_DEFAULT_WEIGHT } from './mapVenueSources.js';
+import { clusterSourceFeatures, heatmapSourceData } from './mapVenueSources.js';
 import { geojsonPayloadKey } from './mapMarkerLifecycle.js';
 
 const venues = [
@@ -39,13 +39,14 @@ test('a moment change does change the cluster payload', () => {
     assert.notEqual(k(0), k(1));
 });
 
-test('heatmap weights are clamped to 0–1 and default when the score is missing', () => {
-    const scores = [150, -20, null, undefined, NaN, '80'];
+test('heatmap weights are clamped and unavailable scores do not produce features', () => {
+    const scores = [150, -20, 0, null, undefined, NaN, '80'];
     const many = scores.map((_, i) => ({ id: `v${i}`, lat: -37.8, lng: 144.9 }));
     const data = heatmapSourceData(many, (v) => scores[Number(v.id.slice(1))]);
     assert.equal(data.type, 'FeatureCollection');
-    assert.deepEqual(data.features.map((f) => f.properties.score),
-        [1, 0, HEATMAP_DEFAULT_WEIGHT, HEATMAP_DEFAULT_WEIGHT, HEATMAP_DEFAULT_WEIGHT, HEATMAP_DEFAULT_WEIGHT]);
+    assert.deepEqual(data.features.map((f) => f.properties), [
+        { id: 'v0', score: 1 }, { id: 'v1', score: 0 }, { id: 'v2', score: 0 },
+    ]);
 });
 
 test('empty input gives empty sources', () => {

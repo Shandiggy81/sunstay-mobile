@@ -4,6 +4,7 @@ import { scoreVenueFromWeather, sunScoreFromWeather } from '../utils/scoreFromOp
 import { computeBestWindow } from '../utils/getBestWindow';
 import { melbourneDate } from '../utils/sunPosition';
 import { weatherRetryDecision } from '../utils/weatherRecovery';
+import { toWindKmh } from '../utils/windUnits';
 
 const WeatherContext = createContext(null);
 
@@ -141,7 +142,8 @@ export const WeatherProvider = ({ children }) => {
         const temp = Math.round(weather.main?.temp ?? 0);
         const feelsLike = Math.round(weather.main?.feels_like ?? 0);
         const humidity = weather.main?.humidity ?? 0;
-        const windSpeed = Math.round((weather.wind?.speed ?? 0) * 3.6);
+        const windKmh = toWindKmh(weather.wind?.speed, { from: 'ms' });
+        const windSpeed = windKmh == null ? null : Math.round(windKmh);
         const uvi = weather.uvi ?? 0;
         const precipProbability = weather.precipProbability ?? 0;
         return { condition, temp, feelsLike, humidity, windSpeed, uvi, precipProbability, theme: weather.theme ?? 'sunny' };
@@ -151,7 +153,7 @@ export const WeatherProvider = ({ children }) => {
         if (!weather) return { isActive: false, reason: null, label: null };
         const condition = weather.weather?.[0]?.main ?? '';
         const temp = weather.main?.temp ?? 20;
-        const windSpeed = (weather.wind?.speed ?? 0) * 3.6;
+        const windSpeed = toWindKmh(weather.wind?.speed, { from: 'ms' });
         const isRainy = condition.includes('Rain') || condition.includes('Drizzle');
         const isCold = temp < 14;
         const isWindy = windSpeed > 35;
@@ -167,12 +169,12 @@ export const WeatherProvider = ({ children }) => {
 
     const getWeatherSeverity = useCallback(() => {
         if (!weather) return 'unknown';
-        const windSpeed = (weather.wind?.speed ?? 0) * 3.6;
+        const windSpeed = toWindKmh(weather.wind?.speed, { from: 'ms' });
         const condition = weather.weather?.[0]?.main ?? '';
         if (condition.includes('Thunderstorm') || windSpeed > 70) return 'stormy';
         if (condition.includes('Rain') || windSpeed > 40) return 'severe';
         if (condition.includes('Drizzle') || windSpeed > 25) return 'moderate';
-        return 'mild';
+        return windSpeed == null ? 'unknown' : 'mild';
     }, [weather]);
 
     const getBestWindow = useCallback((hoursAhead = 8, venue) => {

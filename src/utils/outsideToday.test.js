@@ -350,6 +350,20 @@ describe('venueDayWind', () => {
             assert.equal(venueDayWind(input), null);
         }
     });
+
+    it('keeps the sky when sustained wind is absent from the current and hourly data', () => {
+        const hourly = hourlyBlock({ wind: () => null });
+        const weather = { ...weatherFor(hourly), wind: { speed: null } };
+        const day = venueDayWind({ weather, venue: VENUE, dayKey: DAY, timeZone: TZ });
+        assert.equal(day.openAirKmh, null);
+        assert.equal(day.exposure.effectiveWindMs, null);
+        assert.ok(day.rows.every(row => row.wind === null));
+        const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: day.rows });
+        assert.equal(lane(model, 11).sun, 'sun');
+        assert.equal(lane(model, 11).windKmh, null);
+        assert.equal(model.verdict, null);
+        assert.deepEqual(model.slots, []);
+    });
 });
 
 describe('miniStrip', () => {

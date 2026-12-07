@@ -48,7 +48,7 @@ export function windFactorView({ factor, source, type, note = null, illustrative
         : percent >= 100 ? 'All of the open-air wind reaches here'
             : `About ${percent}% of the open-air wind reaches here`;
     const sourceLabel = source === 'profile' ? (illustrative ? 'Illustrative wind profile for this venue' : 'From this venue’s wind profile')
-        : source === 'measured' ? 'Measured from the buildings around it'
+        : source === 'measured' ? 'Estimated from the buildings around it'
             : `Estimated from the kind of venue${TYPE_WORDS[type] ? ` (${TYPE_WORDS[type]})` : ''}`;
     return {
         headline, share, sourceLabel, note: typeof note === 'string' && note.trim() ? note.trim() : null,

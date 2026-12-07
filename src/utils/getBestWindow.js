@@ -9,6 +9,7 @@ import { scoreVenueFromWeather } from './scoreFromOpenMeteo.js';
 import { getCurrentHourlyIndex, openMeteoLocalTimeToDate } from './weatherService.js';
 
 const MELBOURNE_OFFSET_SECONDS = 36000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** Neutral city-centre outdoor stub for weather-only getBestWindow calls. */
 export const GENERIC_MELBOURNE_OPEN_VENUE = {
@@ -21,8 +22,8 @@ export const GENERIC_MELBOURNE_OPEN_VENUE = {
 
 const UNKNOWN_WINDOW = {
     type: 'UNKNOWN',
-    label: '⚡ Checking conditions...',
-    score: 0,
+    label: 'Comfort window unavailable',
+    score: null,
     startsInHours: null,
     start: null,
     end: null,
@@ -33,14 +34,10 @@ function tzOffsetFromWeather(weather) {
     return Number.isFinite(n) ? n : MELBOURNE_OFFSET_SECONDS;
 }
 
-function windowEndDate(start, lengthHours) {
-    return new Date(start.getTime() + lengthHours * 3600 * 1000);
-}
-
 /**
  * Highest-average contiguous 2- or 3-hour block.
  * Ties: higher average, then longer window, then earlier start.
- * @param {Array<{ score: number, label: string, at: Date, index: number, iso: string }>} slots
+ * @param {Array<{ score: number, label: string, at: Date }>} slots
  */
 function pickBestBlock(slots) {
     let best = null;
@@ -48,6 +45,7 @@ function pickBestBlock(slots) {
         if (slots.length < length) continue;
         for (let i = 0; i <= slots.length - length; i++) {
             const slice = slots.slice(i, i + length);
+            if (slice.some((slot, index) => slot.at - slice[0].at !== index * HOUR_MS)) continue;
             const avg = slice.reduce((sum, slot) => sum + slot.score, 0) / length;
             if (
                 !best
@@ -71,7 +69,7 @@ function pickBestBlock(slots) {
  * @returns {{
  *   type: 'CURRENT_PEAK'|'FUTURE_WINDOW'|'UNKNOWN',
  *   label: string,
- *   score: number,
+ *   score: number|null,
  *   startsInHours: number|null,
  *   start: Date|null,
  *   end: Date|null,
@@ -93,6 +91,8 @@ export function computeBestWindow(weather, options = {}) {
     const currentIndex = Number.isFinite(hourly._currentIndex)
         ? hourly._currentIndex
         : getCurrentHourlyIndex(hourly, tz, now);
+    const currentHour = openMeteoLocalTimeToDate(hourly.time[currentIndex], tz);
+    const searchStart = currentHour && currentHour <= now ? currentHour : now;
 
     // Remaining hours ahead from the current slot (inclusive), bounded by hoursAhead.
     const lastIndex = Math.min(hourly.time.length - 1, currentIndex + hoursAhead);
@@ -102,18 +102,17 @@ export function computeBestWindow(weather, options = {}) {
         const iso = hourly.time[i];
         if (!iso) continue;
         const at = openMeteoLocalTimeToDate(iso, tz);
-        if (!at) continue;
-        const { score, label } = scoreVenueFromWeather(weather, venue, { at });
-        slots.push({ index: i, iso, at, score, label });
+        if (!at || at - searchStart > hoursAhead * HOUR_MS) continue;
+        const { score, label } = scoreVenueFromWeather(weather, venue, { at, now });
+        if (Number.isFinite(score)) slots.push({ at, score, label });
     }
 
     const best = pickBestBlock(slots);
     if (!best) return { ...UNKNOWN_WINDOW };
 
-    const startSlot = best.slice[0];
-    const start = startSlot.at;
-    const end = windowEndDate(start, best.length);
-    const startsInHours = Math.max(0, startSlot.index - currentIndex);
+    const start = best.slice[0].at;
+    const end = new Date(start.getTime() + best.length * HOUR_MS);
+    const startsInHours = Math.max(0, Math.ceil((start - searchStart) / HOUR_MS));
     const type = startsInHours === 0 ? 'CURRENT_PEAK' : 'FUTURE_WINDOW';
 
     return {

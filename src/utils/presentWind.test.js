@@ -78,4 +78,11 @@ describe('presentWind', () => {
         assert.equal(view.gustLabel, 'Gusts: 50 km/h');
         assert.doesNotMatch(String(view.speedLabel), /NaN|undefined|km\/h km\/h/);
     });
+
+    it('distinguishes null wind from a measured zero and converts a usable fallback', () => {
+        assert.equal(presentWind({ windKmh: null, wind: { speed: null } }).speedLabel, null);
+        assert.equal(presentWind({ windKmh: 0, wind: { speed: 5 } }).speedLabel, '0 km/h');
+        assert.equal(presentWind({ windKmh: '', wind: { speed: 5 } }).speedLabel, '18 km/h');
+        assert.equal(presentWind({ windKmh: -2 }).speedLabel, null);
+    });
 });
