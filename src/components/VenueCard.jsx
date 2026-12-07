@@ -198,7 +198,7 @@ const RoomIntelligencePanel = ({ roomIntelligence }) => {
 // ── More weather detail ─────────────────────────────────────
 // UV, air quality, rain radar and wind comfort come from rate-limited
 // third-party APIs, so they load only when someone opens this section.
-const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArrivalMins, rainArrivalLabel, venue, microclimate, microclimateEntry = null, microclimateAtLabel, shielding, shelterShownAbove = false }) => {
+const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArrivalMins, rainArrivalLabel, venue, microclimate, microclimateEntry = null, microclimateAtLabel, shielding, shelterShownAbove = false, windDay = null, windRows = null, onSelectMinutes = null }) => {
   // Per card: the partner preview's guest view can sit on the page beside this card.
   const panelId = useId();
   return (
@@ -246,7 +246,8 @@ const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArri
             </div>
           ) : null}
           <ForecastErrorBoundary>
-            <WindComfortPanel venue={venue} microclimate={microclimateEntry} showFactor={!shelterShownAbove} />
+            <WindComfortPanel venue={venue} microclimate={microclimateEntry} showFactor={!shelterShownAbove}
+              day={windDay} dayRows={windRows} onSelectMinutes={onSelectMinutes} />
           </ForecastErrorBoundary>
         </div>
       ) : null}
@@ -620,12 +621,14 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   // Sun and wind together, for bars, cafes and other outdoor venues: the sky
   // from this card's forecast, the venue's own shade, and the wind rows the
   // Wind & comfort panel shows, lined up by local hour (utils/outsideToday.js).
+  // Every card gets the day model, because the wind graph draws on its axis;
+  // stays show their rooms' sun instead of the hill.
   const dayWind = useMemo(
-    () => (showStay ? null : venueDayWind({ weather: liveWeather, venue, microclimate: microclimateEntry, dayKey: todayKey, timeZone: venueTimeZone })),
-    [showStay, liveWeather, todayKey, venueTimeZone, venue, microclimateEntry],
+    () => venueDayWind({ weather: liveWeather, venue, microclimate: microclimateEntry, dayKey: todayKey, timeZone: venueTimeZone }),
+    [liveWeather, todayKey, venueTimeZone, venue, microclimateEntry],
   );
   const windNow = liveWeather ? windChip(venue, liveWeather, microclimateEntry) : null;
-  const outside = dayWind ? outsideToday({
+  const dayModel = dayWind ? outsideToday({
     forecast,
     shade: shadeByHour({ windows: outdoorDay?.windows ?? null, curve: microclimateEntry?.sun_hour_fraction ?? null, timeZone: venueTimeZone }),
     windRows: dayWind.rows,
@@ -634,6 +637,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     selectedMinutes: todMinutes,
     nowSliderMinutes: localTimeToSliderMinutes(now),
   }) : null;
+  const outside = showStay ? null : dayModel;
   const outsideFactor = outside && dayWind.factor ? windFactorView({
     ...dayWind.factor, note: dayWind.factor.note ?? getWindProfile(venue).venueNote, illustrative: Boolean(venue?.comfortProfilesIllustrative),
   }) : null;
@@ -890,7 +894,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />
                     <MoreWeatherDetail open={moreOpen} onToggle={() => setMoreOpen(v => !v)} venueId={venue?.id} uvIndex={uvIndex} aqLabel={aqLabel}
-                      rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding} shelterShownAbove={Boolean(outsideShelter)} />
+                      rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding} shelterShownAbove={Boolean(outsideShelter)}
+                      windDay={dayModel} windRows={dayWind?.rows ?? null} onSelectMinutes={selectOutsideMinutes} />
                   </section>
                   <VibeSection onManage={handleManage} venueName={displayName} />
                   <VenueSourceNote note={venueSourceNote(venue)} />

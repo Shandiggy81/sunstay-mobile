@@ -46,32 +46,8 @@
 .ss-wind [data-outdoor-comfort] > p:first-child { font-size: var(--text-secondary); font-weight: 700; color: #475569; }
 .ss-wind [data-outdoor-comfort] .rounded-xl { padding: 0; border: 0; border-radius: 0; background: transparent; }
 
-/* Hour by hour */
+/* Today's wind: the day graph shares the sun hill's frame (DayChart.jsx, OutsideToday.css). */
 .ss-wind__hours-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.ss-wind__legend { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--text-caption); font-weight: 600; color: #64748b; }
-.ss-wind__legend li { display: inline-flex; align-items: center; gap: 4px; }
-.ss-wind__legend i, .ss-wind__bar > i { background: #cbd5e1; }
-.ss-wind__legend i { width: 8px; height: 8px; border-radius: var(--radius-control); }
-/* Slate for wind, as on the card's sun-and-wind strip; gold is kept for sun. */
-.ss-wind__legend [data-level='yellow'], .ss-wind__bar[data-level='yellow'] > i { background: #94a3b8; }
-.ss-wind__legend [data-level='orange'], .ss-wind__bar[data-level='orange'] > i { background: #475569; }
-.ss-wind__legend [data-level='red'], .ss-wind__bar[data-level='red'] > i { background: #0f172a; }
-.ss-wind__strip { display: flex; gap: 2px; margin: 0 -4px; padding: 2px 4px 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.ss-wind__strip::-webkit-scrollbar { display: none; }
-.ss-wind__hour { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; min-height: 44px; padding: 8px 4px; border-radius: var(--radius-control); cursor: pointer; }
-.ss-wind__hour.is-now, .ss-wind__hour[aria-pressed='true'] { background: #fffbeb; }
-.ss-wind__hour[aria-pressed='true'] { box-shadow: none; }
-.ss-wind__hour:focus-visible, .ss-wind__more:focus-visible { outline: 2px solid #b45309; outline-offset: 2px; }
-.ss-wind__hour-label { font-size: var(--text-caption); font-weight: 600; color: #64748b; white-space: nowrap; }
-.ss-wind__hour.is-now .ss-wind__hour-label { font-weight: 800; color: var(--color-gold-text); }
-.ss-wind__hour-feels { font-size: var(--text-body); font-weight: 800; font-variant-numeric: tabular-nums; color: #0f172a; }
-.ss-wind__bar { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 40px; }
-.ss-wind__bar > i { display: block; width: 14px; min-height: 3px; border-radius: var(--radius-control) var(--radius-control) var(--radius-control) var(--radius-control); }
-.ss-wind__hour.is-estimate .ss-wind__bar > i, .ss-wind__hour.is-estimate .ss-wind__hour-feels { opacity: 0.5; }
-.ss-wind__hour-wind { font-size: var(--text-caption); font-weight: 600; font-variant-numeric: tabular-nums; color: #64748b; }
-.ss-wind__hour-detail { padding: 10px 12px; border-radius: var(--radius-control); background: #fffbeb; font-size: var(--text-body); font-weight: 600; line-height: 1.45; color: #475569; }
-.ss-wind__hour-detail strong { font-weight: 700; color: #0f172a; }
-.ss-wind__more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; border-radius: var(--radius-control); font-size: var(--text-secondary); font-weight: 700; color: #475569; cursor: pointer; }
-.ss-wind__more:active { background: rgba(15, 23, 42, 0.04); }
+.ss-wind__when { font-size: var(--text-secondary); font-weight: 700; color: #475569; white-space: nowrap; }
 
 .ss-wind__best { flex-direction: row; align-items: flex-start; gap: 12px; }
