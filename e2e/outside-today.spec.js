@@ -197,6 +197,33 @@ test('a gale reads as sunny but windy, with no good time to sit outside', async 
   await expect(card.locator('[data-score-wind]')).toHaveText(/(Windy|Very windy)$/);
   await expect(card.getByLabel('Weather now').locator('dd').first()).toHaveText(/^(Windy|Very windy)$/);
   await expect(card.locator('[data-outside-times] button.is-good')).toHaveCount(0);
+  await card.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
+  await expect(card.getByRole('region', { name: 'Wind & comfort' })).toBeVisible();
+  await expect(card.locator('.ss-wind__best')).toHaveCount(0);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('missing wind keeps the sunny hill and omits unsupported comfort advice', async ({ page, baseURL }, testInfo) => {
+  const forecast = forecastWith(w => {
+    for (const key of ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m']) {
+      w.current[key] = null;
+      w.hourly[key] = w.hourly.time.map(() => null);
+    }
+  });
+  const { errors } = await boot(page, baseURL, melbourne(11), { forecast });
+  const card = await openVenue(page);
+
+  await expect(card.getByLabel('Current venue conditions').locator('dd')).toHaveText(/^Sun until/);
+  await expect(card.getByLabel('Weather now').locator('dd').first()).toHaveText('Unavailable');
+  await expect(card.locator('[data-outside-hill] [data-hill]')).toHaveCount(1);
+  await expect(card.locator('[data-outside-verdict], [data-score-wind], [data-outside-times] button.is-good')).toHaveCount(0);
+  await attachHillScreenshot(page, card, testInfo, 'wind-unavailable');
+
+  await card.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
+  const wind = card.getByRole('region', { name: 'Wind & comfort' });
+  await expect(wind.getByText('Wind forecast unavailable here now.')).toBeVisible();
+  await expect(wind.locator('.ss-wind__best')).toHaveCount(0);
+  await expect(wind.getByText(/Ideal for sitting outside/)).toHaveCount(0);
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 

@@ -12,6 +12,12 @@ import { normalizeHourlyForecast } from '../utils/normalizeHourlyForecast.js';
 import { getCurrentHourlyIndex, openMeteoLocalTimeToDate } from '../utils/weatherService.js';
 import { venueHour } from '../utils/venueTime.js';
 
+export function readWindSpeed(value) {
+    if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+    const speed = finiteOrNull(value);
+    return speed !== null && speed >= 0 ? speed : null;
+}
+
 // ── Wind Exposure Profiles ────────────────────────────────────────
 // Each venue gets a wind exposure profile based on its type, location,
 // and surrounding environment. This is a static dataset enriched from
@@ -157,7 +163,8 @@ export function resolveVenueWindFactor(venue, { direction = null, microclimate =
 /** `options` may carry `{ microclimate, measuredDirection }`; without them this is the venue-type estimate. */
 export function getVenueWindExposure(windMs, venue, direction = null, gustMs = null, options = {}) {
     const resolved = resolveVenueWindFactor(venue, { direction, microclimate: options?.microclimate, measuredDirection: options?.measuredDirection });
-    const exposure = calculateWindExposure({ windMs, direction, gustMs, windProfile: venue?.windProfile, fallbackFactor: resolved.factor });
+    const exposure = calculateWindExposure({ windMs: readWindSpeed(windMs), direction, gustMs: readWindSpeed(gustMs),
+        windProfile: venue?.windProfile, fallbackFactor: resolved.factor });
     return { ...exposure, source: resolved.source };
 }
 
@@ -182,7 +189,7 @@ export function calculateApparentTemp(tempC, windSpeedMs, humidity, shelterFacto
     // Non-finite inputs (a missing field, or a non-numeric string) must not
     // propagate through the arithmetic below as NaN.
     const temp = finiteOrNull(tempC);
-    const wind = finiteOrNull(windSpeedMs);
+    const wind = readWindSpeed(windSpeedMs);
     if (temp === null || wind === null) return null;
     tempC = temp;
     windSpeedMs = wind;
@@ -328,25 +335,28 @@ const WIND_LEVELS = [
     { below: Infinity, level: 'red', label: 'Very windy', phrase: 'strong wind', advice: 'Too gusty to sit outside comfortably. Indoors is the call.',
         color: 'text-red-700', bgColor: 'bg-red-50', borderColor: 'border-red-200', icon: '🌬️' },
 ];
+const UNKNOWN_WIND = { level: 'unknown', label: 'Wind unavailable', phrase: null, advice: 'No sustained wind reading is available.',
+    color: 'text-slate-600', bgColor: 'bg-slate-50', borderColor: 'border-slate-200', icon: '❓' };
 
 export function getWindWarning(windSpeedMs, venue, direction = null, gustMs = null, options = {}) {
     const profile = getWindProfile(venue);
     const exposure = getVenueWindExposure(windSpeedMs, venue, direction, gustMs, options);
-    // Gusts influence warnings only for an active directional profile; legacy venues keep their thresholds.
-    const effectiveWind = exposure.directional ? Math.max(exposure.effectiveWindMs ?? 0, exposure.effectiveGustMs ?? 0) : exposure.effectiveWindMs ?? 0;
-    const windKmh = Math.round((exposure.effectiveWindMs ?? 0) * 3.6);
     const details = venue?.windProfile ? { factor: exposure.factor, tunnel: exposure.tunnel,
         effectiveGust: exposure.effectiveGustMs === null ? null : Math.round(exposure.effectiveGustMs * 3.6) } : {};
+    const sustained = exposure.effectiveWindMs;
+    if (sustained === null) return { ...UNKNOWN_WIND, effectiveWind: null, ...details, exposureLabel: profile.label };
+    // Gusts influence warnings only for an active directional profile; legacy venues keep their thresholds.
+    const effectiveWind = exposure.directional ? Math.max(sustained, exposure.effectiveGustMs ?? sustained) : sustained;
     const { below: _below, ...view } = WIND_LEVELS.find(entry => effectiveWind < entry.below) ?? WIND_LEVELS[WIND_LEVELS.length - 1];
-    return { ...view, effectiveWind: windKmh, ...details, exposureLabel: profile.label };
+    return { ...view, effectiveWind: Math.round(sustained * 3.6), ...details, exposureLabel: profile.label };
 }
 
 // ── Wind Trend Analysis ───────────────────────────────────────────
 
 /**
  * Generate an hourly comfort forecast for a venue across the day.
- * Uses a realistic diurnal wind pattern for Melbourne: calm mornings,
- * building through afternoon, calming in the evening.
+ * Forecast gaps leave the sustained wind unknown. Callers without an hourly
+ * payload can still estimate a daily pattern from a positive current reading.
  *
  * @param {number} currentTemp - current temperature in °C
  * @param {number} currentWind - current wind speed in m/s
@@ -357,7 +367,7 @@ export function getWindWarning(windSpeedMs, venue, direction = null, gustMs = nu
 export function generateHourlyForecast(currentTemp, currentWind, humidity, venue, direction = null, gustMs = null, options = {}) {
     const profile = getWindProfile(venue);
     const now = options.now ?? new Date();
-    // Real forecast hours for every venue; the daily pattern below only fills gaps.
+    // A partial payload does not justify a wind estimate for its missing hours.
     const useForecast = Boolean(options.hourly);
     const measuredOptions = { microclimate: options.microclimate ?? null, measuredDirection: options.measuredDirection ?? direction };
     let timeZone = venue?.timeZone ?? venue?.timezone ?? 'Australia/Melbourne';
@@ -368,7 +378,7 @@ export function generateHourlyForecast(currentTemp, currentWind, humidity, venue
     const firstTime = openMeteoLocalTimeToDate(options.hourly?.time?.[index], options.utcOffsetSeconds) ?? now;
     const actualRows = useForecast ? normalizeHourlyForecast({ hourly: options.hourly, utc_offset_seconds: options.utcOffsetSeconds }, { now: firstTime, limit: 24 }) : [];
     const safeCurrentTemp = Number.isFinite(Number(currentTemp)) ? Number(currentTemp) : 20;
-    const safeCurrentWind = Number.isFinite(Number(currentWind)) ? Number(currentWind) : 0;
+    const safeCurrentWind = readWindSpeed(currentWind);
     const safeHumidity = Number.isFinite(Number(humidity)) ? Number(humidity) : 50;
 
     // Melbourne diurnal wind multipliers (relative to current measurement)
@@ -390,7 +400,7 @@ export function generateHourlyForecast(currentTemp, currentWind, humidity, venue
 
     // Normalize wind multipliers relative to current hour
     const currentMultiplier = windMultipliers[currentHour] || 1;
-    const baseWind = safeCurrentWind / currentMultiplier;
+    const baseWind = safeCurrentWind !== null && safeCurrentWind > 0 ? safeCurrentWind / currentMultiplier : null;
 
     // Normalize temp offsets relative to current hour
     const currentTempOffset = tempOffsets[currentHour] || 0;
@@ -402,7 +412,10 @@ export function generateHourlyForecast(currentTemp, currentWind, humidity, venue
         // Match timestamps rather than array indices: omitted rows must not shift future weather into "Now".
         const actual = actualRows.find(row => row.time.getTime() === time.getTime());
         const h = Math.floor(venueHour(time, timeZone));
-        const hourWind = actual?.windKmh != null ? actual.windKmh / 3.6 : baseWind * (windMultipliers[h] || 1);
+        const forecastWind = readWindSpeed(actual?.windKmh);
+        let hourWind = forecastWind === null ? null : forecastWind / 3.6;
+        if (!useForecast && i === 0) hourWind = safeCurrentWind;
+        else if (!useForecast && baseWind !== null) hourWind = baseWind * (windMultipliers[h] || 1);
         const hourTemp = actual?.temp ?? baseTemp + (tempOffsets[h] || 0);
         const hourDirection = options.hourly ? actual?.windDirection ?? null : direction;
         const hourGust = options.hourly ? actual?.gusts == null ? null : actual.gusts / 3.6
@@ -420,13 +433,13 @@ export function generateHourlyForecast(currentTemp, currentWind, humidity, venue
             hour: h,
             label,
             temp: Math.round(hourTemp),
-            wind: Math.round(hourWind * 3.6), // km/h
-            windMs: Math.round(hourWind * 10) / 10,
+            wind: hourWind === null ? null : Math.round(hourWind * 3.6), // km/h
+            windMs: hourWind === null ? null : Math.round(hourWind * 10) / 10,
             time, windDirection: hourDirection, gustMs: hourGust,
             windExposure: getVenueWindExposure(hourWind, venue, hourDirection, hourGust, measuredOptions),
             // 'forecast' rows come from the hourly forecast; 'estimate' rows from the typical daily pattern.
             source: actual ? 'forecast' : 'estimate',
-            feelsLike: Math.round(feelsLike),
+            feelsLike: feelsLike === null ? null : Math.round(feelsLike),
             comfort,
             windWarning,
             isCurrent: i === 0,
@@ -440,15 +453,11 @@ export function generateHourlyForecast(currentTemp, currentWind, humidity, venue
  * Determine the wind trend (building, calming, steady).
  */
 export function getWindTrend(hourlyForecast) {
-    if (!hourlyForecast || hourlyForecast.length < 4) {
-        return { direction: 'steady', label: 'Wind staying about the same', icon: '↔️' };
-    }
+    const now = readWindSpeed(hourlyForecast?.[0]?.windMs);
+    const later = readWindSpeed(hourlyForecast?.[4]?.windMs) ?? readWindSpeed(hourlyForecast?.[2]?.windMs);
+    if (now === null || later === null) return null;
 
-    const now = hourlyForecast[0].windMs;
-    const inTwoHours = hourlyForecast[2].windMs;
-    const inFourHours = hourlyForecast[4]?.windMs || inTwoHours;
-
-    const delta = inFourHours - now;
+    const delta = later - now;
     const ratio = now > 0 ? delta / now : delta;
 
     if (ratio > 0.3 || delta > 3) {
@@ -461,14 +470,17 @@ export function getWindTrend(hourlyForecast) {
 }
 
 /**
- * Find the optimal booking window for outdoor comfort at a venue.
- * Returns the best contiguous block of "comfortable" hours.
+ * Find the best three contiguous hours with usable wind and comfort forecasts.
+ * In line with the outdoor verdict, 30 km/h or more here is too windy to recommend.
  */
 export function getOptimalBookingTime(hourlyForecast) {
-    if (!hourlyForecast || hourlyForecast.length === 0) return null;
+    if (!Array.isArray(hourlyForecast) || hourlyForecast.length < 3) return null;
 
     // Score each hour: higher is better
     const scored = hourlyForecast.map((h) => {
+        const wind = h?.windWarning;
+        if (h?.source !== 'forecast' || !Number.isFinite(h.feelsLike) || !Number.isFinite(wind?.effectiveWind)
+            || wind.effectiveWind >= 30 || (wind.level !== 'green' && wind.level !== 'yellow')) return null;
         let score = 0;
         // Comfort level scoring
         if (h.comfort.level === 'warm') score += 5;
@@ -477,11 +489,7 @@ export function getOptimalBookingTime(hourlyForecast) {
         else if (h.comfort.level === 'hot') score += 1;
         else score += 0;
 
-        // Wind penalty
-        if (h.windWarning.level === 'green') score += 3;
-        else if (h.windWarning.level === 'yellow') score += 1;
-        else if (h.windWarning.level === 'orange') score -= 1;
-        else score -= 3;
+        score += wind.level === 'green' ? 3 : 1;
 
         // Daytime bonus (people prefer daytime events)
         if (h.hour >= 9 && h.hour <= 21) score += 1;
@@ -491,16 +499,19 @@ export function getOptimalBookingTime(hourlyForecast) {
     });
 
     // Find the best 3-hour window
-    let bestStart = 0;
+    let bestStart = null;
     let bestScore = -Infinity;
 
     for (let i = 0; i < scored.length - 2; i++) {
-        const windowScore = scored[i].score + scored[i + 1].score + scored[i + 2].score;
+        const start = scored[i], middle = scored[i + 1], end = scored[i + 2];
+        if (start === null || middle === null || end === null) continue;
+        const windowScore = start.score + middle.score + end.score;
         if (windowScore > bestScore) {
             bestScore = windowScore;
             bestStart = i;
         }
     }
+    if (bestStart === null) return null;
 
     const startHour = scored[bestStart];
     const endHour = scored[bestStart + 2];
@@ -534,7 +545,9 @@ export function getOptimalBookingTime(hourlyForecast) {
 export function getWindImpactExplanation(tempC, windSpeedMs, apparentTemp, venue, direction = null, gustMs = null) {
     if (tempC == null || windSpeedMs == null || apparentTemp == null) return null;
 
-    const effectiveKmh = Math.round((getVenueWindExposure(windSpeedMs, venue, direction, gustMs).effectiveWindMs ?? 0) * 3.6);
+    const effectiveWind = getVenueWindExposure(windSpeedMs, venue, direction, gustMs).effectiveWindMs;
+    if (effectiveWind === null) return null;
+    const effectiveKmh = Math.round(effectiveWind * 3.6);
     const diff = Math.round(tempC - apparentTemp);
 
     if (Math.abs(diff) < 1) {

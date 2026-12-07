@@ -120,7 +120,7 @@ test('the wind factor is explained in plain words with its source', () => {
         (({ headline, share, sourceLabel, estimated }) => ({ headline, share, sourceLabel, estimated }))(windFactorView({ factor: 0.3, source: 'type', type: 'cafe' })),
         { headline: 'Sheltered spot', share: 'About 30% of the open-air wind reaches here', sourceLabel: 'Estimated from the kind of venue (café)', estimated: true });
     assert.equal(windFactorView({ factor: 0.5, source: 'measured', type: 'cafe' }).headline, 'Partly sheltered');
-    assert.equal(windFactorView({ factor: 0.5, source: 'measured', type: 'cafe' }).sourceLabel, 'Measured from the buildings around it');
+    assert.equal(windFactorView({ factor: 0.5, source: 'measured', type: 'cafe' }).sourceLabel, 'Estimated from the buildings around it');
     assert.equal(windFactorView({ factor: 0.95, source: 'type', type: 'rooftop' }).headline, 'Open to the wind');
     const funnel = windFactorView({ factor: 1.6, source: 'profile', type: 'rooftop', note: ' Northerlies funnel here ', illustrative: true });
     assert.deepEqual([funnel.headline, funnel.share, funnel.sourceLabel, funnel.note],
