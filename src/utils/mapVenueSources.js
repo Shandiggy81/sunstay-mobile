@@ -20,9 +20,6 @@ export function clusterSourceFeatures(venues, momentPropsFor) {
     }));
 }
 
-/** Heatmap weight when a venue has no usable score. */
-export const HEATMAP_DEFAULT_WEIGHT = 0.75;
-
 /**
  * @param {object[]} venues
  * @param {(venue: object) => number|null|undefined} scoreFor 0–100 comfort score
@@ -31,12 +28,11 @@ export const HEATMAP_DEFAULT_WEIGHT = 0.75;
 export function heatmapSourceData(venues, scoreFor) {
     return {
         type: 'FeatureCollection',
-        features: (venues ?? []).map((venue) => {
+        features: (venues ?? []).flatMap((venue) => {
             const raw = scoreFor?.(venue);
-            const score = typeof raw === 'number' && Number.isFinite(raw)
-                ? Math.min(Math.max(raw / 100, 0), 1)
-                : HEATMAP_DEFAULT_WEIGHT;
-            return { type: 'Feature', geometry: point(venue), properties: { id: venue.id, score } };
+            if (!Number.isFinite(raw)) return [];
+            const score = Math.min(Math.max(raw / 100, 0), 1);
+            return [{ type: 'Feature', geometry: point(venue), properties: { id: venue.id, score } }];
         }),
     };
 }

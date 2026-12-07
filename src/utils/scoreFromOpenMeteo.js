@@ -11,10 +11,12 @@ import { describeSun } from './microclimate.js';
 import { checkIfShaded } from './solarMath.js';
 import { hasObstacleData } from './venueSun.js';
 import { getVenueFacingBearing } from '../data/sunshineIntelligence.js';
-import { getCurrentHourlyIndex, wallClockHourKey } from './weatherService.js';
+import { getCurrentHourlyIndex, openMeteoLocalTimeToDate, wallClockHourKey } from './weatherService.js';
+import { toWindKmh } from './windUnits.js';
 
 const MELBOURNE_COORDS = { lat: -37.8136, lng: 144.9631 };
-const FALLBACK_RESULT = { score: 75, label: 'Great Conditions' };
+const UNAVAILABLE_COMFORT = { score: null, label: 'Score unavailable', unavailable: true };
+const HOUR_MS = 60 * 60 * 1000;
 
 const INDOOR_TAGS = new Set(['indoor', 'indoor warmth']);
 const COVERED_TAGS = new Set(['covered', 'fireplace']);
@@ -96,11 +98,28 @@ export function deriveVenueFacing(venue) {
  * `wind.speed` is stored as m/s (OpenWeather-compatible); `windKmh` is native.
  */
 export function windKmhFromWeather(weather) {
-    if (!weather) return 0;
-    const native = toFiniteNumber(weather.windKmh);
-    if (native != null) return native;
-    const ms = toFiniteNumber(weather.wind?.speed, 0) ?? 0;
-    return ms * 3.6;
+    return validWindKmh(weather?.windKmh) ?? validWindKmh(weather?.wind?.speed, { from: 'ms' });
+}
+
+function validWindKmh(value, options) {
+    if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+    const kmh = toWindKmh(value, options);
+    return Number.isFinite(kmh) ? kmh : null;
+}
+
+function windKmhForScoreTime(weather, at, now) {
+    if (!at) return windKmhFromWeather(weather);
+
+    const hourly = weather?.hourly;
+    const tz = tzOffsetFromWeather(weather);
+    const observedHour = openMeteoLocalTimeToDate(hourly?.time?.[hourly._currentIndex], tz) ?? now;
+    if (wallClockHourKey(at, tz) === wallClockHourKey(observedHour, tz)) return windKmhFromWeather(weather);
+
+    const index = getCurrentHourlyIndex(hourly, tz, at);
+    const forecastHour = openMeteoLocalTimeToDate(hourly?.time?.[index], tz);
+    // The index lookup can return an earlier slot when the requested hour is absent.
+    if (!forecastHour || at < forecastHour || at - forecastHour >= HOUR_MS) return null;
+    return validWindKmh(hourly?.wind_speed_10m?.[index]);
 }
 
 /**
@@ -209,17 +228,15 @@ export function buildSunstayScoreInput(weather, venue, options = {}) {
         ? options.at
         : null;
     const useLiveNow = !explicitAt || isLiveScoreTimestamp(weather, explicitAt);
-    const now = useLiveNow
-        ? (options.now instanceof Date ? options.now : new Date())
-        : explicitAt;
+    const now = options.now instanceof Date && !Number.isNaN(options.now.getTime()) ? options.now : new Date();
     const scoredWeather = explicitAt ? weatherForScoreTime(weather, explicitAt) : weather;
     const sun = options.sun === null
         ? { azimuth: null, altitude: null }
-        : options.sun ?? sunPositionForVenue(venue, now);
+        : options.sun ?? sunPositionForVenue(venue, useLiveNow ? now : explicitAt);
 
     return {
         temperatureC: toFiniteNumber(scoredWeather?.main?.temp ?? scoredWeather?.apparentTemp ?? scoredWeather?.temp),
-        windKmh: windKmhFromWeather(scoredWeather),
+        windKmh: windKmhForScoreTime(weather, explicitAt, now),
         rainProbability: rainProbabilityFromWeather(scoredWeather),
         uvIndex: toFiniteNumber(scoredWeather?.uvi ?? scoredWeather?.uvIndex),
         sunAzimuthDeg: toFiniteNumber(sun?.azimuth ?? sun?.azimuthDeg),
@@ -234,11 +251,12 @@ export function buildSunstayScoreInput(weather, venue, options = {}) {
  * @param {object|null|undefined} venue
  * @param {object} [options]
  * @param {Date} [options.at] - settled timestamp; hourly forecast + sun at that instant
- * @returns {{ score: number, label: string }}
+ * @returns {{ score: number|null, label: string, unavailable?: boolean }}
  */
 export function scoreVenueFromWeather(weather, venue, options = {}) {
-    if (!weather) return { ...FALLBACK_RESULT };
-    return calculateSunstayScore(buildSunstayScoreInput(weather, venue, options));
+    if (!weather) return { ...UNAVAILABLE_COMFORT };
+    const input = buildSunstayScoreInput(weather, venue, options);
+    return input.windKmh === null ? { ...UNAVAILABLE_COMFORT } : calculateSunstayScore(input);
 }
 
 /**

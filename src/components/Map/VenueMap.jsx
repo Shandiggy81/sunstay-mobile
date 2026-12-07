@@ -1581,9 +1581,8 @@ const VenueMap = forwardRef(({
         const geojsonFeatures = clusterSourceFeatures(visibleVenues, (id) => pointMomentMatches(id, sunMomentsById));
         const heatmapData = () => heatmapSourceData(visibleVenues, (venue) => {
             const reading = readingForVenue(microById, venue.id, clusterTodMinutes);
-            return markerScoreFromMicroclimate(reading) ?? (
-                typeof calculateSunstayScore === 'function' ? calculateSunstayScore(venue) : 75
-            );
+            const profileScore = reading?.windSpeedMs != null ? markerScoreFromMicroclimate(reading) : null;
+            return profileScore ?? calculateSunstayScore?.(venue);
         });
 
         const geojsonData = { type: 'FeatureCollection', features: geojsonFeatures };
