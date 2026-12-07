@@ -200,7 +200,7 @@ const STATUS_WORD = Object.freeze({
 export function listSunStatus(forecast) {
     if (!hasDaylight(forecast)) return { text: 'Sun times unavailable', icon: 'sun-cloud' };
     const { nowHour, sunriseHour, sunsetHour, now, sunUntil, nextSunHour, hasHourly } = forecast;
-    if (nowHour >= sunsetHour) return { text: 'After dark', icon: 'night' };
+    if (nowHour >= sunsetHour) return { text: STATUS_WORD.night, icon: 'night' };
     if (nowHour < sunriseHour) return { text: `Sun up ${formatHour(sunriseHour)}`, icon: 'night' };
     const icon = forecastKindIconName(now.kind);
     if (!hasHourly) return { text: `Daylight · sunset ${formatHour(sunsetHour)}`, icon };
@@ -215,6 +215,21 @@ export function listSunStatus(forecast) {
         return { text: `${word} · sun from ${formatHour(nextSunHour)}`, icon };
     }
     return { text: `${word} · no more sun today`, icon };
+}
+
+/**
+ * A list status without its leading "After dark", for a row whose score badge
+ * already says "Night", so the row says it once: "After dark" becomes "" and
+ * the row keeps its wind. "Sun up 6am" is a time, not a repeat, so it stays,
+ * as does any other text.
+ */
+export function withoutAfterDark(text) {
+    if (typeof text !== 'string') return text;
+    if (text === STATUS_WORD.night) return '';
+    const lead = `${STATUS_WORD.night} · `;
+    if (!text.startsWith(lead)) return text;
+    const rest = text.slice(lead.length);
+    return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
 /**
