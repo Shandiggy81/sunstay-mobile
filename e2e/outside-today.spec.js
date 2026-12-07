@@ -327,4 +327,22 @@ test.describe('stay lanes at 320×568', () => {
     await expectStayPhoneReady(page, card);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
+  test('a stay draws the day’s wind on the same axis, and it fits', async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(11));
+    await page.getByRole('button', { name: /Show venue list$/ }).click();
+    const card = await openStay(page);
+    // Stays show their rooms' sun instead of the hill, but the wind graph still runs on the card's day.
+    await expect(card.locator('[data-outside-today]')).toHaveCount(0);
+    await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
+    const block = card.locator('[data-wind-day-block]');
+    await expect(block.locator('[data-wind-day] [data-wind]')).toHaveCount(1);
+    await expect(block.locator('[data-wind-pill]')).toHaveText(/^Now · \d+ km\/h$/);
+    const windHour = block.getByRole('slider', { name: 'Wind hour', exact: true });
+    await expect(windHour).toHaveValue('11');
+    await windHour.fill('15');
+    await expect(block.locator('[data-wind-pill]')).toHaveText(/^3pm · \d+ km\/h$/);
+    await expect(block.locator('[data-wind-readout]')).toHaveText(/^3pm: \d+ km\/h here/);
+    await expectStayPhoneReady(page, card);
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
 });

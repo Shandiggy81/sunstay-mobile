@@ -1,16 +1,16 @@
-import React, { useId, useMemo, useState } from 'react';
-import { ArrowUp, ChevronDown } from 'lucide-react';
+import React, { useId, useMemo } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { useWeather } from '../context/WeatherContext';
 import { finiteOrNull } from '../utils/finiteOrNull';
 import { estimateNoise } from '../utils/noiseExposure';
 import { compassPoint } from '../utils/comfortDisplay.js';
 import { describeWindExposure } from '../utils/windExposure.js';
 import { windWord } from '../utils/venueConditionChips.js';
-import {
-    WIND_FACTOR_STEPS, WIND_LEVEL_KEYS, comfortScale, feelsLikeGap,
-    hourlyWindColumns, windFactorView, windLevelWord,
-} from '../utils/windComfortView.js';
+import { WIND_FACTOR_STEPS, comfortScale, feelsLikeGap, windFactorView } from '../utils/windComfortView.js';
+import { windDayChart } from '../utils/windDay.js';
 import OutdoorComfortTiles from './OutdoorComfortTiles.jsx';
+import { DayChartFoot, DayChartSlider } from './DayChart.jsx';
+import WindDayChart from './WindDayChart.jsx';
 import ClayIcon from './common/ClayIcon';
 import {
     getWindProfile,
@@ -52,13 +52,14 @@ const WindArrow = ({ direction }) => (
  * microclimate row: while it is fresh, its wind shelter, measured from the
  * surrounding buildings, replaces the venue-type estimate. The list row and
  * the card header use the same row (measuredWindOptions), so all three agree.
+ *
+ * `day` is the card's day model (outsideToday.js) and `dayRows` its wind rows
+ * for the day (venueDayWind): the wind graph draws on the sun hill's axis and
+ * its slider moves the same time of day (`onSelectMinutes`), so the two agree.
  */
-const WindComfortPanel = ({ venue, microclimate = null, showFactor = true }) => {
+const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day = null, dayRows = null, onSelectMinutes = null }) => {
     const { weather } = useWeather();
-    const [selectedKey, setSelectedKey] = useState(null);
-    const [expanded, setExpanded] = useState(false);
     const titleId = useId();
-    const stripId = useId();
 
     const data = useMemo(() => {
         if (!weather || !venue) return null;
@@ -100,17 +101,21 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true }) => 
         };
     }, [weather, venue, microclimate]);
 
+    // The current hour on the graph is the reading above it, so the two never disagree.
+    const chart = useMemo(() => (data ? windDayChart(day, {
+        rows: dayRows ?? [],
+        now: { kmh: data.hereKmh, gustKmh: data.gustKmh, direction: data.direction, feelsLike: data.feelsLike },
+    }) : null), [data, day, dayRows]);
+
     if (!data) return <WindComfortUnavailable />;
 
-    const columns = hourlyWindColumns(data.rows, expanded ? 24 : 12, { feelsLike: data.feelsLike, windKmh: data.hereKmh });
-    const selected = columns.find(column => column.key === selectedKey) ?? null;
-    const selectedRow = selected ? data.rows.find(row => row.time?.getTime() === selected.key) ?? null : null;
-    const activeRow = selectedRow ?? data.rows[0] ?? null;
+    // The noise tile follows the hour picked on the card's graphs.
+    const chosenRow = day && !day.isNow ? (dayRows ?? []).find(row => row.hour === day.selectedHour) ?? null : null;
+    const activeRow = chosenRow ?? data.rows[0] ?? null;
     const scale = comfortScale(data.feelsLike);
     const from = compassPoint(data.direction);
     const gap = feelsLikeGap(data.temp, data.feelsLike);
     const showNoise = Boolean(venue?.windProfile || venue?.noiseProfile);
-    const anyEstimate = columns.some(column => column.estimated);
 
     return (
         <section className="ss-wind" aria-labelledby={titleId}>
@@ -177,61 +182,29 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true }) => 
             ) : null}
 
             {showNoise ? (
-                <OutdoorComfortTiles wind={null} noise={estimateNoise(venue, activeRow?.time)} hourLabel={activeRow?.label} venue={venue} />
+                <OutdoorComfortTiles wind={null} noise={estimateNoise(venue, activeRow?.time)} hourLabel={chosenRow ? day.timeLabel : activeRow?.label} venue={venue} />
             ) : null}
 
-            <div className="ss-wind__block">
+            <div className="ss-wind__block" data-wind-day-block>
                 <div className="ss-wind__hours-head">
-                    <p className="ss-wind__label">Hour by hour</p>
-                    <ul className="ss-wind__legend" aria-hidden="true">
-                        {WIND_LEVEL_KEYS.map(level => <li key={level}><i data-level={level} />{windLevelWord(level)}</li>)}
-                    </ul>
+                    <p className="ss-wind__label">Today’s wind</p>
+                    {chart ? <span className="ss-wind__when">{day.isNow ? `${day.timeLabel}, now` : day.timeLabel}</span> : null}
                 </div>
-                {columns.length ? (
+                {chart ? (
                     <>
-                        <div id={stripId} className="hourly-scroll ss-wind__strip" role="group" aria-label="Feels-like temperature and wind here for each hour">
-                            {columns.map(column => (
-                                <button
-                                    type="button"
-                                    key={column.key}
-                                    className={`hourly-item ss-wind__hour${column.isCurrent ? ' is-now' : ''}${column.estimated ? ' is-estimate' : ''}`}
-                                    aria-pressed={selectedKey === column.key}
-                                    aria-label={column.spoken}
-                                    onClick={() => setSelectedKey(current => (current === column.key ? null : column.key))}
-                                >
-                                    <span className="ss-wind__hour-label">{column.label}</span>
-                                    <span className="ss-wind__hour-feels">{column.feelsLike === null ? '–' : `${column.feelsLike}°`}</span>
-                                    <span className="ss-wind__bar" data-level={column.level ?? 'none'}><i style={{ height: `${Math.round(column.bar * 100)}%` }} /></span>
-                                    <span className="ss-wind__hour-wind">{column.windKmh ?? '–'}</span>
-                                </button>
-                            ))}
-                        </div>
+                        {/* The picture is decoration for a screen reader: the slider's value text and the line below say it in words. */}
+                        <WindDayChart chart={chart} />
+                        {onSelectMinutes ? <>
+                            <DayChartSlider model={day} label="Wind hour" valueText={chart.readout.sentence} onSelectMinutes={onSelectMinutes} />
+                            <DayChartFoot legend={chart.legend} kind="wind" isNow={day.isNow} onSelectMinutes={onSelectMinutes} />
+                        </> : null}
+                        <p className="ss-wind__text" data-wind-readout><strong>{chart.readout.when}:</strong> {chart.readout.words}</p>
                         <p className="ss-wind__source">
-                            Top: feels like. Bars and bottom number: wind here in km/h. {data.trend?.label ? `${data.trend.label}.` : ''}
-                            {anyEstimate ? ' Faded hours follow the usual daily pattern because the forecast does not reach them.' : ''}
+                            Taller and darker is windier. The dashed line is the gusts, and the letters say where the wind comes from.
+                            {data.trend?.label ? ` ${data.trend.label}.` : ''}
+                            {chart.estimates.pattern ? ' Faded hours follow the usual daily pattern because the forecast does not reach them.' : ''}
+                            {chart.estimates.shelter ? ' Paler hours are estimates, because this venue’s shelter is measured for the wind direction now.' : ''}
                         </p>
-                        {selected ? (
-                            <p className="ss-wind__hour-detail" role="status">
-                                <strong>{selected.label === 'Now' ? 'Right now' : `At ${selected.label}`}:</strong>{' '}
-                                {selected.feelsLike === null ? 'feels-like unknown' : `feels like ${selected.feelsLike}°`}
-                                {Number.isFinite(selectedRow?.temp) ? ` (air ${selectedRow.temp}°)` : ''},{' '}
-                                {selected.windKmh === null ? 'wind unknown' : `wind ${selected.windKmh} km/h here${selected.from ? ` from ${selected.from}` : ''}`}
-                                {selectedRow?.windExposure?.effectiveGustMs > 0 ? `, gusts ${kmh(selectedRow.windExposure.effectiveGustMs)}` : ''}.{' '}
-                                {selected.levelWord}.
-                            </p>
-                        ) : null}
-                        {data.rows.length > 12 ? (
-                            <button
-                                type="button"
-                                onClick={() => setExpanded(value => !value)}
-                                aria-expanded={expanded}
-                                aria-controls={stripId}
-                                className="ss-wind__more"
-                            >
-                                {expanded ? 'Show less' : 'Show full 24 hours'}
-                                <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                            </button>
-                        ) : null}
                     </>
                 ) : (
                     <p className="ss-wind__text">Hourly forecast data unavailable.</p>

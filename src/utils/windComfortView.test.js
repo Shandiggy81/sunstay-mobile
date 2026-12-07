@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    comfortScale, feelsLikeGap, freshMicroclimate, hourlyWindColumns, rowWindKmh, windFactorView, windLevelWord,
+    comfortScale, feelsLikeGap, freshMicroclimate, rowWindKmh, windFactorView,
 } from './windComfortView.js';
 import {
     calculateApparentTemp, generateHourlyForecast, getComfortZone, getOptimalBookingTime, getVenueWindExposure,
@@ -134,31 +134,11 @@ test('the wind factor is explained in plain words with its source', () => {
     assert.equal(windFactorView(), null);
 });
 
-test('hourly columns show the wind at the venue, share one bar scale and say what each bar means', () => {
+test('a row’s wind is the wind at the venue, or the regional wind without an exposure', () => {
     const rows = generateHourlyForecast(20, 5, 50, cafe, 0, 10, forecastOptions);
-    const columns = hourlyWindColumns(rows, 12);
-    assert.equal(columns.length, 12);
-    assert.equal(columns[0].windKmh, Math.round(36 * getWindProfile(cafe).exposure));
-    assert.equal(columns[0].label, 'Now');
-    assert.equal(columns[0].isCurrent, true);
-    assert.equal(columns[0].from, 'N');
-    assert.match(columns[0].spoken, /^Now: feels like \d+°, wind 11 km\/h from N, calm$/);
-    assert.ok(columns.every(column => column.bar > 0 && column.bar <= 1));
-    assert.equal(columns[3].estimated, true);
-    assert.equal(new Set(columns.map(column => column.key)).size, 12, 'keys are unique');
-    // A gale sets the scale; a calm day keeps short bars instead of filling the strip.
-    const calm = hourlyWindColumns([{ label: 'Now', wind: 4, feelsLike: 20, windWarning: { level: 'green' } }]);
-    assert.equal(calm[0].bar, 0.1);
-    assert.deepEqual(hourlyWindColumns(null), []);
-    // The "Now" column repeats the panel's headline figures; later hours are untouched.
-    const aligned = hourlyWindColumns(rows, 12, { feelsLike: 17, windKmh: 12 });
-    assert.deepEqual([aligned[0].feelsLike, aligned[0].windKmh], [17, 12]);
-    assert.match(aligned[0].spoken, /^Now: feels like 17°, wind 12 km\/h from N, calm$/);
-    assert.deepEqual([aligned[1].feelsLike, aligned[1].windKmh], [columns[1].feelsLike, columns[1].windKmh]);
-    assert.equal(hourlyWindColumns(rows, 12, { feelsLike: null, windKmh: null })[0].windKmh, columns[0].windKmh);
+    assert.equal(rowWindKmh(rows[0]), Math.round(36 * getWindProfile(cafe).exposure));
     assert.equal(rowWindKmh({ wind: 12 }), 12);
     assert.equal(rowWindKmh({}), null);
-    assert.equal(windLevelWord('purple'), 'Wind unknown');
 });
 
 test('the feels-like gap is only mentioned when it is worth a sentence', () => {

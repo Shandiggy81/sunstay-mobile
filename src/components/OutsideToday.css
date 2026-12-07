@@ -1,5 +1,6 @@
 /* The venue card's sun-and-wind block. Gold is sun, slate is wind; type from
-   22/17/14/13/12; hairline dividers between blocks, no bordered tiles. */
+   22/17/14/13/12; hairline dividers between blocks, no bordered tiles.
+   The chart pieces (.ss-outside__icons to __now) are the day graphs' shared frame (DayChart.jsx). */
 .ss-outside-verdict { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-title); font-weight: 800; letter-spacing: 0; line-height: 1.2; color: #0f172a; }
 .ss-outside-verdict > span { font-size: var(--text-secondary); font-weight: 700; letter-spacing: 0; line-height: 1.4; color: #64748b; }
 /* With the verdict above it, the precise sun line reads as its detail. */
@@ -56,7 +57,13 @@
 .ss-outside__legend [data-hill-legend='sun'] { background: linear-gradient(var(--color-amber-200), var(--color-accent)); }
 .ss-outside__legend [data-hill-legend='clear-sky'] { background: repeating-linear-gradient(135deg, rgb(148 163 184 / 0.35) 0 2px, transparent 2px 6px), #fde68a; }
 .ss-outside__legend [data-hill-legend='shade'] { width: 16px; height: 5px; background: #e2e8f0; }
-.ss-outside__legend [data-hill-legend='night'] { background: #334155; }
+.ss-outside__legend [data-hill-legend='night'], .ss-outside__legend [data-wind-legend='night'] { background: #334155; }
+/* The wind graph (WindDayChart.jsx) on the same frame: slate deepening with the speed, pale gusts under a dashed line. */
+.ss-outside__legend [data-wind-legend='wind'] { background: linear-gradient(#475569, #94a3b8); }
+.ss-outside__legend [data-wind-legend='gust'] { box-sizing: border-box; border-top: 2px dashed #64748b; border-radius: 2px; background: #e2e8f0; }
+/* Where the wind comes from, under the time labels: an arrow the way it blows, then the letters. */
+.ss-outside__dirs > span { display: inline-flex; align-items: center; gap: 2px; }
+.ss-outside__dirs svg { flex: 0 0 auto; }
 .ss-outside__now { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 1px solid #e2e8f0; border-radius: var(--radius-pill); background: #ffffff; font-size: var(--text-secondary); font-weight: 700; color: #0f172a; }
 .ss-outside__now:disabled { color: #64748b; }
 .ss-outside__now:focus-visible, .ss-outside__times button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

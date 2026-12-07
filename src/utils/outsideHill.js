@@ -1,79 +1,15 @@
 import { PART_SUN_FRACTION } from './microclimate.js';
 import { skyPillWord } from './skyNow.js';
+import {
+    DAY_CHART_BASELINE, DAY_CHART_PEAK, DAY_CHART_WIDTH,
+    dayAxis, dayMarker, dayNights, dayTicks, finite, round, runs, smoothArea, sunTimes,
+} from './dayChart.js';
 
-// The same box as SunWindowsGraph's hill (sunWindowsGraph.js), so both draw alike.
-export const HILL_WIDTH = 360;
-export const HILL_BASELINE = 104;
-// The tallest hill tops out here, leaving room above for the clay sun and the Now pill.
-const PEAK_HEIGHT = 68;
-// Weather icons and time labels sit on every third hour, as on the old dot strip.
-const LABEL_EVERY = 3;
-// A rough pill width at 12px bold, to keep the marker's pill inside the box.
-const PILL_CHAR_WIDTH = 7;
-const PILL_PADDING = 18;
-
-const finite = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-const round = value => Math.round(value * 10) / 10;
+// The hill's box is the day charts' shared box (dayChart.js).
+export const HILL_WIDTH = DAY_CHART_WIDTH;
+export const HILL_BASELINE = DAY_CHART_BASELINE;
 
 const SKY_ICON = Object.freeze({ sun: 'sun', cloud: 'cloud', rain: 'rain', night: 'night' });
-
-/**
- * Merges consecutive lanes that pass `test` into [x0, x1] runs on the axis.
- * @returns {Array<{ x0: number, x1: number, first: object, last: object }>}
- */
-function runs(lanes, test, x) {
-    const out = [];
-    for (const lane of lanes) {
-        if (!test(lane)) continue;
-        const last = out.at(-1);
-        if (last && last.last.hour === lane.hour - 1 && last.kind === test(lane)) {
-            last.x1 = x(lane.hour + 1);
-            last.last = lane;
-        } else {
-            out.push({ x0: x(lane.hour), x1: x(lane.hour + 1), first: lane, last: lane, kind: test(lane) });
-        }
-    }
-    return out;
-}
-
-/**
- * A closed area through the nodes (x rising), as a monotone cubic
- * (Fritsch–Carlson): smooth over the crest, but it never rises above or dips
- * below the heights it passes through, so a flat hour stays on the baseline.
- * @param {Array<{ x: number, y: number }>} nodes
- */
-function smoothArea(nodes) {
-    const n = nodes.length;
-    const dx = [];
-    const slope = [];
-    for (let i = 0; i < n - 1; i += 1) {
-        dx.push(nodes[i + 1].x - nodes[i].x);
-        slope.push(dx[i] > 0 ? (nodes[i + 1].y - nodes[i].y) / dx[i] : 0);
-    }
-    const tangent = nodes.map((_, i) => {
-        if (i === 0) return slope[0];
-        if (i === n - 1) return slope[n - 2];
-        return slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2;
-    });
-    for (let i = 0; i < n - 1; i += 1) {
-        if (slope[i] === 0) { tangent[i] = 0; tangent[i + 1] = 0; continue; }
-        const a = tangent[i] / slope[i];
-        const b = tangent[i + 1] / slope[i];
-        const length = Math.hypot(a, b);
-        if (length > 3) {
-            tangent[i] = (3 / length) * a * slope[i];
-            tangent[i + 1] = (3 / length) * b * slope[i];
-        }
-    }
-    let path = `M ${nodes[0].x} ${nodes[0].y}`;
-    for (let i = 0; i < n - 1; i += 1) {
-        const third = dx[i] / 3;
-        path += ` C ${round(nodes[i].x + third)} ${round(nodes[i].y + tangent[i] * third)}`
-            + ` ${round(nodes[i + 1].x - third)} ${round(nodes[i + 1].y - tangent[i + 1] * third)} ${nodes[i + 1].x} ${nodes[i + 1].y}`;
-    }
-    return `${path} Z`;
-}
 
 /**
  * The venue card's day graph, "Today outside": a hill whose height is how much
@@ -102,15 +38,11 @@ function smoothArea(nodes) {
  * }} null without lanes to draw
  */
 export function outsideHill(model, { sky = null } = {}) {
-    const lanes = Array.isArray(model?.lanes) ? model.lanes.filter(lane => Number.isInteger(lane?.hour)) : [];
-    if (!lanes.length) return null;
-    const first = lanes[0].hour;
-    const hours = lanes.at(-1).hour + 1 - first;
-    const x = hour => round(clamp((hour - first) / hours, 0, 1) * HILL_WIDTH);
+    const axis = dayAxis(model);
+    if (!axis) return null;
+    const { lanes, x } = axis;
 
-    const sunrise = finite(model.sunriseHour);
-    const sunset = finite(model.sunsetHour);
-    const hasSunTimes = sunrise != null && sunset != null && sunset > sunrise;
+    const { sunrise, sunset, hasSunTimes } = sunTimes(model);
     // The sun's climb and fall: zero at sunrise and sunset, highest in between.
     const climb = hour => (hasSunTimes ? Math.max(0, Math.sin(Math.PI * (hour - sunrise) / (sunset - sunrise))) : 1);
     const daylight = lane => lane.sky !== 'night';
@@ -123,7 +55,7 @@ export function outsideHill(model, { sky = null } = {}) {
 
     const points = lanes.map(lane => {
         const value = sunShare(lane) * climb(lane.hour + 0.5);
-        return { lane, x: x(lane.hour + 0.5), value, y: round(HILL_BASELINE - value * PEAK_HEIGHT) };
+        return { lane, x: x(lane.hour + 0.5), value, y: round(HILL_BASELINE - value * DAY_CHART_PEAK) };
     });
     const sunny = points.filter(point => point.value > 0.01);
 
@@ -133,31 +65,21 @@ export function outsideHill(model, { sky = null } = {}) {
     const peak = top ? { x: top.x, y: top.y, icon: blockedKind(top.lane) ?? 'sun' } : null;
 
     const blocked = runs(lanes, blockedKind, x).map(({ x0, x1, kind }) => ({ x0, x1, kind }));
-    const nights = hasSunTimes
-        ? [
-            ...(sunrise > first ? [{ x0: 0, x1: x(sunrise) }] : []),
-            ...(sunset < first + hours ? [{ x0: x(sunset), x1: HILL_WIDTH }] : []),
-        ].filter(night => night.x1 > night.x0)
-        : runs(lanes, lane => (lane.sky === 'night' ? 'night' : null), x).map(({ x0, x1 }) => ({ x0, x1 }));
+    const nights = dayNights(model, axis);
 
-    const labelled = lanes.filter(lane => lane.hour % LABEL_EVERY === 0);
+    const { labelled, ticks } = dayTicks(axis);
     const icons = labelled
         .filter(lane => SKY_ICON[lane.sky])
         .map(lane => ({ hour: lane.hour, x: x(lane.hour + 0.5), icon: SKY_ICON[lane.sky] }));
-    const ticks = labelled.map(lane => ({ hour: lane.hour, x: x(lane.hour + 0.5), label: lane.label }));
 
     // The marker: the chosen hour's centre, where the slider and the wind bars put it.
     const chosen = lanes.find(lane => lane.hour === model.selectedHour) ?? null;
-    const markerX = round(clamp(finite(model.marker) ?? 0, 0, 1) * HILL_WIDTH);
     const word = model.isNow ? skyPillWord(sky) : null;
     // As on SunWindowsGraph's pill: rain is always said, cloud only when it hides sun this spot would get.
     const blockedWord = word && (sky?.kind === 'rain' || (chosen && sunShare(chosen) > 0)) ? word : null;
     const label = model.isNow ? (blockedWord ? `Now · ${blockedWord}` : 'Now') : (chosen?.label ?? model.timeLabel ?? '');
-    const half = (label.length * PILL_CHAR_WIDTH + PILL_PADDING) / 2;
     const marker = {
-        x: markerX,
-        labelX: round(clamp(markerX, half, HILL_WIDTH - half)),
-        label,
+        ...dayMarker(model, label),
         blocked: Boolean(blockedWord) || Boolean(chosen && blockedKind(chosen)),
     };
 

@@ -1,10 +1,9 @@
 /**
  * What the Wind & comfort panel shows, worked out away from React so it can be
- * tested: the comfort scale, the venue's wind factor in plain words, and the
- * hour-by-hour columns.
+ * tested: the comfort scale and the venue's wind factor in plain words. Its day
+ * graph is windDay.js.
  */
 import { COMFORT_ZONE_LIMITS } from '../data/windIntelligence.js';
-import { compassPoint } from './comfortDisplay.js';
 
 const SCALE_MIN = -5, SCALE_MAX = 45;
 const COMFORT_LEVELS = ['cold', 'cool', 'mild', 'warm', 'hot', 'extreme'];
@@ -59,9 +58,6 @@ export function windFactorView({ factor, source, type, note = null, illustrative
     };
 }
 
-const LEVEL_WORDS = { green: 'Calm', yellow: 'Breezy', orange: 'Windy', red: 'Very windy' };
-export const WIND_LEVEL_KEYS = Object.freeze(['green', 'yellow', 'orange', 'red']);
-export const windLevelWord = level => LEVEL_WORDS[level] ?? 'Wind unknown';
 export const WIND_FACTOR_STEPS = Object.freeze(['Sheltered', 'Partly sheltered', 'Open', 'Funnels wind']);
 
 /** km/h at the venue for one forecast row; the regional wind only when no exposure was worked out. */
@@ -69,35 +65,6 @@ export function rowWindKmh(row) {
     const here = finite(row?.windExposure?.effectiveWindMs);
     if (here !== null) return Math.round(here * 3.6);
     return finite(row?.wind);
-}
-
-/**
- * Columns for the hourly strip. Bars share one scale (at least 40 km/h tall)
- * so a calm day does not look windy. `current` carries the panel's headline
- * feels-like and wind, so the "Now" column never disagrees with them: the
- * forecast's slot for this hour is rounded and can be a degree out.
- */
-export function hourlyWindColumns(rows, limit = 12, current = null) {
-    const list = (Array.isArray(rows) ? rows : []).slice(0, limit);
-    const headline = row => (row?.isCurrent === true && current ? current : null);
-    const speeds = list.map(row => finite(headline(row)?.windKmh) ?? rowWindKmh(row));
-    const top = Math.max(40, ...speeds.filter(speed => speed !== null));
-    return list.map((row, index) => {
-        const kmh = speeds[index];
-        const level = LEVEL_WORDS[row?.windWarning?.level] ? row.windWarning.level : null;
-        const from = compassPoint(row?.windDirection);
-        const feels = finite(headline(row)?.feelsLike) ?? finite(row?.feelsLike);
-        const label = row?.label ?? '–';
-        return {
-            key: row?.time instanceof Date ? row.time.getTime() : index,
-            label, feelsLike: feels, windKmh: kmh, level,
-            levelWord: windLevelWord(level),
-            bar: kmh === null ? 0 : Math.max(0.08, Math.min(1, kmh / top)),
-            from, isCurrent: row?.isCurrent === true, estimated: row?.source === 'estimate',
-            spoken: `${label === 'Now' ? 'Now' : label}: ${feels === null ? 'feels-like unknown' : `feels like ${feels}°`}, `
-                + `${kmh === null ? 'wind unknown' : `wind ${kmh} km/h${from ? ` from ${from}` : ''}`}, ${windLevelWord(level).toLowerCase()}`,
-        };
-    });
 }
 
 /** "Feels 8° cooler than the 20° air" — only when the gap is worth a sentence. */
