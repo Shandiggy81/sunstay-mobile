@@ -161,13 +161,15 @@ export function deriveSunForecast({
     if (typeof iso !== 'string' || !iso.startsWith(dayKey)) return;
     const hour = Number(iso.slice(11, 13));
     if (!Number.isInteger(hour)) return;
-    byHour.set(hour, {
+    const forecast = {
       cloud: finite(cloudSeries?.[i]),
       rainChance: finite(hourly.precipitation_probability?.[i]),
       code: finite(hourly.weather_code?.[i] ?? hourly.weathercode?.[i]),
       rainMm: finite(hourly.precipitation?.[i]),
       clearness: finite(hourly.sky_clearness?.[i]),
-    });
+    };
+    // A timestamp alone says nothing about whether sunlight reaches the ground.
+    if (Object.values(forecast).some(value => value !== null)) byHour.set(hour, forecast);
   });
   const hasHourly = byHour.size > 0;
 

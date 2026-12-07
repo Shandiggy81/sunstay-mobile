@@ -161,6 +161,33 @@ describe('deriveSunForecast', () => {
     assert.equal(deriveSunForecast({ ...noData, current: { isRaining: true } }).now.kind, 'rain');
   });
 
+  it('an hourly timestamp with no sky or precipitation readings is daylight of unknown conditions', () => {
+    const f = deriveSunForecast({ ...base, now: at(11), hourly: {
+      time: ['2026-10-13T11:00'],
+      cloud_cover: [null], precipitation_probability: [null], weather_code: [null],
+      precipitation: [null], sky_clearness: [null], _tzOffsetSeconds: AEDT, _currentIndex: 0,
+    } });
+    assert.equal(f.hasHourly, false);
+    assert.equal(f.hours[11].kind, 'day');
+    assert.equal(f.hours[5].kind, 'night');
+    assert.equal(f.now.kind, 'unknown');
+    assert.equal(f.sunMinutesToday, null);
+  });
+
+  it('uses the current reading for an empty hour and still counts a clear hour with zero readings', () => {
+    const f = deriveSunForecast({ ...base, now: at(11), current: { cloudCover: 100, clearness: 0.1 }, hourly: {
+      time: ['2026-10-13T11:00', '2026-10-13T12:00'],
+      cloud_cover: [null, 0], precipitation_probability: [null, 0], weather_code: [null, 0],
+      precipitation: [null, 0], sky_clearness: [null, null], _tzOffsetSeconds: AEDT, _currentIndex: 0,
+    } });
+    assert.equal(f.hasHourly, true);
+    assert.equal(f.now.kind, 'cloud');
+    assert.equal(f.hours[11].kind, 'day');
+    assert.equal(f.hours[12].kind, 'sun');
+    assert.equal(f.sunMinutesToday, 60);
+    assert.equal(f.nextSunHour, 12);
+  });
+
   it('handles before sunrise and after sunset', () => {
     const early = deriveSunForecast({ ...base, hourly: rainyMorningClearAfternoon, now: at(5) });
     assert.equal(early.now.kind, 'night');

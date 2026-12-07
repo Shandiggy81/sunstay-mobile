@@ -9,7 +9,7 @@ export const MS_TO_KMH = 3.6;
  */
 export function toWindKmh(value, { from = 'kmh' } = {}) {
     const n = finiteOrNull(value);
-    if (n == null) return null;
+    if (n == null || n < 0) return null;
     return from === 'ms' ? n * MS_TO_KMH : n;
 }
 

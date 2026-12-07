@@ -4,6 +4,7 @@ import {
     clearOpenMeteoWeatherCache,
     fetchOpenMeteoWeather,
     fetchOpenMeteoWeatherWithMeta,
+    getComfortLevel,
     OPEN_METEO_CACHE_TTL_MS,
     readOpenMeteoCacheEntry,
     writeOpenMeteoCache,
@@ -97,5 +98,42 @@ describe('fetchOpenMeteoWeatherWithMeta', () => {
         assert.equal(data.source, 'open-meteo');
         assert.equal(data.kind, undefined);
         assert.equal(data.fetchedAt, undefined);
+    });
+
+    it('rejects an empty HTTP success without caching it as live weather', async () => {
+        globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+
+        await assert.rejects(fetchOpenMeteoWeatherWithMeta(LAT, LON), /current weather is incomplete/);
+        assert.equal(readOpenMeteoCacheEntry(LAT, LON), null);
+    });
+
+    it('uses a current-hour wind fallback consistently in both units and keeps a recorded calm', async ({ mock }) => {
+        mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-20T02:10:00Z') });
+        const payload = structuredClone(OPEN_METEO_RESPONSE);
+        payload.current.wind_speed_10m = null;
+        globalThis.fetch = async () => ({ ok: true, json: async () => payload });
+
+        const hourlyWind = await fetchOpenMeteoWeather(LAT, LON);
+        assert.equal(hourlyWind.windKmh, 10);
+        assert.equal(hourlyWind.wind.speed, 10 / 3.6);
+
+        clearOpenMeteoWeatherCache();
+        payload.current.wind_speed_10m = 0;
+        const calm = await fetchOpenMeteoWeather(LAT, LON);
+        assert.equal(calm.windKmh, 0);
+        assert.equal(calm.wind.speed, 0);
+    });
+
+    it('keeps wind unavailable when the current reading is absent and only an older slot has wind', async ({ mock }) => {
+        mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-20T03:10:00Z') });
+        const payload = structuredClone(OPEN_METEO_RESPONSE);
+        Object.assign(payload.current, { wind_speed_10m: null, wind_direction_10m: null, wind_gusts_10m: null });
+        globalThis.fetch = async () => ({ ok: true, json: async () => payload });
+
+        const data = await fetchOpenMeteoWeather(LAT, LON);
+        assert.equal(data.windKmh, null);
+        assert.deepEqual(data.wind, { speed: null, deg: null });
+        assert.equal(data.windGusts, null);
+        assert.equal(getComfortLevel({ apparentTemp: 22, precipProbability: 0, windKmh: data.windKmh }).label, 'Wind unavailable');
     });
 });

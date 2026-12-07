@@ -1,9 +1,4 @@
-const MS_TO_KMH = 3.6;
-
-function finiteNumber(value) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-}
+import { toWindKmh } from './windUnits.js';
 
 /**
  * Normalize Open-Meteo / OpenWeather-shaped wind for display.
@@ -15,10 +10,8 @@ export function presentWind(weather) {
         return { speedKmh: null, gustKmh: null, speedLabel: null, gustLabel: null };
     }
 
-    const nativeKmh = finiteNumber(weather.windKmh);
-    const speedMs = finiteNumber(weather.wind?.speed);
-    const speedKmh = nativeKmh ?? (speedMs != null ? speedMs * MS_TO_KMH : null);
-    const rawGust = finiteNumber(weather.windGusts);
+    const speedKmh = toWindKmh(weather.windKmh) ?? toWindKmh(weather.wind?.speed, { from: 'ms' });
+    const rawGust = toWindKmh(weather.windGusts);
     const gustKmh = rawGust != null && rawGust > 0 ? rawGust : null;
     const roundedSpeed = speedKmh != null ? Math.round(speedKmh) : null;
     const roundedGust = gustKmh != null ? Math.round(gustKmh) : null;
