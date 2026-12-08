@@ -7,9 +7,7 @@ import {
     getComfortZone,
     getWindProfile,
     getWindWarning,
-    getWindTrend,
     generateHourlyForecast,
-    getOptimalBookingTime,
 } from '../data/windIntelligence.js';
 
 const VENUE = { id: 'dv-02', venueName: 'The Emerson Rooftop', vibe: 'rooftop bar', tags: ['rooftop'] };
@@ -100,8 +98,6 @@ test('a current reading of zero means calm right now and does not make future ho
     assert.equal(rows[0].windWarning.level, 'green');
     assert.ok(Number.isFinite(rows[0].feelsLike));
     for (const row of rows.slice(1)) assert.equal(row.wind, null);
-    assert.equal(getWindTrend(rows), null);
-    assert.equal(getOptimalBookingTime(rows), null);
 });
 
 test('keeps real zero in an hourly forecast and leaves missing sustained wind unknown with a gust', () => {
@@ -123,22 +119,9 @@ test('keeps real zero in an hourly forecast and leaves missing sustained wind un
     assert.equal(rows[1].windWarning.effectiveWind, null);
     assert.equal(rows[1].windWarning.effectiveGust, 60);
     assert.equal(rows[1].windDirection, 180);
-    assert.equal(getOptimalBookingTime(rows), null);
 });
 
-test('getWindTrend and getOptimalBookingTime tolerate empty forecasts', () => {
-    for (const input of [undefined, null, []]) {
-        assert.equal(getWindTrend(input), null);
-        assert.equal(getOptimalBookingTime(input), null);
-    }
-});
-
-test('a forecast drop to zero four hours from now is a real easing trend', () => {
-    const rows = [6, 6, 6, 6, 0].map(windMs => ({ windMs }));
-    assert.equal(getWindTrend(rows).direction, 'calming');
-});
-
-test('outdoor booking suggestions require three consecutive forecast hours without strong wind', () => {
+test('a forecast hour’s warning uses the wind here, after the venue’s shelter', () => {
     const now = new Date('2026-10-14T04:00:00Z');
     const venue = { vibe: 'Beer garden' };
     const withWind = (wind, extra = {}) => generateHourlyForecast(22, 5, 50, venue, 0, null, {
@@ -150,9 +133,4 @@ test('outdoor booking suggestions require three consecutive forecast hours witho
     });
     const windy = withWind(Array(6).fill(80));
     assert.equal(windy[0].windWarning.effectiveWind, 44);
-    assert.equal(getOptimalBookingTime(windy), null);
-    assert.equal(getOptimalBookingTime(withWind([55, 55, 55, 55, 55, 55])), null, '30 km/h here is windy for outdoor seating');
-    assert.equal(getOptimalBookingTime(generateHourlyForecast(22, 5, 50, venue, 0, null, { now })), null);
-    assert.equal(getOptimalBookingTime(withWind([80, 80, 80, 0, 9, 9])).startHour, 18);
-    assert.equal(getOptimalBookingTime(withWind([0, 9, null, 0, 9, null])), null);
 });

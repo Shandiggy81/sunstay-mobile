@@ -4,7 +4,7 @@ import {
     comfortScale, feelsLikeGap, freshMicroclimate, rowWindKmh, windFactorView,
 } from './windComfortView.js';
 import {
-    calculateApparentTemp, generateHourlyForecast, getComfortZone, getOptimalBookingTime, getVenueWindExposure,
+    calculateApparentTemp, generateHourlyForecast, getComfortZone, getVenueWindExposure,
     getWindProfile, getWindWarning, measuredWindFactor, measuredWindOptions, resolveVenueWindFactor,
 } from '../data/windIntelligence.js';
 import { windChip } from './venueConditionChips.js';
@@ -95,17 +95,6 @@ test('wind levels are worded for someone choosing a table, with no event-planner
         const warning = getWindWarning(ms, { vibe: 'Rooftop' });
         assert.doesNotMatch(warning.advice, /tent|marquee|decorations|event/i);
         assert.ok(warning.phrase);
-    }
-});
-
-test('the best-time reason names the forecast temperature and usable wind', () => {
-    for (const speed of [5, 22]) {
-        const options = {
-            ...forecastOptions,
-            hourly: { ...hourly, wind_speed_10m: [speed, speed, speed], wind_gusts_10m: [speed, speed, speed] },
-        };
-        const best = getOptimalBookingTime(generateHourlyForecast(22, speed / 3.6, 50, { vibe: 'Rooftop' }, 0, null, options));
-        assert.match(best?.reason, /^Feels like -?\d+° with (calm air|a steady breeze)$/);
     }
 });
 
