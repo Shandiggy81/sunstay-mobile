@@ -57,11 +57,13 @@ describe('shadeByHour', () => {
         assert.deepEqual(shadeByHour({ windows: [] }), { source: 'windows', hours: Array(24).fill(0) });
     });
 
-    it('prefers the scored hourly curve, the number behind the sun score, then windows, then unknown', () => {
+    it('prefers today’s windows, then the year-round curve, then unknown', () => {
         const curve = Array.from({ length: 24 }, (_, hour) => (hour >= 9 && hour < 15 ? 0.8 : 0));
         assert.deepEqual(shadeByHour({ curve }), { source: 'curve', hours: curve });
-        assert.equal(shadeByHour({ curve, windows: [{ start: at(6), end: at(20) }], timeZone: TZ }).source, 'curve');
-        assert.equal(shadeByHour({ curve: Array(24).fill(null), windows: [{ start: at(6), end: at(20) }], timeZone: TZ }).source, 'windows');
+        assert.equal(shadeByHour({ curve, windows: [{ start: at(6), end: at(20) }], timeZone: TZ }).source, 'windows');
+        // An empty list is still today's answer: the buildings block the sun all day.
+        assert.deepEqual(shadeByHour({ curve, windows: [] }), { source: 'windows', hours: Array(24).fill(0) });
+        assert.equal(shadeByHour({ curve, windows: null }).source, 'curve');
         const gappy = shadeByHour({ curve: curve.map((value, hour) => (hour === 10 ? null : hour === 11 ? 1.4 : value)) });
         assert.equal(gappy.hours[10], null);
         assert.equal(gappy.hours[11], 1);
@@ -166,15 +168,35 @@ describe('outsideToday', () => {
         // 11am is a third in the sun as an hour, but at 11:45 the venue is in its window.
         assert.equal(model.verdict.state, 'sun');
         assert.equal(model.verdict.sunSentence, 'Full sun until 2pm.');
-        // The score's own reading for now sets how strong that sun is, but direct sun is never called shade.
-        const strong = outsideToday({ forecast, shade, windRows: rowsFor(hourly), live: { sunKind: 'sun', sunFraction: 0.96 } });
-        assert.equal(strong.verdict.state, 'sun');
-        for (const sunFraction of [0.5, 0.2]) {
-            assert.equal(outsideToday({ forecast, shade, windRows: rowsFor(hourly), live: { sunKind: 'sun', sunFraction } }).verdict.state, 'part');
+        // Today's windows say the venue is in the sun now, so the score's year-round reading can't weaken it.
+        for (const sunFraction of [0.96, 0.5, 0.2]) {
+            assert.equal(outsideToday({ forecast, shade, windRows: rowsFor(hourly), live: { sunKind: 'sun', sunFraction } }).verdict.state, 'sun');
         }
         const shadedNow = outsideToday({ forecast, shade, windRows: rowsFor(hourly), live: { sunKind: 'shaded' } });
         assert.equal(shadedNow.verdict.state, 'shade');
         assert.equal(shadedNow.verdict.sunSentence, 'Sun from 12pm.');
+    });
+
+    it('with the year-round curve as the shade, the score’s reading for now sets how strong the sun is', () => {
+        const hourly = hourlyBlock();
+        const forecast = forecastAt(11, hourly, 45);
+        const shade = shadeByHour({ curve: Array.from({ length: 24 }, (_, hour) => (hour >= 9 && hour < 15 ? 0.8 : 0)) });
+        const stateFor = sunFraction => outsideToday({ forecast, shade, windRows: rowsFor(hourly), live: { sunKind: 'sun', sunFraction } }).verdict.state;
+        assert.equal(stateFor(0.96), 'sun');
+        assert.equal(stateFor(0.5), 'part');
+        assert.equal(stateFor(0.2), 'part');
+    });
+
+    it('gives each lane the forecast’s share of its clear-sky sun', () => {
+        const hourly = hourlyBlock({ cloud: hour => (hour === 13 ? 70 : 10), rainChance: hour => (hour === 15 ? 80 : 5) });
+        const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly) });
+        assert.equal(lane(model, 12).forecast, 1);
+        assert.equal(lane(model, 13).forecast, 0.375);
+        assert.equal(lane(model, 15).forecast, 0);
+        assert.equal(lane(model, 5).forecast, 0);
+        assert.equal(lane(model, 20).forecast, 0, 'the sunset hour is drawn as night');
+        const late = hourlyBlock({ from: 14 });
+        assert.equal(lane(outsideToday({ forecast: forecastAt(11, late), windRows: rowsFor(late) }), 12).forecast, null);
     });
 
     it('reads cloud and rain from the card’s own forecast', () => {
