@@ -199,6 +199,27 @@ describe('outsideToday', () => {
         assert.equal(lane(outsideToday({ forecast: forecastAt(11, late), windRows: rowsFor(late) }), 12).forecast, null);
     });
 
+    it('never denies the sun its lanes still forecast through cloud', () => {
+        // Broken cloud from noon: each hour keeps part of its sun (70% cover gives 0.375). The windows shade the venue from 1 to 3pm.
+        const hourly = hourlyBlock({ cloud: hour => (hour >= 12 ? 70 : 10) });
+        const forecast = forecastAt(11, hourly);
+        const windRows = rowsFor(hourly);
+        const windows = { source: 'windows', hours: Array.from({ length: 24 }, (_, hour) => (hour === 13 || hour === 14 ? 0 : 1)) };
+        const denials = ['No direct sun expected here today.', 'No more sun here today.'];
+        for (const shade of [null, windows]) {
+            for (let hour = 12; hour < 20; hour += 1) {
+                const model = outsideToday({ forecast, shade, windRows, selectedMinutes: hour * 60 + 30 });
+                const gold = model.lanes.some(entry => entry.hour >= hour && ['sun', 'part', 'cloud'].includes(entry.sun) && entry.share * (entry.forecast ?? 0) > 0);
+                assert.ok(gold, `${hour}:30 has sun forecast`);
+                assert.ok(!denials.includes(model.verdict.sunSentence), `${hour}:30: ${model.verdict.sunSentence}`);
+            }
+        }
+        // Overcast hours keep none of their sun, so the card still says so.
+        const overcast = hourlyBlock({ cloud: hour => (hour >= 12 ? 100 : 10) });
+        const grey = outsideToday({ forecast: forecastAt(11, overcast), windRows: rowsFor(overcast), selectedMinutes: 15 * 60 });
+        assert.equal(grey.verdict.sunSentence, 'No direct sun expected here today.');
+    });
+
     it('reads cloud and rain from the card’s own forecast', () => {
         const hourly = hourlyBlock({ cloud: hour => (hour >= 13 && hour < 15 ? 95 : 10), rainChance: hour => (hour >= 15 && hour < 17 ? 80 : 5) });
         const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), selectedMinutes: 13 * 60 + 20 });

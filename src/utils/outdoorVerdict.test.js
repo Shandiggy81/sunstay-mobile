@@ -578,6 +578,29 @@ describe('outdoorVerdict light wind, rain and the split sentences', () => {
         assert.equal(result.feelsSentence, 'Feels 16° with 30 km/h from the north.');
         assert.equal(result.detail, `${result.sunSentence} ${result.feelsSentence}`);
     });
+
+    it('does not deny the sun the forecast still gives through cloud', () => {
+        // A broken-cloud afternoon: in sun on a clear day, cloudy, with part of each hour's sun forecast (sunForecastState.js).
+        const afternoon = first => [first, ...[15, 16, 17, 18, 19].map(hour => hourEntry({ hour, skyClearness: 0, forecastShare: 0.375 })), hourEntry({ hour: 20, isDaylight: false })];
+        for (const first of [hourEntry({ hour: 14, skyClearness: 0, forecastShare: 0.375 }), hourEntry({ hour: 14, rain: true, forecastShare: 0 }), hourEntry({ hour: 14, sunFraction: 0 })]) {
+            const result = outdoorVerdict({ hours: afternoon(first), index: 0 });
+            assert.equal(result.sunSentence, null, result.state);
+            assert.equal(result.detail, 'Feels 21° with 7 km/h from the north.', result.state);
+        }
+        // The chosen hour's own sun counts too.
+        const lastHour = [hourEntry({ hour: 19, skyClearness: 0, forecastShare: 0.2 }), hourEntry({ hour: 20, isDaylight: false })];
+        assert.equal(outdoorVerdict({ hours: lastHour, index: 0 }).sunSentence, null);
+    });
+
+    it('still says there is no sun when the cloud lets none through, the venue is shaded, or no share is given', () => {
+        const grey = [hourEntry({ hour: 18, skyClearness: 0, forecastShare: 0 }), hourEntry({ hour: 19, skyClearness: 0, forecastShare: 0 })];
+        assert.equal(outdoorVerdict({ hours: grey, index: 0 }).sunSentence, 'No direct sun expected here today.');
+        // A shaded hour gets no sun, whatever the sky.
+        const shaded = [hourEntry({ hour: 18, skyClearness: 0, forecastShare: 0 }), hourEntry({ hour: 19, sunFraction: 0.2, skyClearness: 0, forecastShare: 0.375 })];
+        assert.equal(outdoorVerdict({ hours: shaded, index: 0 }).sunSentence, 'No direct sun expected here today.');
+        const noShare = [hourEntry({ hour: 18, sunFraction: 0 }), hourEntry({ hour: 19, skyClearness: 0 })];
+        assert.equal(outdoorVerdict({ hours: noShare, index: 0 }).sunSentence, 'No more sun here today.');
+    });
 });
 
 describe('outdoorHourStates', () => {

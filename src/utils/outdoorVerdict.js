@@ -68,7 +68,14 @@ function stateOf(entry, daylightAhead) {
     return entry.sunFraction >= FULL_SUN_FRACTION ? 'sun' : 'part';
 }
 
-function sunSentence(state, nextChange, upcoming) {
+// A cloudy hour in the sun that the forecast still gives part of its sun
+// (`forecastShare`, sunForecastState.js). The day graph draws it gold
+// (windToday.js), so the words must not say there is no sun.
+function sunThroughCloud(entry) {
+    return entry.state === 'cloud' && Number.isFinite(entry.forecastShare) && entry.forecastShare > 0;
+}
+
+function sunSentence(state, nextChange, upcoming, current) {
     if (state === 'dark') return 'The sun is down.';
     if (state === 'shade' || state === 'cloud' || state === 'rain' || state === 'dawn') {
         const nextSun = upcoming.find(entry => entry.state === 'sun' || entry.state === 'part');
@@ -77,6 +84,8 @@ function sunSentence(state, nextChange, upcoming) {
             const daylight = upcoming.find(entry => entry.isDaylight);
             return `Daylight from ${formatHour(daylight.hour)}.`;
         }
+        // Some sun still gets through the cloud: no sentence rather than a wrong one.
+        if (sunThroughCloud(current) || upcoming.some(sunThroughCloud)) return null;
         return state === 'shade' ? 'No more sun here today.' : 'No direct sun expected here today.';
     }
     if (state === 'part' && nextChange?.state === 'sun') {
@@ -135,10 +144,13 @@ export function outdoorSlot(entry, state) {
  * Lookahead ends at a missing/invalid reading or the next local day.
  * `rain: true` on a daylight hour reads as rain whatever the shade or cloud;
  * with `rainLikely: true` its verdict is worded as forecast ("Rain likely, but calm").
+ * `forecastShare` (sunForecastState.js) is how much of an hour's sun the
+ * forecast gives. While a cloudy hour in the sun still has some, from the chosen
+ * hour on, `sunSentence` is null rather than saying there is no sun.
  * `detail` is `sunSentence` and `feelsSentence` joined, for callers that have
  * a more precise sun sentence of their own.
- * @param {{ hours: Array<{ hour: number, sunFraction: number, skyClearness?: number|null, rain?: boolean|null, rainLikely?: boolean|null, windLevel: 'green'|'light'|'yellow'|'orange'|'red', windKmh: number, feelsLike: number, windFrom: number|null, isDaylight: boolean }>, index: number }} input
- * @returns {{ state: 'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark', verdict: string, detail: string, sunSentence: string, feelsSentence: string, changeHour: number|null, slots: Array<{ hour: number, label: string, words: string, good: boolean }> }|null}
+ * @param {{ hours: Array<{ hour: number, sunFraction: number, skyClearness?: number|null, forecastShare?: number|null, rain?: boolean|null, rainLikely?: boolean|null, windLevel: 'green'|'light'|'yellow'|'orange'|'red', windKmh: number, feelsLike: number, windFrom: number|null, isDaylight: boolean }>, index: number }} input
+ * @returns {{ state: 'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark', verdict: string, detail: string, sunSentence: string|null, feelsSentence: string, changeHour: number|null, slots: Array<{ hour: number, label: string, words: string, good: boolean }> }|null}
  */
 export function outdoorVerdict(input = {}) {
     const { hours, index } = input ?? {};
@@ -169,12 +181,12 @@ export function outdoorVerdict(input = {}) {
     const feelsSentence = speed === 0
         ? `Feels ${Math.round(entry.feelsLike)}° in still air.`
         : `Feels ${Math.round(entry.feelsLike)}° with ${speed} km/h ${wind}.`;
-    const sun = sunSentence(state, nextChange, upcoming);
+    const sun = sunSentence(state, nextChange, upcoming, entry);
 
     return {
         state,
         verdict: (state === 'rain' && entry.rainLikely === true ? RAIN_LIKELY_VERDICTS : VERDICTS[state])[entry.windLevel],
-        detail: `${sun} ${feelsSentence}`,
+        detail: [sun, feelsSentence].filter(Boolean).join(' '),
         sunSentence: sun,
         feelsSentence,
         changeHour: nextChange?.hour ?? null,
