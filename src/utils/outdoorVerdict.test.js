@@ -226,6 +226,15 @@ describe('outdoorVerdict slots', () => {
     it('formats midnight as 12am', () => {
         assert.equal(outdoorVerdict({ hours: [hourEntry({ hour: 0, isDaylight: false })], index: 0 }).slots[0].label, '12am');
     });
+
+    it('keeps six slots unless asked for the rest of the day', () => {
+        const index = FIXTURE_A.findIndex(entry => entry.hour === 8);
+        const six = outdoorVerdict({ hours: FIXTURE_A, index }).slots;
+        const all = outdoorVerdict({ hours: FIXTURE_A, index, slotLimit: Infinity }).slots;
+        assert.equal(six.length, 6);
+        assert.ok(all.length > 6);
+        assert.deepEqual(all.slice(0, 6), six);
+    });
 });
 
 describe('outdoorVerdict invalid inputs', () => {

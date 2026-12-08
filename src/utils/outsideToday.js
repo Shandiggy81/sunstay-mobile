@@ -113,7 +113,8 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  *   lanes: Array<{ hour: number, label: string, sun: string, sky: 'sun'|'cloud'|'rain'|'night'|'unknown', share: number,
  *     windKmh: number|null, windBand: number|null, estimated: boolean }>,
  *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean },
- *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>,
+ *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>, from now to the end of the day
+ *     (dark, dawn and unknown-sky hours left out),
  * }} null when there is no hourly sky to draw
  */
 export function outsideToday(input = {}) {
@@ -209,7 +210,7 @@ export function outsideToday(input = {}) {
 
     const at = withLive[selectedHour];
     const result = at.isDaylight && !at.skyKnown ? null : outdoorVerdict({ hours: withLive, index: selectedHour });
-    const fromNow = outdoorVerdict({ hours: withLive, index: nowHour });
+    const fromNow = outdoorVerdict({ hours: withLive, index: nowHour, slotLimit: Infinity });
     const slots = (fromNow?.slots ?? [])
         .filter(slot => liveStates[slot.hour] !== 'dark' && liveStates[slot.hour] !== 'dawn' && withLive[slot.hour].skyKnown)
         .map(slot => ({ ...slot, label: slot.hour === nowHour ? 'Now' : slot.label }));
