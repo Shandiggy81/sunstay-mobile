@@ -62,7 +62,9 @@ function WindHourChart({ chart }) {
                 ))}
             </div>
             <div className="ss-wind-today__ticks" data-wind-ticks>
-                {chart.ticks.map(tick => <span key={tick.hour} style={{ left: percent(tick.at) }}>{tick.label}</span>)}
+                {chart.ticks.map(tick => (
+                    <span key={tick.hour} style={{ left: percent(tick.at), '--ss-wind-today-at': tick.at }}>{tick.label}</span>
+                ))}
             </div>
         </div>
     );

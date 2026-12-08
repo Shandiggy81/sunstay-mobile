@@ -93,12 +93,13 @@
     box-shadow: inset 0 0 0 2px #0f172a;
 }
 
-.ss-wind-today__column[data-past],
-.ss-wind-today__column[data-night] {
+/* Fade what's in the hour, not the hour itself, so the chosen hour's ring stays sharp. */
+.ss-wind-today__column[data-past] > *,
+.ss-wind-today__column[data-night] > * {
     opacity: 0.6;
 }
 
-.ss-wind-today__column[data-estimated] {
+.ss-wind-today__column[data-estimated] > * {
     opacity: 0.45;
 }
 
@@ -170,11 +171,19 @@
     font-weight: 600;
     line-height: 18px;
     white-space: nowrap;
+    container-type: inline-size;
 }
 
 .ss-wind-today__ticks span {
     position: absolute;
     transform: translateX(-50%);
+}
+
+/* Centred on its hour, but never past the chart's edge: the first and last labels shift inwards. */
+@supports (width: 1cqw) {
+    .ss-wind-today__ticks span {
+        transform: translateX(clamp(calc(var(--ss-wind-today-at) * -100cqw), -50%, calc((1 - var(--ss-wind-today-at)) * 100cqw - 100%)));
+    }
 }
 
 .ss-wind-today__legend,

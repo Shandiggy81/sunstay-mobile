@@ -87,6 +87,16 @@ function phoneReport(block) {
   });
 }
 
+/** The wind chart's hour labels stay inside the chart, the first and last included. */
+async function expectWindTicksInside(card) {
+  const overhang = await card.locator('[data-wind-ticks] span').evaluateAll(spans => spans.map((span) => {
+    const chart = span.closest('[data-wind-chart]').getBoundingClientRect();
+    const label = span.getBoundingClientRect();
+    return { label: span.textContent, left: Math.round(chart.left - label.left), right: Math.round(label.right - chart.right) };
+  }).filter(tick => tick.left > 0 || tick.right > 0));
+  expect(overhang, 'hour labels past the wind chart’s edge').toEqual([]);
+}
+
 /** Check text size, touch targets, and that the hill and the wind section fit on the phone. */
 async function expectPhoneReady(page, card) {
   for (const selector of ['[data-outside-today]', '[data-wind-today]']) {
@@ -96,6 +106,7 @@ async function expectPhoneReady(page, card) {
     expect(report.smallText, `${selector}: text under 12px`).toEqual([]);
     expect(report.smallTargets, `${selector}: touch targets under 44px`).toEqual([]);
   }
+  await expectWindTicksInside(card);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
   const pill = card.locator('[data-hill-pill]');
   await positionInVenueCard(pill, 0.5);
@@ -259,8 +270,18 @@ test('after dark the verdict says so and offers no times; building shade shows i
   let card = await openVenue(page, { defaultMode: 'After Dark' });
   await expect(card.getByLabel('Current venue conditions').locator('dd')).toHaveText('Sun has set');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*After dark/);
-  await expect(card.locator('[data-wind-today] [data-wind-times-empty]')).toBeVisible();
-  await expect(card.locator('[data-wind-today] [data-wind-best]')).toHaveCount(0);
+  const wind = card.locator('[data-wind-today]');
+  await expect(wind.locator('[data-wind-times-empty]')).toBeVisible();
+  await expect(wind.locator('[data-wind-best]')).toHaveCount(0);
+  // Only the Now pill: no hour after dark is offered.
+  const pills = wind.getByRole('list', { name: 'Good times to sit outside', exact: true }).getByRole('button');
+  await expect(pills).toHaveCount(1);
+  await expect(pills).toHaveText(/^Now\b/);
+  // The chosen hour's ring stays sharp on a faded night hour; only what's inside it fades.
+  const chosen = wind.locator('[data-wind-col][data-chosen]');
+  await expect(chosen).toHaveAttribute('data-night', 'true');
+  await expect(chosen).toHaveCSS('opacity', '1');
+  await expect(chosen.locator('.ss-wind-today__plot')).toHaveCSS('opacity', '0.6');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 
   // With a stored horizon the hill shows the buildings' shade, beside the sun
