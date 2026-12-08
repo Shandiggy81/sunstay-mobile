@@ -186,6 +186,9 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
   await expect(sun.locator('[data-outside-today]')).toBeVisible();
   await expect(sun.locator('[data-hill-pill]').first()).toBeVisible();
+  // The wind section sits under the hill, as on the guest card.
+  await expect(sun.locator('[data-wind-today]')).toBeVisible();
+  await expect(sun.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
   await expect(sun.getByRole('heading', { name: 'Right now on your map pin' })).toBeVisible();
   await expectTouchTargets(sun.getByRole('switch'));
 

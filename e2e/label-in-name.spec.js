@@ -112,6 +112,24 @@ test('list: a keyboard-focused row shows its ring inside the row, and Enter open
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
+test('wind section: hour pills are named by the words they show', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL, '/?venue=dv-14');
+  const card = page.getByRole('article', { name: 'Industry Beans Fitzroy', exact: true });
+  const wind = card.locator('[data-wind-today]');
+  const pills = wind.getByRole('list', { name: 'Good times to sit outside', exact: true }).getByRole('button');
+  await expect(pills.first()).toBeVisible();
+  const count = await pills.count();
+  for (let index = 0; index < count; index += 1) {
+    const pill = pills.nth(index);
+    // No aria-label: the words a pill shows are its whole name, so the two can't disagree.
+    expect(await pill.getAttribute('aria-label')).toBeNull();
+    await expect(pill).toHaveAccessibleName(/^(Now|\d{1,2}(am|pm)) \d+ km\/h$/);
+  }
+  await expect(wind.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
+  await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toBeVisible();
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
 test('sun report: each open side names its own seasons region', async ({ page, baseURL }) => {
   const errors = await boot(page, baseURL, '/?report=dv-melb-stay-01');
   const report = page.getByRole('dialog', { name: 'Pullman Melbourne City Centre', exact: true });
