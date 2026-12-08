@@ -11,6 +11,7 @@
 .ss-wind__stats { display: grid; grid-template-columns: 1fr 1fr; }
 .ss-wind__stats > div { min-width: 0; padding: 0 16px; }
 .ss-wind__stats > div:first-child { padding-left: 0; }
+.ss-wind__stats > div:only-child { grid-column: 1 / -1; padding: 0; }
 .ss-wind__stats > div + div { border-left: 1px solid var(--color-warm-rule); }
 .ss-wind__stats dt, .ss-wind__label { font-size: var(--text-secondary); font-weight: 700; color: #475569; }
 .ss-wind__value { font-size: var(--text-title); font-weight: 800; letter-spacing: 0; line-height: 1.25; font-variant-numeric: tabular-nums; color: #0f172a; }
@@ -45,9 +46,3 @@
 .ss-wind [data-outdoor-comfort] { margin-top: 0; padding-top: 16px; border-top: 1px solid var(--color-warm-rule); }
 .ss-wind [data-outdoor-comfort] > p:first-child { font-size: var(--text-secondary); font-weight: 700; color: #475569; }
 .ss-wind [data-outdoor-comfort] .rounded-xl { padding: 0; border: 0; border-radius: 0; background: transparent; }
-
-/* Today's wind: the day graph shares the sun hill's frame (DayChart.jsx, OutsideToday.css). */
-.ss-wind__hours-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.ss-wind__when { font-size: var(--text-secondary); font-weight: 700; color: #475569; white-space: nowrap; }
-
-.ss-wind__best { flex-direction: row; align-items: flex-start; gap: 12px; }

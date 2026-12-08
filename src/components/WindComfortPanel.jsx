@@ -7,10 +7,7 @@ import { compassPoint } from '../utils/comfortDisplay.js';
 import { describeWindExposure } from '../utils/windExposure.js';
 import { windWord } from '../utils/venueConditionChips.js';
 import { WIND_FACTOR_STEPS, comfortScale, feelsLikeGap, windFactorView } from '../utils/windComfortView.js';
-import { windDayChart } from '../utils/windDay.js';
 import OutdoorComfortTiles from './OutdoorComfortTiles.jsx';
-import { DayChartFoot, DayChartSlider } from './DayChart.jsx';
-import WindDayChart from './WindDayChart.jsx';
 import ClayIcon from './common/ClayIcon';
 import {
     getWindProfile,
@@ -21,8 +18,6 @@ import {
     calculateApparentTemp,
     getComfortZone,
     generateHourlyForecast,
-    getWindTrend,
-    getOptimalBookingTime,
     readWindSpeed,
 } from '../data/windIntelligence';
 import './WindComfortPanel.css';
@@ -31,13 +26,13 @@ const kmh = ms => (Number.isFinite(ms) ? Math.round(ms * 3.6) : null);
 
 // Shown when there is no usable temperature. The heading stays so the
 // section does not appear to lose its content.
-const WindComfortUnavailable = () => (
+const WindComfortUnavailable = ({ windSectionShown }) => (
     <section className="ss-wind" aria-label="Wind and comfort">
         <div className="ss-wind__head">
             <ClayIcon name="windsock" size={40} />
             <div>
                 <h3 className="ss-wind__title">Wind &amp; comfort</h3>
-                <p className="ss-wind__verdict">Forecast data is unavailable for this venue right now.</p>
+                {!windSectionShown && <p className="ss-wind__verdict">Forecast data is unavailable for this venue right now.</p>}
             </div>
         </div>
     </section>
@@ -54,13 +49,13 @@ const WindArrow = ({ direction }) => (
  * the venue-type estimate. The list row and
  * the card header use the same row (measuredWindOptions), so all three agree.
  *
- * `day` is the card's day model (outsideToday.js) and `dayRows` its wind rows
- * for the day (venueDayWind): the wind graph draws on the sun hill's axis and
- * its slider moves the same time of day (`onSelectMinutes`), so the two agree.
+ * `day` and `dayRows` let the noise estimate follow the card's selected hour.
+ * The current-wind summary is only needed on cards without WindToday.
  */
-const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day = null, dayRows = null, onSelectMinutes = null }) => {
+const WindComfortPanel = ({ venue, microclimate = null, windSectionShown = false, day = null, dayRows = null }) => {
     const { weather, unavailable } = useWeather();
     const titleId = useId();
+    const showNoise = Boolean(venue?.windProfile || venue?.noiseProfile);
 
     const data = useMemo(() => {
         if (!weather || !venue || unavailable) return null;
@@ -80,9 +75,8 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day =
         const exposure = getVenueWindExposure(windSpeed, venue, direction, gustMs, measured);
         const warning = getWindWarning(windSpeed, venue, direction, gustMs, measured);
         const apparent = calculateApparentTemp(temp, windSpeed, humidity, typeProfile.shelterFactor, direction, gustMs, venue, measured);
-        const hourly = generateHourlyForecast(temp, windSpeed, humidity, venue, direction, gustMs,
-            { hourly: weather.hourly ?? {}, utcOffsetSeconds: weather.utcOffsetSeconds, ...measured });
-        const rows = Array.isArray(hourly) ? hourly : [];
+        const noiseNow = showNoise ? generateHourlyForecast(temp, windSpeed, humidity, venue, direction, gustMs,
+            { hourly: weather.hourly ?? {}, utcOffsetSeconds: weather.utcOffsetSeconds, ...measured })[0] : null;
         return {
             temp: Math.round(temp),
             humidity: humidity === null ? null : Math.round(humidity),
@@ -92,31 +86,22 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day =
             hereKmh: kmh(exposure.effectiveWindMs),
             gustKmh: exposure.effectiveGustMs > 0 ? kmh(exposure.effectiveGustMs) : null,
             direction: exposure.direction,
-            exposure, warning, rows,
+            exposure, warning, noiseNow,
             factor: windFactorView({
                 ...factor, note: factor.note ?? typeProfile.venueNote,
                 illustrative: Boolean(venue.comfortProfilesIllustrative),
             }),
-            trend: getWindTrend(rows),
-            best: getOptimalBookingTime(rows),
         };
-    }, [weather, unavailable, venue, microclimate]);
+    }, [weather, unavailable, venue, microclimate, showNoise]);
 
-    // The current hour on the graph is the reading above it, so the two never disagree.
-    const chart = useMemo(() => (data ? windDayChart(day, {
-        rows: dayRows ?? [],
-        now: { kmh: data.hereKmh, gustKmh: data.gustKmh, direction: data.direction, feelsLike: data.feelsLike },
-    }) : null), [data, day, dayRows]);
-
-    if (!data) return <WindComfortUnavailable />;
+    if (!data) return <WindComfortUnavailable windSectionShown={windSectionShown} />;
 
     // The noise tile follows the hour picked on the card's graphs.
     const chosenRow = day && !day.isNow ? (dayRows ?? []).find(row => row.hour === day.selectedHour) ?? null : null;
-    const activeRow = chosenRow ?? data.rows[0] ?? null;
+    const activeRow = chosenRow ?? data.noiseNow;
     const scale = comfortScale(data.feelsLike);
     const from = compassPoint(data.direction);
     const gap = feelsLikeGap(data.temp, data.feelsLike);
-    const showNoise = Boolean(venue?.windProfile || venue?.noiseProfile);
 
     return (
         <section className="ss-wind" aria-labelledby={titleId}>
@@ -124,10 +109,11 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day =
                 <ClayIcon name={data.warning.level === 'green' ? 'wind-sheltered' : 'windsock'} size={40} />
                 <div className="min-w-0">
                     <h3 id={titleId} className="ss-wind__title">Wind &amp; comfort</h3>
-                    {/* The same wind word as the list row, the card's headline and its score. */}
-                    <p className="ss-wind__verdict">{data.hereKmh === null
-                        ? <strong>Wind forecast unavailable here now.</strong>
-                        : <><strong>{windWord(data.hereKmh)} here now.</strong> {data.warning.advice}</>}</p>
+                    {!windSectionShown && (
+                        <p className="ss-wind__verdict">{data.hereKmh === null
+                            ? <strong>Wind forecast unavailable here now.</strong>
+                            : <><strong>{windWord(data.hereKmh)} here now.</strong> {data.warning.advice}</>}</p>
+                    )}
                 </div>
             </div>
 
@@ -137,14 +123,16 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day =
                     <dd className="ss-wind__value">{data.feelsLike === null ? '–' : `${data.feelsLike}°`}</dd>
                     <dd className="ss-wind__stat-note">Air {data.temp}°{data.humidity === null ? '' : ` · ${data.humidity}% humidity`}</dd>
                 </div>
-                <div>
-                    <dt>Wind here</dt>
-                    <dd className="ss-wind__value">{data.hereKmh === null ? <span>Unavailable</span> : <>{data.hereKmh}<span> km/h</span></>}</dd>
-                    <dd className="ss-wind__stat-note">
-                        {from ? <><WindArrow direction={data.direction} />From {from}</> : 'Direction unknown'}
-                        {data.gustKmh !== null ? <span>· gusts {data.gustKmh}</span> : null}
-                    </dd>
-                </div>
+                {!windSectionShown && (
+                    <div>
+                        <dt>Wind here</dt>
+                        <dd className="ss-wind__value">{data.hereKmh === null ? <span>Unavailable</span> : <>{data.hereKmh}<span> km/h</span></>}</dd>
+                        <dd className="ss-wind__stat-note">
+                            {from ? <><WindArrow direction={data.direction} />From {from}</> : 'Direction unknown'}
+                            {data.gustKmh !== null ? <span>· gusts {data.gustKmh}</span> : null}
+                        </dd>
+                    </div>
+                )}
             </dl>
 
             <div>
@@ -162,7 +150,7 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day =
                 <p className="ss-wind__text"><strong>{data.comfort.label}.</strong> {data.comfort.advice}{gap ? `. ${gap}.` : '.'}</p>
             </div>
 
-            {data.factor && showFactor ? (
+            {data.factor && !windSectionShown ? (
                 <div className="ss-wind__block">
                     <p className="ss-wind__label">How windy this spot gets</p>
                     <p className="ss-wind__factor">{data.factor.headline}</p>
@@ -186,43 +174,6 @@ const WindComfortPanel = ({ venue, microclimate = null, showFactor = true, day =
 
             {showNoise ? (
                 <OutdoorComfortTiles wind={null} noise={estimateNoise(venue, activeRow?.time)} hourLabel={chosenRow ? day.timeLabel : activeRow?.label} venue={venue} />
-            ) : null}
-
-            <div className="ss-wind__block" data-wind-day-block>
-                <div className="ss-wind__hours-head">
-                    <p className="ss-wind__label">Today’s wind</p>
-                    {chart ? <span className="ss-wind__when">{day.isNow ? `${day.timeLabel}, now` : day.timeLabel}</span> : null}
-                </div>
-                {chart ? (
-                    <>
-                        {/* The picture is decoration for a screen reader: the slider's value text and the line below say it in words. */}
-                        <WindDayChart chart={chart} />
-                        {onSelectMinutes ? <>
-                            <DayChartSlider model={day} label="Wind hour" valueText={chart.readout.sentence} onSelectMinutes={onSelectMinutes} />
-                            <DayChartFoot legend={chart.legend} kind="wind" isNow={day.isNow} onSelectMinutes={onSelectMinutes} />
-                        </> : null}
-                        <p className="ss-wind__text" data-wind-readout><strong>{chart.readout.when}:</strong> {chart.readout.words}</p>
-                        <p className="ss-wind__source">
-                            Taller and darker is windier. The dashed line is the gusts, and the letters say where the wind comes from.
-                            {data.trend?.label ? ` ${data.trend.label}.` : ''}
-                            {chart.estimates.pattern ? ' Faded hours follow the usual daily pattern because the forecast does not reach them.' : ''}
-                            {chart.estimates.shelter ? ' Paler hours use estimated shelter for a different wind direction.' : ''}
-                        </p>
-                    </>
-                ) : (
-                    <p className="ss-wind__text">Hourly forecast data unavailable.</p>
-                )}
-            </div>
-
-            {data.best ? (
-                <div className="ss-wind__block ss-wind__best">
-                    <ClayIcon name="clock" size={40} />
-                    <div className="min-w-0">
-                        <p className="ss-wind__label">Best for wind and temperature</p>
-                        <p className="ss-wind__factor">{data.best.startLabel ?? '–'} – {data.best.endLabel ?? '–'}</p>
-                        <p className="ss-wind__text">{data.best.reason ?? 'Best conditions in the forecast window'}.</p>
-                    </div>
-                </div>
             ) : null}
         </section>
     );

@@ -1,7 +1,7 @@
 /**
  * What the Wind & comfort panel shows, worked out away from React so it can be
- * tested: the comfort scale and the venue's wind factor in plain words. Its day
- * graph is windDay.js.
+ * tested: the comfort scale and the venue's wind factor in plain words.
+ * WindToday's day graph uses windToday.js.
  */
 import { COMFORT_ZONE_LIMITS } from '../data/windIntelligence.js';
 

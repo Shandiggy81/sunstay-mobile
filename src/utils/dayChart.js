@@ -1,8 +1,6 @@
 /**
- * The frame the venue card's day graphs share: the sun hill ("Today outside",
- * outsideHill.js) and the wind graph (windDay.js). Both put an hour at the same
- * place on the same axis, with the same nights, labels and marker, so the two
- * graphs line up and move together. Geometry only.
+ * Day-axis geometry for the Today outside hill (outsideHill.js) and the wind
+ * columns (windToday.js), so hours and time labels line up across the card.
  */
 
 // The same box as SunWindowsGraph's hill (sunWindowsGraph.js), so the day graphs draw alike.

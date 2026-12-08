@@ -1,0 +1,352 @@
+.ss-wind-today {
+    --ss-wind-today-blue: #0284c7;
+    --ss-wind-today-gust: #bae6fd;
+    --ss-wind-today-sun: #f59e0b;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-warm-rule);
+    color: #475569;
+    font-size: var(--text-body);
+    line-height: 1.5;
+}
+
+.ss-wind-today h3,
+.ss-wind-today h4 {
+    color: #0f172a;
+    font-size: var(--text-section);
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.ss-wind-today__readout {
+    color: #075985;
+}
+
+.ss-wind-today__when,
+.ss-wind-today__detail,
+.ss-wind-today__direction {
+    font-size: var(--text-secondary);
+    font-weight: 600;
+}
+
+.ss-wind-today__reading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    margin-block: 2px;
+}
+
+.ss-wind-today__speed {
+    font-size: var(--text-section);
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.ss-wind-today__speed strong {
+    font-size: var(--text-title);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ss-wind-today__speed span {
+    font-size: var(--text-caption);
+}
+
+.ss-wind-today__direction {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ss-wind-today__direction-icon {
+    display: grid;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: var(--radius-round);
+    background: #e0f2fe;
+}
+
+.ss-wind-today__chart {
+    margin-top: 2px;
+}
+
+.ss-wind-today__columns {
+    display: grid;
+    grid-template-columns: repeat(var(--ss-wind-today-cols), minmax(0, 1fr));
+}
+
+.ss-wind-today__column {
+    position: relative;
+    min-width: 0;
+    padding: 22px 0 4px;
+    border-radius: 6px;
+}
+
+.ss-wind-today__column[data-chosen] {
+    background: #eef2f7;
+    box-shadow: inset 0 0 0 2px #0f172a;
+}
+
+.ss-wind-today__column[data-past],
+.ss-wind-today__column[data-night] {
+    opacity: 0.6;
+}
+
+.ss-wind-today__column[data-estimated] {
+    opacity: 0.45;
+}
+
+.ss-wind-today__arrow {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    display: grid;
+    width: min(12px, calc(100% - 2px));
+    height: 12px;
+    place-items: center;
+    color: #075985;
+    transform: translateX(-50%);
+}
+
+.ss-wind-today__arrow svg {
+    max-width: 100%;
+}
+
+.ss-wind-today__plot {
+    position: relative;
+    height: 104px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ss-wind-today__bar,
+.ss-wind-today__gust {
+    position: absolute;
+    right: 2px;
+    bottom: 0;
+    left: 2px;
+    border-radius: 4px 4px 0 0;
+}
+
+.ss-wind-today__bar {
+    background: var(--ss-wind-today-blue);
+}
+
+.ss-wind-today__gust {
+    background: var(--ss-wind-today-gust);
+}
+
+.ss-wind-today__sun {
+    position: relative;
+    height: 5px;
+    margin-top: 3px;
+}
+
+.ss-wind-today__sun i {
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.ss-wind-today__sun-clear {
+    background: repeating-linear-gradient(135deg, #d5c398 0 1px, transparent 1px 4px), #fef3c7;
+}
+
+.ss-wind-today__sun-forecast {
+    background: var(--ss-wind-today-sun);
+}
+
+.ss-wind-today__ticks {
+    position: relative;
+    height: 18px;
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.ss-wind-today__ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+.ss-wind-today__legend,
+.ss-wind-today__pills {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ss-wind-today__legend {
+    gap: 4px 12px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.ss-wind-today__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ss-wind-today__legend i {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.ss-wind-today__legend [data-wind-swatch='wind'] { background: var(--ss-wind-today-blue); }
+.ss-wind-today__legend [data-wind-swatch='gust'] { background: var(--ss-wind-today-gust); }
+.ss-wind-today__legend [data-wind-swatch='sun'] { background: var(--ss-wind-today-sun); }
+
+.ss-wind-today__note {
+    color: #475569;
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.ss-wind-today__block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-warm-rule);
+}
+
+.ss-wind-today__best {
+    padding: 12px;
+    border-radius: var(--radius-control);
+    background: #fef3c7;
+}
+
+.ss-wind-today__best > p:first-child {
+    font-size: var(--text-caption);
+    font-weight: 700;
+}
+
+.ss-wind-today__best > strong {
+    display: block;
+    color: #0f172a;
+    font-size: var(--text-title);
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.ss-wind-today__pills {
+    gap: 6px;
+}
+
+.ss-wind-today__pills button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 5px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-pill);
+    background: #fff;
+    color: #0f172a;
+    font-size: var(--text-body);
+    white-space: nowrap;
+}
+
+.ss-wind-today__pills button[data-best] {
+    border-color: #fcd34d;
+    background: #fef3c7;
+}
+
+.ss-wind-today__pills button[aria-pressed='true'] {
+    border-color: #0f172a;
+}
+
+.ss-wind-today__pills button:focus-visible {
+    outline: 2px solid #075985;
+    outline-offset: 2px;
+}
+
+.ss-wind-today__pills span {
+    color: #475569;
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.ss-wind-today__shelter[data-illustrative] {
+    opacity: 0.88;
+}
+
+.ss-wind-today__shelter-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ss-wind-today__shelter-tiles > div {
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: var(--radius-control);
+    background: #fbf6ec;
+}
+
+.ss-wind-today__shelter-tiles dt {
+    font-size: var(--text-caption);
+    font-weight: 700;
+}
+
+.ss-wind-today__shelter-tiles dd {
+    color: #0f172a;
+    font-size: var(--text-section);
+    font-weight: 800;
+}
+
+.ss-wind-today__scale {
+    display: grid;
+    gap: 5px;
+    container-type: inline-size;
+}
+
+.ss-wind-today__scale-label {
+    position: relative;
+    left: var(--ss-wind-today-position);
+    justify-self: start;
+    max-width: 100%;
+    color: #0f172a;
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+    transform: translateX(clamp(calc(-1 * var(--ss-wind-today-position)), -50%, calc(100cqw - var(--ss-wind-today-position) - 100%)));
+}
+
+.ss-wind-today__track {
+    position: relative;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, #e0f2fe, #7dd3fc, #075985);
+}
+
+.ss-wind-today__dot {
+    position: absolute;
+    top: 50%;
+    left: clamp(6px, var(--ss-wind-today-position), calc(100% - 6px));
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: var(--radius-round);
+    background: #0f172a;
+    transform: translate(-50%, -50%);
+}
+
+.ss-wind-today__scale-ends {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+}

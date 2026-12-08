@@ -3,6 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, Eye, PencilLine, X } from 'lucide-react';
 import OutsideToday from './OutsideToday.jsx';
+import WindToday from './WindToday.jsx';
 import PartnerToolsEditor from './PartnerToolsEditor.jsx';
 import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
@@ -429,6 +430,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
                         {day?.model ? <OutsideToday model={day.model} sky={day.sky} onSelectMinutes={selectMinutes} />
                             : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
+                        {day?.model && day.wind ? <WindToday model={day.model} {...day.wind} showSun onSelectMinutes={selectMinutes} /> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}
                             onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} />
