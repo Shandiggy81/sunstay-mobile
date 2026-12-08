@@ -138,6 +138,18 @@ test('the wind factor is explained in plain words with its source', () => {
     assert.equal(windFactorView(), null);
 });
 
+test('places the shelter dot in the quarter its word names, and flags illustrative profiles', () => {
+    const at = factor => windFactorView({ factor, source: 'measured' }).position;
+    assert.deepEqual([0, 0.34, 0.67, 1.05, 1.5, 3].map(at), [0, 25, 50, 75, 100, 100]);
+    assert.equal(at(0.85), 62);
+    for (const factor of [0.1, 0.5, 0.85, 1.3]) {
+        const view = windFactorView({ factor, source: 'measured' });
+        assert.equal(Math.floor(view.position / 25), view.step);
+    }
+    assert.equal(windFactorView({ factor: 0.8, source: 'profile', illustrative: true }).illustrative, true);
+    assert.equal(windFactorView({ factor: 0.8, source: 'measured' }).illustrative, false);
+});
+
 test('a row’s wind is the wind at the venue, or the regional wind without an exposure', () => {
     const rows = generateHourlyForecast(20, 5, 50, cafe, 0, 10, forecastOptions);
     assert.equal(rowWindKmh(rows[0]), Math.round(36 * getWindProfile(cafe).exposure));

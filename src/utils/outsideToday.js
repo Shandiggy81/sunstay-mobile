@@ -15,7 +15,7 @@ import { windBand, windWord } from './venueConditionChips.js';
 import { venueHour, venueTimeParts } from './venueTime.js';
 import { rowWindKmh } from './windComfortView.js';
 import { venueDayBounds } from './balconySunEngine.js';
-import { generateHourlyForecast, getVenueWindExposure, measuredWindOptions, readWindSpeed, resolveVenueWindFactor } from '../data/windIntelligence.js';
+import { generateHourlyForecast, getVenueWindExposure, getWindWarning, measuredWindOptions, readWindSpeed, resolveVenueWindFactor } from '../data/windIntelligence.js';
 
 const HOURS_IN_DAY = 24;
 const WIND_LEVELS = Object.freeze(['green', 'light', 'yellow', 'orange', 'red']);
@@ -252,7 +252,9 @@ export function outsideToday(input = {}) {
  *
  * @param {{ weather: object|null, venue: object, microclimate?: object|null, dayKey: string|null, timeZone?: string }} input
  *   `weather` is WeatherContext's live weather; `dayKey` the venue-local YYYY-MM-DD
- * @returns {null | { rows: object[], direction: number|null, openAirKmh: number|null, factor: object, exposure: object }}
+ * @returns {null | { rows: object[], direction: number|null, openAirKmh: number|null, gustKmh: number|null,
+ *   factor: object, exposure: object, warning: object }}
+ *   `gustKmh` is now's gust at the venue (null without a gust reading); `warning` is getWindWarning() for now
  */
 export function venueDayWind({ weather, venue, microclimate = null, dayKey, timeZone = 'Australia/Melbourne' } = {}) {
     if (!weather?.hourly || !dayKey) return null;
@@ -267,13 +269,17 @@ export function venueDayWind({ weather, venue, microclimate = null, dayKey, time
     try { dayStart = venueDayBounds(dayKey, timeZone).start; } catch { return null; }
     const rows = generateHourlyForecast(temp, windMs, finite(weather.main?.humidity), venue, direction, gustMs,
         { hourly: weather.hourly, utcOffsetSeconds: weather.utcOffsetSeconds, now: dayStart, ...measured });
+    const exposure = getVenueWindExposure(windMs, venue, direction, gustMs, measured);
+    const gustHereMs = finite(exposure.effectiveGustMs);
     return {
         // Only today's hours: a forecast that starts mid-day runs on into tomorrow.
         rows: rowsForLocalDay(rows, dayKey, timeZone),
         direction,
         openAirKmh: windMs === null ? null : Math.round(windMs * 3.6),
+        gustKmh: gustHereMs !== null && gustHereMs > 0 ? Math.round(gustHereMs * 3.6) : null,
         factor: resolveVenueWindFactor(venue, { direction, ...measured }),
-        exposure: getVenueWindExposure(windMs, venue, direction, gustMs, measured),
+        exposure,
+        warning: getWindWarning(windMs, venue, direction, gustMs, measured),
     };
 }
 

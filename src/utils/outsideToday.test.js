@@ -334,6 +334,16 @@ describe('outsideToday', () => {
 describe('venueDayWind', () => {
     const weatherFor = hourly => ({ main: { temp: 20, humidity: 50 }, wind: { speed: 20 / 3.6, deg: 350 }, windGusts: 30, hourly, utcOffsetSeconds: OFFSET });
 
+    it('carries now’s gust at the venue and the wind warning', () => {
+        const day = venueDayWind({ weather: weatherFor(hourlyBlock()), venue: VENUE, dayKey: DAY, timeZone: TZ });
+        const gustMs = day.exposure.effectiveGustMs;
+        assert.equal(day.gustKmh, gustMs > 0 ? Math.round(gustMs * 3.6) : null);
+        assert.ok(['green', 'yellow', 'orange', 'red'].includes(day.warning.level));
+        assert.equal(typeof day.warning.advice, 'string');
+        const still = venueDayWind({ weather: { ...weatherFor(hourlyBlock()), windGusts: null }, venue: VENUE, dayKey: DAY, timeZone: TZ });
+        assert.equal(still.gustKmh, null);
+    });
+
     it('gives the venue one wind row for each hour of its local day', () => {
         const day = venueDayWind({ weather: weatherFor(hourlyBlock()), venue: VENUE, dayKey: DAY, timeZone: TZ });
         assert.deepEqual(day.rows.map(row => row.hour), Array.from({ length: 24 }, (_, hour) => hour));

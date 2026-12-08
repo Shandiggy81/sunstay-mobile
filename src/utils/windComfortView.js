@@ -31,9 +31,26 @@ const TYPE_WORDS = {
     cafe: 'café', hotel: 'hotel',
 };
 
+// Where the shelter dot sits on a 0–100 scale: straight lines between the step
+// edges, so the dot always lands in the quarter its `step` names.
+const SHELTER_POINTS = Object.freeze([[0, 0], [0.34, 25], [0.67, 50], [1.05, 75], [1.5, 100]]);
+
+function shelterPosition(value) {
+    if (value <= 0) return 0;
+    for (let i = 1; i < SHELTER_POINTS.length; i += 1) {
+        const [x1, y1] = SHELTER_POINTS[i];
+        if (value <= x1) {
+            const [x0, y0] = SHELTER_POINTS[i - 1];
+            return Math.round(y0 + ((value - x0) / (x1 - x0)) * (y1 - y0));
+        }
+    }
+    return 100;
+}
+
 /**
  * The wind factor in plain words: what share of the open-air wind reaches the
- * venue, and where that figure came from.
+ * venue, and where that figure came from. `position` (0–100) places the
+ * sheltered-to-exposed dot; `illustrative` passes the venue's flag through.
  */
 export function windFactorView({ factor, source, type, note = null, illustrative = false } = {}) {
     const value = finite(factor);
@@ -54,7 +71,9 @@ export function windFactorView({ factor, source, type, note = null, illustrative
         headline, share, sourceLabel, note: typeof note === 'string' && note.trim() ? note.trim() : null,
         // Which of the four steps (sheltered → funnels wind) the venue sits on.
         step: value > 1.05 ? 3 : value >= 0.67 ? 2 : value >= 0.34 ? 1 : 0,
+        position: shelterPosition(value),
         estimated: source === 'type',
+        illustrative: Boolean(illustrative),
     };
 }
 
