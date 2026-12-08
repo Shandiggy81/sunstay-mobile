@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FULL_SUN_FRACTION, PART_SUN_FRACTION } from './microclimate.js';
-import { outdoorHourStates, outdoorVerdict } from './outdoorVerdict.js';
+import { outdoorHourStates, outdoorSlot, outdoorVerdict } from './outdoorVerdict.js';
 import { SUNNY_CLEARNESS } from './skyClearness.js';
 
 const hourEntry = (overrides = {}) => ({
@@ -227,13 +227,15 @@ describe('outdoorVerdict slots', () => {
         assert.equal(outdoorVerdict({ hours: [hourEntry({ hour: 0, isDaylight: false })], index: 0 }).slots[0].label, '12am');
     });
 
-    it('keeps six slots unless asked for the rest of the day', () => {
+    it('words one hour as a slot, good only in full sun with a comfortable wind', () => {
+        const entry = hourEntry({ hour: 14, windLevel: 'yellow' });
+        assert.deepEqual(outdoorSlot(entry, 'sun'), { hour: 14, label: '2pm', words: 'Sunny · Breezy', good: true });
+        assert.equal(outdoorSlot(entry, 'part').good, false);
+        assert.equal(outdoorSlot({ ...entry, windLevel: 'orange' }, 'sun').good, false);
         const index = FIXTURE_A.findIndex(entry => entry.hour === 8);
-        const six = outdoorVerdict({ hours: FIXTURE_A, index }).slots;
-        const all = outdoorVerdict({ hours: FIXTURE_A, index, slotLimit: Infinity }).slots;
-        assert.equal(six.length, 6);
-        assert.ok(all.length > 6);
-        assert.deepEqual(all.slice(0, 6), six);
+        const { slots } = outdoorVerdict({ hours: FIXTURE_A, index });
+        assert.equal(slots.length, 6);
+        assert.deepEqual(slots[0], outdoorSlot(FIXTURE_A[index], outdoorHourStates(FIXTURE_A)[index]));
     });
 });
 

@@ -112,10 +112,24 @@ export function outdoorHourStates(hours) {
 }
 
 /**
+ * One hour as a slot: its words, and whether it is good to sit outside (full
+ * sun with a comfortable wind).
+ * @param {{ hour: number, windLevel: 'green'|'light'|'yellow'|'orange'|'red' }} entry
+ * @param {'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark'} state from outdoorHourStates
+ * @returns {{ hour: number, label: string, words: string, good: boolean }}
+ */
+export function outdoorSlot(entry, state) {
+    return {
+        hour: entry.hour,
+        label: formatHour(entry.hour),
+        words: `${SUN_WORDS[state]} · ${WIND_WORDS[entry.windLevel]}`,
+        good: state === 'sun' && GOOD_WIND.has(entry.windLevel),
+    };
+}
+
+/**
  * Combine venue-local hourly sun and wind readings into card copy and up to
- * `slotLimit` slots (six unless the caller asks for more; `Infinity` gives
- * every hour from `index` to the end of the day). Sun bands use the shared
- * microclimate fraction thresholds.
+ * six slots. Sun bands use the shared microclimate fraction thresholds.
  * The caller must pass every remaining hour of the venue's day through to
  * nightfall, because "for the rest of the day" is decided from this array.
  * Lookahead ends at a missing/invalid reading or the next local day.
@@ -123,11 +137,11 @@ export function outdoorHourStates(hours) {
  * with `rainLikely: true` its verdict is worded as forecast ("Rain likely, but calm").
  * `detail` is `sunSentence` and `feelsSentence` joined, for callers that have
  * a more precise sun sentence of their own.
- * @param {{ hours: Array<{ hour: number, sunFraction: number, skyClearness?: number|null, rain?: boolean|null, rainLikely?: boolean|null, windLevel: 'green'|'light'|'yellow'|'orange'|'red', windKmh: number, feelsLike: number, windFrom: number|null, isDaylight: boolean }>, index: number, slotLimit?: number }} input
+ * @param {{ hours: Array<{ hour: number, sunFraction: number, skyClearness?: number|null, rain?: boolean|null, rainLikely?: boolean|null, windLevel: 'green'|'light'|'yellow'|'orange'|'red', windKmh: number, feelsLike: number, windFrom: number|null, isDaylight: boolean }>, index: number }} input
  * @returns {{ state: 'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark', verdict: string, detail: string, sunSentence: string, feelsSentence: string, changeHour: number|null, slots: Array<{ hour: number, label: string, words: string, good: boolean }> }|null}
  */
 export function outdoorVerdict(input = {}) {
-    const { hours, index, slotLimit = 6 } = input ?? {};
+    const { hours, index } = input ?? {};
     if (!Array.isArray(hours) || !Number.isInteger(index) || index < 0 || !validEntry(hours[index])) return null;
 
     const remaining = [];
@@ -164,11 +178,6 @@ export function outdoorVerdict(input = {}) {
         sunSentence: sun,
         feelsSentence,
         changeHour: nextChange?.hour ?? null,
-        slots: remaining.slice(0, slotLimit).map(current => ({
-            hour: current.hour,
-            label: formatHour(current.hour),
-            words: `${SUN_WORDS[current.state]} · ${WIND_WORDS[current.windLevel]}`,
-            good: current.state === 'sun' && GOOD_WIND.has(current.windLevel),
-        })),
+        slots: remaining.slice(0, 6).map(current => outdoorSlot(current, current.state)),
     };
 }

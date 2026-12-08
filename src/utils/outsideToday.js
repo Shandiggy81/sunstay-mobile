@@ -9,7 +9,7 @@
  * the strip and the tiles cannot disagree with the rest of the card.
  */
 import { PART_SUN_FRACTION, SUN_CURVE_SLOTS } from './microclimate.js';
-import { outdoorHourStates, outdoorVerdict } from './outdoorVerdict.js';
+import { outdoorHourStates, outdoorSlot, outdoorVerdict } from './outdoorVerdict.js';
 import { formatHour } from './sunForecastState.js';
 import { windBand, windWord } from './venueConditionChips.js';
 import { venueHour, venueTimeParts } from './venueTime.js';
@@ -114,7 +114,7 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  *     windKmh: number|null, windBand: number|null, estimated: boolean }>,
  *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean },
  *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>, from now to the end of the day
- *     (dark, dawn and unknown-sky hours left out),
+ *     (dark, dawn and unknown-sky hours left out, and hours with no wind forecast skipped),
  * }} null when there is no hourly sky to draw
  */
 export function outsideToday(input = {}) {
@@ -210,10 +210,15 @@ export function outsideToday(input = {}) {
 
     const at = withLive[selectedHour];
     const result = at.isDaylight && !at.skyKnown ? null : outdoorVerdict({ hours: withLive, index: selectedHour });
-    const fromNow = outdoorVerdict({ hours: withLive, index: nowHour, slotLimit: Infinity });
-    const slots = (fromNow?.slots ?? [])
-        .filter(slot => liveStates[slot.hour] !== 'dark' && liveStates[slot.hour] !== 'dawn' && withLive[slot.hour].skyKnown)
-        .map(slot => ({ ...slot, label: slot.hour === nowHour ? 'Now' : slot.label }));
+    // Every daylight hour from now on that has a reading. An hour with no wind
+    // forecast (#338) is a gap in the day, not its end.
+    const slots = [];
+    for (let hour = nowHour; hour < withLive.length; hour += 1) {
+        const state = liveStates[hour];
+        if (state == null || state === 'dark' || state === 'dawn' || !withLive[hour].skyKnown) continue;
+        const slot = outdoorSlot(withLive[hour], state);
+        slots.push(hour === nowHour ? { ...slot, label: 'Now' } : slot);
+    }
     const timeLabel = formatHour(selectedHour);
 
     return {

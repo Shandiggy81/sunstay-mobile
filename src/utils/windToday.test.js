@@ -233,6 +233,44 @@ describe('goodTimes', () => {
         const times = goodTimes(model, windTodayChart(model, { rows }));
         assert.ok(times.pills.at(-1).hour >= 15, `last pill ${times.pills.at(-1).label}`);
     });
+
+    // An hour without a wind forecast (#338) is a gap in the day, not its end.
+    const gappy = wind => {
+        const { model, rows } = dayFor({ hourly: hourlyBlock({ wind, gusts: h => (wind(h) == null ? null : wind(h) + 5) }) });
+        const chart = windTodayChart(model, { rows });
+        return { model, chart, times: goodTimes(model, chart) };
+    };
+
+    it('looks past an hour without a wind forecast, and does not run the best stretch across it', () => {
+        const { times } = gappy(h => (h === 13 ? null : 10));
+        assert.equal(times.best.range, '2pm – 8pm');
+        assert.deepEqual(times.pills.map(pill => pill.label), ['Now', '12pm', '2pm', '3pm', '4pm', '5pm', '6pm', '7pm']);
+    });
+
+    it('still finds the good hours when now has no wind forecast', () => {
+        const { times } = gappy(h => (h === 11 ? null : 10));
+        assert.equal(times.best.range, '12pm – 8pm');
+        assert.equal(times.empty, null);
+        assert.deepEqual(times.pills[0], { hour: 11, label: 'Now', kmh: null, best: false, pressed: true });
+    });
+
+    it('agrees with the sentence when the wind eases after a gap', () => {
+        const { model, chart, times } = gappy(h => (h === 14 ? null : h < 14 ? 70 : 10));
+        assert.match(windTodayLine(model, chart), /eases from 3pm/);
+        assert.equal(times.best.range, '3pm – 8pm');
+        assert.equal(times.empty, null);
+    });
+
+    it('names no best stretch when only now has a wind reading', () => {
+        const hourly = hourlyBlock({ wind: () => null, gusts: () => null });
+        const forecast = deriveSunForecast({ hourly, utcOffsetSeconds: OFFSET, timeZone: TZ, now: at(11), sunrise: at(6, 2), sunset: at(20, 5) });
+        const rows = rowsForLocalDay(generateHourlyForecast(20, 20 / 3.6, 50, VENUE, 225, 32 / 3.6, { hourly, utcOffsetSeconds: OFFSET, now: at(0) }), DAY, TZ);
+        const model = outsideToday({ forecast, windRows: rows, live: { windKmh: 8, feelsLike: 19, windFrom: 225 } });
+        const times = goodTimes(model, windTodayChart(model, { rows, now: { kmh: 8, direction: 225, feelsLike: 19 } }));
+        assert.equal(times.best, null);
+        assert.deepEqual(times.pills.map(pill => [pill.label, pill.kmh, pill.best]), [['Now', 8, false]]);
+        assert.equal(times.empty, 'No wind forecast for later today.');
+    });
 });
 
 describe('windTodayInputs', () => {

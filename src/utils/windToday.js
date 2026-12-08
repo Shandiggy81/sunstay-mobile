@@ -27,6 +27,7 @@ const GUSTS_WORTH_SAYING_KMH = 20;
 const ADVICE_LEVELS = new Set(['orange', 'red']);
 const NO_WIND_NOW = 'Wind forecast unavailable here now.';
 const NO_GOOD_TIME = 'No more hours in today’s forecast are sunny and not too windy.';
+const NO_FORECAST_LATER = 'No wind forecast for later today.';
 
 const round3 = value => Math.round(value * 1000) / 1000;
 const kmhFromMs = ms => (finite(ms) != null && ms > 0 ? Math.round(ms * 3.6) : null);
@@ -203,7 +204,9 @@ export function windTodayLine(model, chart, warning = null) {
  * Good times to sit outside: the day model's slots from now to the end of the
  * day (a slot is good in full sun with a comfortable wind), the longest run of
  * them as the best stretch (the earlier one when two tie), and a pill for now
- * and for each good hour after it.
+ * and for each good hour after it. When now is the only hour it can judge and
+ * later daylight hours have no wind forecast, it names no best stretch and
+ * says the forecast is missing rather than that no hour is good.
  *
  * @param {{ nowHour: number, isNow: boolean, selectedHour: number, slots?: Array<{ hour: number, good: boolean }> }} model
  * @param {ReturnType<typeof windTodayChart>} chart
@@ -217,7 +220,12 @@ export function goodTimes(model, chart) {
     if (!chart || !model) return null;
     const { nowHour, isNow, selectedHour } = model;
     const byHour = new Map(columnsOf(chart).map(column => [column.hour, column]));
-    const good = (Array.isArray(model.slots) ? model.slots : []).filter(slot => slot?.good && Number.isInteger(slot.hour));
+    const slots = Array.isArray(model.slots) ? model.slots : [];
+    const good = slots.filter(slot => slot?.good && Number.isInteger(slot.hour));
+    // Nothing after now to compare with, while the day still has daylight hours
+    // with no wind forecast: "best" and "none" would both speak for hours it can't see.
+    const blind = !slots.some(slot => slot?.hour > nowHour)
+        && columnsOf(chart).some(column => column.hour > nowHour && !column.night && column.kmh == null);
 
     // Runs of consecutive good hours; `end` is the hour after the last one.
     const runs = [];
@@ -226,7 +234,7 @@ export function goodTimes(model, chart) {
         if (last && last.end === slot.hour) last.end = slot.hour + 1;
         else runs.push({ start: slot.hour, end: slot.hour + 1 });
     }
-    const longest = runs.reduce((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
+    const longest = blind ? null : runs.reduce((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
     const inBest = hour => Boolean(longest) && hour >= longest.start && hour < longest.end;
 
     let best = null;
@@ -260,7 +268,7 @@ export function goodTimes(model, chart) {
             pressed: !isNow && slot.hour === selectedHour,
         })),
     ];
-    return { best, pills, empty: good.length ? null : NO_GOOD_TIME };
+    return { best, pills, empty: blind ? NO_FORECAST_LATER : good.length ? null : NO_GOOD_TIME };
 }
 
 /**
