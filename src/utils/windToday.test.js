@@ -5,7 +5,7 @@ import { outsideToday, rowsForLocalDay, venueDayWind } from './outsideToday.js';
 import { skyNow } from './skyNow.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { goodTimes, windTodayChart, windTodayInputs, windTodayLine } from './windToday.js';
-import { generateHourlyForecast } from '../data/windIntelligence.js';
+import { generateHourlyForecast, measuredWindOptions } from '../data/windIntelligence.js';
 
 // The same Melbourne summer-time day as outsideHill.test.js (UTC+11).
 const OFFSET = 39600;
@@ -96,6 +96,32 @@ describe('windTodayChart', () => {
         assert.equal(windTodayChart(now.model, { rows: now.rows }).readout.when, 'Now · 11am');
     });
 
+    it('says so in the readout when the chosen hour is an estimate', () => {
+        // The wind swings to the south-west at 4pm; the shelter was measured for the northerly.
+        const hourly = hourlyBlock({ direction: hour => (hour >= 16 ? 230 : 350) });
+        const entry = { wind_shelter_score: 0.1, weather_computed_at: at(10, 50).toISOString() };
+        const forecast = deriveSunForecast({ hourly, utcOffsetSeconds: OFFSET, timeZone: TZ, now: at(11), sunrise: at(6, 2), sunset: at(20, 5) });
+        const rows = rowsForLocalDay(generateHourlyForecast(20, 20 / 3.6, 50, VENUE, 350, 32 / 3.6,
+            { hourly, utcOffsetSeconds: OFFSET, now: at(0), ...measuredWindOptions(entry, 350, at(11)) }), DAY, TZ);
+        const model = outsideToday({ forecast, windRows: rows, live: { windSource: 'measured' }, selectedMinutes: 17 * 60 });
+        const chart = windTodayChart(model, { rows });
+        assert.equal(chart.readout.estimated, true);
+        assert.match(chart.readout.detail, /^Estimate · gusts \d+ km\/h · feels like \d+°$/);
+        // A forecast hour reads as before.
+        const now = dayFor();
+        assert.match(windTodayChart(now.model, { rows: now.rows }).readout.detail, /^Gusts \d+ km\/h · feels like \d+°$/);
+    });
+
+    it('does not call an hour without wind an estimate', () => {
+        const { model, rows } = dayFor({ selectedMinutes: 15 * 60 });
+        const gap = { ...model, lanes: model.lanes.map(lane => (lane.hour === 15 ? { ...lane, windKmh: null, estimated: true } : lane)) };
+        const chart = windTodayChart(gap, { rows });
+        const column = chart.columns.find(c => c.hour === 15);
+        assert.deepEqual([column.kmh, column.estimated], [null, false]);
+        assert.equal(chart.readout.estimated, false);
+        assert.doesNotMatch(chart.readout.detail, /Estimate/);
+    });
+
     it('draws the sun strip on venue cards only', () => {
         const { model, rows } = dayFor();
         const plain = windTodayChart(model, { rows });
@@ -153,6 +179,11 @@ describe('windTodayLine', () => {
         assert.equal(windTodayLine(modelWith(), columns([[11, 25, 18], [12, 24, 18], [13, 15, 17]])), 'Breezy here now. It eases from 1pm.');
     });
 
+    it('says when it eases first, and still names a later pick-up', () => {
+        assert.equal(windTodayLine(modelWith(), columns([[11, 25], [12, 15], [13, 15], [14, 28], [15, 35]])),
+            'Breezy here now. It eases from 12pm, then picks up from 2pm.');
+    });
+
     it('says when it stays the same', () => {
         assert.equal(windTodayLine(modelWith(), columns([[11, 8, null], [12, 9, null], [13, 10, null]])), 'Light wind here now. It stays much the same.');
     });
@@ -203,9 +234,19 @@ describe('goodTimes', () => {
     it('says why the best stretch is best', () => {
         const model = modelWith(slotsGoodAt([14, 15, 16]));
         assert.equal(goodTimes(model, columns([[14, 8, 20, 15], [15, 9, 29, 16], [16, 12, 25, 16]])).best.why,
-            'Sunny and light wind, gusts to 29 km/h. Feels like 15–16°.');
+            'Sunny and light wind, gusts near 30 km/h. Feels like 15–16°.');
         assert.equal(goodTimes(model, columns([[14, 8, null, 15], [15, 9, null, 16], [16, 12, null, 16]])).best.why,
             'Sunny and light wind. Feels like 15–16°.');
+    });
+
+    it('words the gusts as the sentence does, and leaves small ones out', () => {
+        const model = modelWith(slotsGoodAt([11, 12, 13]));
+        const gusty = columns([[11, 8, 12, 15], [12, 9, 33, 16], [13, 10, 20, 16]]);
+        assert.match(windTodayLine(model, gusty), /, with gusts near 35 km\/h\.$/);
+        assert.match(goodTimes(model, gusty).best.why, /, gusts near 35 km\/h\./);
+        const still = modelWith(slotsGoodAt([14, 15]));
+        assert.equal(goodTimes(still, columns([[14, 2, 3, 15], [15, 3, 5, 15]])).best.why, 'Sunny and calm. Feels like 15°.');
+        assert.equal(goodTimes(still, columns([[14, 8, 18, 15], [15, 9, 19, 16]])).best.why, 'Sunny and light wind. Feels like 15–16°.');
     });
 
     it('presses the chosen hour, or Now', () => {

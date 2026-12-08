@@ -21,7 +21,7 @@ import { getWindProfile } from '../data/windIntelligence.js';
 const SCALE_FLOOR_KMH = 45;
 // Hours whose sun state counts as the forecast's sun on the strip.
 const SUNNY_STATES = new Set(['sun', 'part']);
-// Gusts below this aren't worth a mention in the sentence.
+// Gusts below this aren't worth a mention in the sentence or the best stretch.
 const GUSTS_WORTH_SAYING_KMH = 20;
 // The levels getWindWarning gives advice worth repeating for.
 const ADVICE_LEVELS = new Set(['orange', 'red']);
@@ -33,6 +33,8 @@ const round3 = value => Math.round(value * 1000) / 1000;
 const kmhFromMs = ms => (finite(ms) != null && ms > 0 ? Math.round(ms * 3.6) : null);
 const levelOf = (kmh, scaleKmh) => (kmh == null ? 0 : round3(Math.min(1, Math.max(0, kmh / scaleKmh))));
 const towardsOf = direction => (direction == null ? null : round((((direction + 180) % 360) + 360) % 360));
+// Gusts worth a mention across several hours, to the nearest 5 km/h ("gusts near 35 km/h").
+const gustsNear = gust => (gust != null && gust >= GUSTS_WORTH_SAYING_KMH ? Math.round(gust / 5) * 5 : null);
 
 /**
  * The wind section's hour chart.
@@ -77,7 +79,8 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
             // Only a gust stronger than the wind is worth a ghost.
             gustKmh: kmh != null && gust != null && gust > kmh ? Math.round(gust) : null,
             feelsLike: feelsLike == null ? null : Math.round(feelsLike),
-            estimated: live ? false : Boolean(lane.estimated),
+            // A gap has no wind to estimate.
+            estimated: live ? false : kmh != null && Boolean(lane.estimated),
             // From the usual daily pattern because the forecast stops short, rather than a shelter figure for another wind.
             pattern: !live && row?.source === 'estimate',
         };
@@ -121,7 +124,8 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
     const word = kmh == null ? null : windWord(kmh);
     const fromText = chosenDirection == null ? null : `from the ${directionName(chosenDirection).toLowerCase()}`;
     const detailParts = [
-        gustKmh != null ? `Gusts ${gustKmh} km/h` : null,
+        estimated ? 'estimate' : null,
+        gustKmh != null ? `gusts ${gustKmh} km/h` : null,
         feelsLike != null ? `feels like ${feelsLike}°` : null,
     ].filter(Boolean).join(' · ');
     const detail = detailParts ? detailParts[0].toUpperCase() + detailParts.slice(1) : '';
@@ -167,8 +171,9 @@ const largest = values => {
 
 /**
  * The day's wind in one line, under the section's heading: now's word (the
- * same word as the card's wind tile), when it picks up or eases, the gusts
- * worth knowing about, and the strong-wind advice when it applies.
+ * same word as the card's wind tile), when it first picks up or eases (and,
+ * when it eases first, when it picks up again), the gusts worth knowing about,
+ * and the strong-wind advice when it applies.
  *
  * @param {{ nowHour: number }} model the card's day model
  * @param {ReturnType<typeof windTodayChart>} chart
@@ -184,14 +189,15 @@ export function windTodayLine(model, chart, warning = null) {
     const band = windBand(now.kmh);
     // Gaps say nothing about the trend.
     const later = columns.filter(column => column.hour > nowHour && finite(column.kmh) != null);
-    const up = later.find(column => windBand(column.kmh) > band);
-    const down = up ? null : later.find(column => windBand(column.kmh) < band);
-    const trend = up ? `It picks up from ${formatHour(up.hour)}`
-        : down ? `It eases from ${formatHour(down.hour)}`
-            : later.length ? 'It stays much the same' : null;
+    const first = later.find(column => windBand(column.kmh) !== band);
+    const rises = first != null && windBand(first.kmh) > band;
+    // Easing first doesn't hide a later pick-up back to now's wind or more.
+    const again = first && !rises ? later.find(column => column.hour > first.hour && windBand(column.kmh) >= band) : null;
+    const trend = !first ? (later.length ? 'It stays much the same' : null)
+        : rises ? `It picks up from ${formatHour(first.hour)}`
+            : `It eases from ${formatHour(first.hour)}${again ? `, then picks up from ${formatHour(again.hour)}` : ''}`;
 
-    const gust = largest(columns.filter(column => column.hour >= nowHour).map(column => column.gustKmh));
-    const near = gust != null && gust >= GUSTS_WORTH_SAYING_KMH ? Math.round(gust / 5) * 5 : null;
+    const near = gustsNear(largest(columns.filter(column => column.hour >= nowHour).map(column => column.gustKmh)));
 
     const parts = [`${windWord(now.kmh)} here now.`];
     if (trend) parts.push(`${trend}${near != null ? `, with gusts near ${near} km/h` : ''}.`);
@@ -243,11 +249,13 @@ export function goodTimes(model, chart) {
         for (let hour = longest.start; hour < longest.end; hour += 1) if (byHour.has(hour)) inside.push(byHour.get(hour));
         const wind = largest(inside.map(column => column.kmh));
         const gust = largest(inside.map(column => column.gustKmh));
+        // Worded as the sentence words them, so the two can't disagree.
+        const near = gust != null && (wind == null || gust > wind) ? gustsNear(gust) : null;
         const feels = inside.map(column => column.feelsLike).filter(value => finite(value) != null);
         const lo = feels.length ? Math.min(...feels) : null;
         const hi = feels.length ? Math.max(...feels) : null;
         const why = `Sunny${wind != null ? ` and ${windWord(wind).toLowerCase()}` : ''}`
-            + `${gust != null && (wind == null || gust > wind) ? `, gusts to ${gust} km/h` : ''}.`
+            + `${near != null ? `, gusts near ${near} km/h` : ''}.`
             + `${lo == null ? '' : lo === hi ? ` Feels like ${lo}°.` : ` Feels like ${lo}–${hi}°.`}`;
         best = {
             start: longest.start,
