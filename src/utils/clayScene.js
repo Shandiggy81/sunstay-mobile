@@ -9,7 +9,7 @@
  */
 import { PART_SUN_FRACTION } from './microclimate.js';
 import { getSunPositionAt } from './solarCalculator.js';
-import { formatHour } from './sunForecastState.js';
+import { formatDuration, formatHour } from './sunForecastState.js';
 import { venueHour, venueTimeAt } from './venueTime.js';
 
 const DEFAULT_TIME_ZONE = 'Australia/Melbourne';
@@ -154,4 +154,83 @@ export function stretchLabels(stretches, model) {
     if (labels.every((current, i) => i === 0 || !collide(labels[i - 1], current))) return labels;
     const ends = [labels[0], labels[labels.length - 1]];
     return collide(ends[0], ends[1]) ? [ends[0]] : ends;
+}
+
+/**
+ * Stage 2's forecast on the sun stretch ("gold sinks"). Under the whole
+ * stretch lies the clear-sky sun the buildings let in; over it, gold covers
+ * each hour's forecast share of that hour's part of the stretch, centred in
+ * it. A sunny day is one unbroken gold line; a rain hour has no gold.
+ *
+ * @param {{ lanes?: Array<{ hour: number, forecast?: number|null }> }} model
+ * @param {Array<{ start: number, end: number }>} stretches sceneStretches() result
+ * @returns {{ clear: Array<[number, number]>, gold: Array<[number, number]>, sunk: boolean }}
+ *   `sunk` when any part of the stretch gets less than its full sun
+ */
+export function stretchLayers(model, stretches) {
+    const spans = (Array.isArray(stretches) ? stretches : [])
+        .filter(stretch => finite(stretch?.start) != null && finite(stretch?.end) != null && stretch.end > stretch.start);
+    const shareAt = new Map((Array.isArray(model?.lanes) ? model.lanes : []).map(lane => [lane?.hour, lane?.forecast]));
+    const pieces = [];
+    let sunk = false;
+    for (const { start, end } of spans) {
+        for (let hour = Math.floor(start); hour < end; hour += 1) {
+            const a = Math.max(start, hour);
+            const b = Math.min(end, hour + 1);
+            if (!(b > a)) continue;
+            const share = finite(shareAt.get(hour)) ?? 0;
+            if (share < 1) sunk = true;
+            if (share >= 1) {
+                pieces.push([a, b]);
+            } else if (share > 0) {
+                const half = ((b - a) * share) / 2;
+                const middle = (a + b) / 2;
+                pieces.push([middle - half, middle + half]);
+            }
+        }
+    }
+    const gold = [];
+    for (const piece of pieces) {
+        const last = gold[gold.length - 1];
+        if (last && piece[0] - last[1] < 1e-9) last[1] = Math.max(last[1], piece[1]);
+        else gold.push([...piece]);
+    }
+    return { clear: spans.map(({ start, end }) => [start, end]), gold, sunk };
+}
+
+/**
+ * The key under the time control (stage-2 design §5). Numbers show only when
+ * the shade is today's windows: they are the sun moments' own totals, passed
+ * in, so they always match that panel. The year-round curve gets swatches
+ * without numbers.
+ *
+ * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
+ * @param {{ layers?: ReturnType<typeof stretchLayers>|null, totals?: { totalMinutes: number, clearSky: boolean, forecastMinutes: number|null }|null }} [input]
+ * @returns {{ rows: Array<{ key: 'daylight'|'clear'|'forecast'|'direct', text: string }>, note: string|null }}
+ */
+export function sceneKey(model, { layers = null, totals = null } = {}) {
+    if (!model) return { rows: [], note: null };
+    const sunrise = finite(model.sunriseHour);
+    const sunset = finite(model.sunsetHour);
+    const rows = [];
+    if (hasSunTimes(sunrise, sunset)) rows.push({ key: 'daylight', text: `Daylight · ${formatHour(sunrise)} – ${formatHour(sunset)}` });
+    if (totals && model.shadeSource === 'windows') {
+        const total = Math.round(finite(totals.totalMinutes) ?? 0);
+        const forecast = Math.round(finite(totals.forecastMinutes) ?? 0);
+        if (total <= 0) {
+            rows.push({ key: 'clear', text: 'Clear-sky sun · none' });
+        } else if (totals.clearSky) {
+            rows.push({ key: 'clear', text: `Clear-sky sun · ${formatDuration(total)}` });
+            rows.push({ key: 'forecast', text: forecast > 0 ? `Forecast sun · about ${formatDuration(forecast)}` : 'Forecast sun · none' });
+        } else {
+            rows.push({ key: 'direct', text: `Direct sun · ${formatDuration(total)}` });
+        }
+    } else if (layers?.clear?.length) {
+        if (layers.sunk) rows.push({ key: 'clear', text: 'Clear-sky sun' }, { key: 'forecast', text: 'Forecast sun' });
+        else rows.push({ key: 'direct', text: 'Direct sun' });
+    }
+    const note = model.shadeSource === 'curve' ? 'Building shade here is averaged over the year.'
+        : model.shadeSource == null ? 'The buildings around this venue are not mapped yet, so the picture shows the sky only.'
+            : null;
+    return { rows, note };
 }

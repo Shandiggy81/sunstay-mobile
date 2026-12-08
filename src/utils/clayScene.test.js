@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcSlice, sceneStretches, stretchLabels, sunArc, sunOnArc } from './clayScene.js';
+import { arcSlice, sceneKey, sceneStretches, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
 import { outsideToday, shadeByHour } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { generateHourlyForecast } from '../data/windIntelligence.js';
@@ -124,5 +124,69 @@ describe('stretchLabels', () => {
 
     it('keeps only the start of a stretch too short for two labels', () => {
         assert.deepEqual(texts(stretchLabels([{ start: 12 + 1 / 60, end: 12 + 40 / 60 }], day)), ['start 12:01pm']);
+    });
+});
+
+describe('stretchLayers', () => {
+    const lanes = forecast => Array.from({ length: 24 }, (_, hour) => ({ hour, forecast: forecast(hour) }));
+
+    it('a sunny stretch is one unbroken gold line over the clear one', () => {
+        const layers = stretchLayers(model({ lanes: lanes(() => 1) }), [{ start: 12 + 1 / 60, end: 19 + 26 / 60 }]);
+        assert.deepEqual(round(layers.gold), round([[12 + 1 / 60, 19 + 26 / 60]]));
+        assert.deepEqual([round(layers.clear), layers.sunk], [round([[12 + 1 / 60, 19 + 26 / 60]]), false]);
+    });
+
+    it('a cloudy hour leaves a centred dash of gold', () => {
+        const layers = stretchLayers(model({ lanes: lanes(hour => (hour === 13 ? 0.375 : 1)) }), [{ start: 12, end: 15 }]);
+        assert.deepEqual(round(layers.gold), [[12, 13], [13.3125, 13.6875], [14, 15]]);
+        assert.equal(layers.sunk, true);
+    });
+
+    it('rain keeps the clear line with no gold', () => {
+        assert.deepEqual(stretchLayers(model({ lanes: lanes(() => 0) }), [{ start: 12, end: 15 }]), { clear: [[12, 15]], gold: [], sunk: true });
+    });
+
+    it('an hour with no forecast gets no gold', () => {
+        assert.deepEqual(round(stretchLayers(model({ lanes: lanes(hour => (hour === 12 ? null : 1)) }), [{ start: 12, end: 14 }]).gold), [[13, 14]]);
+    });
+});
+
+describe('sceneKey', () => {
+    const rows = key => key.rows.map(row => `${row.key}: ${row.text}`);
+    const daylight = 'daylight: Daylight · 6:02am – 8:05pm';
+    const sunny = { clear: [[12, 19]], gold: [[12, 19]], sunk: false };
+    const none = { clear: [], gold: [], sunk: false };
+
+    it('a clear day with windows reads Direct sun with the moments total', () => {
+        const key = sceneKey(model(), { layers: sunny, totals: { totalMinutes: 445, clearSky: false, forecastMinutes: 445 } });
+        assert.deepEqual([rows(key), key.note], [[daylight, 'direct: Direct sun · 7h 25m'], null]);
+    });
+
+    it('a cloudy day shows the clear-sky and forecast totals', () => {
+        assert.deepEqual(rows(sceneKey(model(), { layers: sunny, totals: { totalMinutes: 445, clearSky: true, forecastMinutes: 360 } })),
+            [daylight, 'clear: Clear-sky sun · 7h 25m', 'forecast: Forecast sun · about 6h']);
+    });
+
+    it('rain all day reads Forecast sun · none', () => {
+        assert.equal(rows(sceneKey(model(), { layers: sunny, totals: { totalMinutes: 445, clearSky: true, forecastMinutes: 0 } })).at(-1), 'forecast: Forecast sun · none');
+    });
+
+    it('shade all day reads Clear-sky sun · none, with no forecast row', () => {
+        assert.deepEqual(rows(sceneKey(model(), { layers: none, totals: { totalMinutes: 0, clearSky: false, forecastMinutes: null } })),
+            [daylight, 'clear: Clear-sky sun · none']);
+    });
+
+    it('the year-round curve gets swatches without numbers, and says so', () => {
+        const key = sceneKey(model({ shadeSource: 'curve' }), { layers: { ...sunny, sunk: true }, totals: null });
+        assert.deepEqual([rows(key), key.note], [[daylight, 'clear: Clear-sky sun', 'forecast: Forecast sun'], 'Building shade here is averaged over the year.']);
+    });
+
+    it('an unmapped venue keeps the not-mapped note', () => {
+        assert.equal(sceneKey(model({ shadeSource: null }), { layers: sunny, totals: null }).note,
+            'The buildings around this venue are not mapped yet, so the picture shows the sky only.');
+    });
+
+    it('no sun times, no daylight row', () => {
+        assert.deepEqual(rows(sceneKey(model({ shadeSource: null, sunriseHour: null, sunsetHour: null }), { layers: none, totals: null })), []);
     });
 });
