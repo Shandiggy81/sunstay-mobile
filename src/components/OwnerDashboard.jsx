@@ -9,6 +9,7 @@ import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerTo
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
 import { PartnerHome, PartnerPool, PartnerRoomSun } from './PartnerStay.jsx';
 import ClayIcon from './common/ClayIcon.jsx';
+import ForecastErrorBoundary from './common/ForecastErrorBoundary.jsx';
 import DataBadge from './DataBadge.jsx';
 import { useMicroclimateActions, useMicroclimateState } from '../context/MicroclimateContext';
 import { useWeather } from '../context/WeatherContext';
@@ -429,9 +430,9 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         </div></div>
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
                         {/* Plain blocks, not landmarks: the guest card beside this tab has the same two sections. */}
-                        {day?.model ? <OutsideToday model={day.model} sky={day.sky} region={false} onSelectMinutes={selectMinutes} />
+                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} sky={day.sky} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
                             : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
-                        {day?.model && day.wind ? <WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /> : null}
+                        {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}
                             onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} />
