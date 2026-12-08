@@ -1,0 +1,128 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { arcSlice, sceneStretches, stretchLabels, sunArc, sunOnArc } from './clayScene.js';
+import { outsideToday, shadeByHour } from './outsideToday.js';
+import { deriveSunForecast, formatHour } from './sunForecastState.js';
+import { generateHourlyForecast } from '../data/windIntelligence.js';
+
+// The day-model fixtures from outsideToday.test.js: a Melbourne summer-time day (UTC+11), sunrise 6:02am, sunset 8:05pm.
+const OFFSET = 39600;
+const DAY = '2026-11-12';
+const TZ = 'Australia/Melbourne';
+const at = (hour, minute = 0) => new Date(`${DAY}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+11:00`);
+const VENUE = { id: 'v1', venueName: 'Test Bar', vibe: 'Bar', tags: ['Outdoor Seating'] };
+
+function hourlyBlock({ cloud = () => 10, rainChance = () => 5, wind = () => 20, direction = () => 350, temp = () => 20, from = 0 } = {}) {
+    const time = [];
+    for (let i = from; i < 48; i += 1) time.push(`${i < 24 ? DAY : '2026-11-13'}T${String(i % 24).padStart(2, '0')}:00`);
+    const series = fn => time.map(iso => fn(Number(iso.slice(11, 13))));
+    return {
+        time,
+        cloud_cover: series(cloud), precipitation_probability: series(rainChance), weather_code: series(() => 1), precipitation: series(() => 0),
+        temperature_2m: series(temp), wind_speed_10m: series(wind), wind_direction_10m: series(direction),
+        wind_gusts_10m: series(hour => wind(hour) * 1.5), relative_humidity_2m: series(() => 50),
+    };
+}
+const forecastAt = (hour, hourly, minute = 0) => deriveSunForecast({
+    hourly, utcOffsetSeconds: OFFSET, timeZone: TZ, now: at(hour, minute), sunrise: at(6, 2), sunset: at(20, 5),
+});
+const rowsFor = (hourly, options = {}) => generateHourlyForecast(20, 20 / 3.6, 50, VENUE, 350, 30 / 3.6,
+    { hourly, utcOffsetSeconds: OFFSET, now: at(0), ...options });
+
+const MELBOURNE = { lat: -37.8136, lng: 144.9631, timeZone: TZ };
+const WINDOWS = [{ start: at(9, 15), end: at(13, 40) }, { start: at(15, 5), end: at(19, 26) }];
+const DAYS = {
+    clear: hourlyBlock(),
+    cloudy: hourlyBlock({ cloud: hour => (hour >= 11 && hour < 16 ? 70 : 10) }),
+    rain: hourlyBlock({ rainChance: hour => (hour >= 12 && hour < 17 ? 90 : 5) }),
+};
+const dayModel = ({ now = 14, pick = null, windows = null, live = null, cloud, rainChance, hourly = hourlyBlock({ cloud, rainChance }) } = {}) =>
+    outsideToday({ forecast: forecastAt(now, hourly), shade: shadeByHour({ windows, timeZone: TZ }), windRows: rowsFor(hourly), live,
+        selectedMinutes: pick == null ? null : pick * 60 });
+// A bare model for helpers that read only a few fields.
+const model = (overrides = {}) => ({ shadeSource: 'windows', sunriseHour: 6 + 2 / 60, sunsetHour: 20 + 5 / 60, selectedHour: 14,
+    isNow: true, timeLabel: '2pm', lanes: [], hourStates: Array(24).fill(null), raining: false, ...overrides });
+const round = spans => spans.map(([a, b]) => [+a.toFixed(4), +b.toFixed(4)]);
+
+describe('sunArc', () => {
+    const peak = (dayKey, sunriseHour, sunsetHour) => Math.max(...sunArc({ ...MELBOURNE, dayKey, sunriseHour, sunsetHour }).map(p => p.y));
+
+    it('rides high in summer and low in winter', () => {
+        const summer = peak('2026-12-21', 5.92, 20.7), winter = peak('2026-06-21', 7.57, 17.13);
+        assert.ok(summer >= 0.8 && summer <= 0.86, summer);
+        assert.ok(winter >= 0.3 && winter <= 0.34, winter);
+    });
+
+    it('starts at sunrise and ends at sunset on the horizon', () => {
+        const arc = sunArc({ ...MELBOURNE, dayKey: DAY, sunriseHour: 6 + 2 / 60, sunsetHour: 20 + 5 / 60 });
+        assert.deepEqual([arc[0].x, arc.at(-1).x, arc.at(-1).hour], [0, 1, 20 + 5 / 60]);
+        assert.ok(arc[0].y <= 0.02 && arc.at(-1).y <= 0.02);
+    });
+
+    it('has no arc without sun times', () => {
+        assert.deepEqual(sunArc({ ...MELBOURNE, dayKey: DAY, sunriseHour: null, sunsetHour: 20 }), []);
+    });
+});
+
+describe('sunOnArc and arcSlice', () => {
+    const arc = sunArc({ ...MELBOURNE, dayKey: '2026-12-21', sunriseHour: 5.92, sunsetHour: 20.7 });
+
+    it('puts the sun on the path at sunrise, noon and sunset, and nowhere at night', () => {
+        assert.deepEqual(sunOnArc(arc, 5.92), { x: 0, y: arc[0].y });
+        assert.ok(sunOnArc(arc, 13.27).y >= 0.8); // solar noon, AEDT
+        assert.ok(Math.abs(sunOnArc(arc, 20.7).x - 1) < 1e-9);
+        assert.equal(sunOnArc(arc, 21.5), null);
+        assert.equal(sunOnArc([], 12), null);
+    });
+
+    it('slices the path between two hours, with its ends on the path', () => {
+        const slice = arcSlice(arc, 12, 13);
+        assert.deepEqual([slice[0], slice.at(-1)], [sunOnArc(arc, 12), sunOnArc(arc, 13)]);
+        assert.ok(slice.every((point, i) => i === 0 || point.x > slice[i - 1].x));
+        assert.deepEqual(arcSlice(arc, 21, 22), []);
+    });
+});
+
+describe('sceneStretches', () => {
+    it('draws one stretch per window', () => {
+        const windows = [{ start: at(9), end: at(14) }, { start: at(17), end: at(19) }];
+        assert.deepEqual(sceneStretches(model(), { windows, timeZone: TZ }), [{ start: 9, end: 14 }, { start: 17, end: 19 }]);
+    });
+
+    it('prints the same minute as the sun sentence, seconds dropped', () => {
+        const [stretch] = sceneStretches(model(), { windows: [{ start: at(12, 1), end: new Date(at(19, 26).getTime() + 50_000) }], timeZone: TZ });
+        assert.deepEqual([formatHour(stretch.start), formatHour(stretch.end)], ['12:01pm', '7:26pm']);
+    });
+
+    it('has no stretch when the buildings block the sun all day', () => {
+        assert.deepEqual(sceneStretches(model(), { windows: [], timeZone: TZ }), []);
+    });
+
+    it('takes whole hours lit at least 40% from the year-round curve, ending at sunset', () => {
+        const share = { 9: 0.5, 10: 1, 11: 1, 12: 1, 13: 1, 14: 0.3, 15: 0.6, 19: 0.9 };
+        const lanes = Array.from({ length: 16 }, (_, i) => ({ hour: i + 5, share: share[i + 5] ?? 0 }));
+        assert.deepEqual(sceneStretches(model({ shadeSource: 'curve', sunsetHour: 19 + 40 / 60, lanes }), { windows: null, timeZone: TZ }),
+            [{ start: 9, end: 14 }, { start: 15, end: 16 }, { start: 19, end: 19 + 40 / 60 }]);
+    });
+
+    it('without a shade source the whole daylight is the stretch', () => {
+        assert.deepEqual(sceneStretches(model({ shadeSource: null }), { windows: null, timeZone: TZ }), [{ start: 6 + 2 / 60, end: 20 + 5 / 60 }]);
+    });
+});
+
+describe('stretchLabels', () => {
+    const day = model({ sunriseHour: 6, sunsetHour: 20.5 });
+    const texts = labels => labels.map(label => `${label.edge} ${label.text}`);
+
+    it('labels both ends of every stretch when they fit', () => {
+        assert.deepEqual(texts(stretchLabels([{ start: 9, end: 14 }, { start: 17, end: 19 }], day)), ['start 9am', 'end 2pm', 'start 5pm', 'end 7pm']);
+    });
+
+    it('keeps only the first start and the last end when labels would collide at 320', () => {
+        assert.deepEqual(texts(stretchLabels([{ start: 9, end: 14 }, { start: 14 + 40 / 60, end: 19 }], day)), ['start 9am', 'end 7pm']);
+    });
+
+    it('keeps only the start of a stretch too short for two labels', () => {
+        assert.deepEqual(texts(stretchLabels([{ start: 12 + 1 / 60, end: 12 + 40 / 60 }], day)), ['start 12:01pm']);
+    });
+});
