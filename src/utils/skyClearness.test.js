@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearSkyGhi, clearnessRatio, codeForClearness, effectiveCloudCover, hourlySkyClearness, SUNNY_CLEARNESS } from './skyClearness.js';
+import { clearSkyGhi, clearnessRatio, codeForClearness, effectiveCloudCover, FULL_SUN_CLEARNESS, hourlySkyClearness, NO_SUN_CLEARNESS, SUNNY_CLEARNESS, sunShareForClearness } from './skyClearness.js';
 import { deriveSunForecast } from './sunForecastState.js';
 
 const LAT = -37.8136, LNG = 144.9631, AEDT = 11 * 3600;
@@ -87,4 +87,23 @@ test('without sunlight data the cloud-cover rule is unchanged', () => {
     delete hourly.shortwave_radiation;
     const f = deriveSunForecast({ hourly, utcOffsetSeconds: AEDT, now: new Date(Date.UTC(2026, 9, 15, 1, 0)), sunrise: 6.4, sunset: 19.6 });
     assert.equal(f.hours[12].kind, 'cloud');
+});
+
+test('sunShareForClearness: how much of an hour is sunny, from how clear the sky is', () => {
+    assert.equal(NO_SUN_CLEARNESS, 0.40);
+    assert.equal(FULL_SUN_CLEARNESS, 0.62);
+    assert.equal(sunShareForClearness(0.39), 0);
+    assert.equal(sunShareForClearness(0.40), 0);
+    assert.ok(Math.abs(sunShareForClearness(0.51) - 0.5) < 1e-9);
+    assert.equal(sunShareForClearness(0.62), 1);
+    assert.equal(sunShareForClearness(0.9), 1);
+    assert.equal(sunShareForClearness(null), null);
+    assert.equal(sunShareForClearness(Number.NaN), null);
+});
+
+test('sunShareForClearness fits 753 measured Melbourne hours (8 Oct to 7 Dec 2026)', () => {
+    // Band middles against Open-Meteo's measured share of the hour in sun.
+    for (const [clearness, measured] of [[0.425, 0.15], [0.475, 0.32], [0.525, 0.54]]) {
+        assert.ok(Math.abs(sunShareForClearness(clearness) - measured) < 0.05, String(clearness));
+    }
 });

@@ -653,7 +653,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
   const outsideSentence = !outside ? sunNowSentence
     : outside.isNow ? [sunNowSentence, outside.verdict?.feelsSentence].filter(Boolean).join(' ')
-    : outside.verdict ? `${outside.verdict.sunSentence} ${outside.verdict.feelsSentence}`
+    : outside.verdict ? [outside.verdict.sunSentence, outside.verdict.feelsSentence].filter(Boolean).join(' ')
     : 'The forecast does not cover this hour yet.';
   // The weather row follows the chosen hour.
   const outsideTiles = outside && !outside.isNow ? [

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveSunForecast, formatDuration, formatHour, heroSunChip } from './sunForecastState.js';
+import { CLOUDY_MAX_SHARE, deriveSunForecast, formatDuration, formatHour, heroSunChip, slotForecastShare } from './sunForecastState.js';
 
 // 13 Oct 2026 is daylight time in Melbourne: UTC+11.
 const AEDT = 11 * 3600;
@@ -280,5 +280,66 @@ describe('now.rain: the one rain verdict (skyNow.js words it)', () => {
     const f = deriveSunForecast({ ...base, hourly: rainyMorningClearAfternoon, now: at(10), shaded: true });
     assert.equal(f.now.kind, 'shaded');
     assert.equal(f.now.rain, 'likely');
+  });
+});
+
+describe('forecastShare: how much of an hour’s clear-sky sun the forecast expects', () => {
+  // 13 Oct: sun at 10am, cloudy by clearness 11am–1pm, cloudy by cover (no clearness) at 2pm, rain at 3pm.
+  const hourly = hourlyFor((h) => (h === 14 ? { cloud: 70, rain: 0 }
+    : h === 15 ? { cloud: 90, rain: 80, code: 61 } : { cloud: 20, rain: 0 }));
+  const clearness = { 10: 0.8, 11: 0.3, 12: 0.45, 13: 0.52 };
+  hourly.sky_clearness = hourly.time.map((iso) => (iso.startsWith('2026-10-13') ? clearness[Number(iso.slice(11, 13))] ?? null : null));
+  const f = deriveSunForecast({ ...base, hourly, now: at(9) });
+
+  it('is 1 for a sunny hour, so a sunny day counts in full', () => {
+    assert.equal(f.hours[10].kind, 'sun');
+    assert.equal(f.hours[10].forecastShare, 1);
+  });
+
+  it('follows the clearness in a cloudy hour, capped at CLOUDY_MAX_SHARE', () => {
+    assert.equal(CLOUDY_MAX_SHARE, 0.45);
+    assert.equal(f.hours[11].forecastShare, 0);
+    assert.ok(Math.abs(f.hours[12].forecastShare - 0.05 / 0.22) < 1e-9);
+    assert.equal(f.hours[13].forecastShare, CLOUDY_MAX_SHARE);
+  });
+
+  it('follows the cloud cover in a cloudy hour without clearness', () => {
+    assert.equal(f.hours[14].kind, 'cloud');
+    assert.equal(f.hours[14].forecastShare, 0.375);
+  });
+
+  it('is 0 for rain and for night', () => {
+    assert.equal(f.hours[15].forecastShare, 0);
+    assert.equal(f.hours[2].forecastShare, 0);
+  });
+
+  it('is null for a daylight hour with no forecast', () => {
+    const g = deriveSunForecast({ ...base, now: at(9), hourly: {
+      time: ['2026-10-13T12:00'], cloud_cover: [20], precipitation_probability: [0], weather_code: [1], _tzOffsetSeconds: AEDT,
+    } });
+    assert.equal(g.hours[12].forecastShare, 1);
+    assert.equal(g.hours[13].kind, 'day');
+    assert.equal(g.hours[13].forecastShare, null);
+  });
+
+  it('is 0 for an hour with rain in its reading, whatever its forecast says', () => {
+    const g = deriveSunForecast({
+      ...base,
+      hourly: { ...rainyMorningClearAfternoon, _currentIndex: 39 },
+      now: at(15, 20),
+      current: { isRaining: true, cloudCover: 90 },
+    });
+    assert.equal(g.hours[15].kind, 'rain');
+    assert.equal(g.hours[15].forecastShare, 0);
+    assert.equal(g.hours[16].forecastShare, 1);
+  });
+
+  it('slotForecastShare reads the share, or the kind for a slot built without one', () => {
+    assert.equal(slotForecastShare(f.hours[12]), f.hours[12].forecastShare);
+    assert.equal(slotForecastShare(f.hours[11]), 0);
+    assert.equal(slotForecastShare({ kind: 'sun' }), 1);
+    assert.equal(slotForecastShare({ kind: 'cloud' }), 0);
+    assert.equal(slotForecastShare({ kind: 'day', forecastShare: null }), null);
+    assert.equal(slotForecastShare(undefined), null);
   });
 });

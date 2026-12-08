@@ -10,7 +10,7 @@
  */
 import { PART_SUN_FRACTION, SUN_CURVE_SLOTS } from './microclimate.js';
 import { outdoorHourStates, outdoorSlot, outdoorVerdict } from './outdoorVerdict.js';
-import { formatHour } from './sunForecastState.js';
+import { formatHour, slotForecastShare } from './sunForecastState.js';
 import { windBand, windWord } from './venueConditionChips.js';
 import { venueHour, venueTimeParts } from './venueTime.js';
 import { rowWindKmh } from './windComfortView.js';
@@ -37,19 +37,16 @@ function localHour(value, timeZone) {
 /**
  * How much sun each venue-local hour gets on a clear day, 0 to 1.
  *
- * The scored hourly curve comes first because it is the number behind the sun
- * score: read from it, the headline's "sunny" or "part sun" matches the score
- * beside it at every hour. Without a curve, the venue's sun windows give the
- * share of each hour in direct sun. Without either, the shade is unknown.
+ * Today's windows come first: the stored skyline against today's sun path,
+ * the same windows as the card's sun moments, so the day and the moments
+ * agree. The year-round curve stands in when there are no windows, and
+ * without either the shade is unknown. (The score ring still reads the curve
+ * until the server follow-up.)
  *
  * @param {{ windows?: Array<{start: Date|number, end: Date|number}>|null, curve?: Array<number|null>|null, timeZone?: string }} input
  * @returns {{ source: 'windows'|'curve'|null, hours: Array<number|null> }}
  */
 export function shadeByHour({ windows = null, curve = null, timeZone = 'Australia/Melbourne' } = {}) {
-    if (Array.isArray(curve) && curve.length === SUN_CURVE_SLOTS) {
-        const hours = curve.map(value => (value == null || finite(Number(value)) == null ? null : clamp01(Number(value))));
-        if (hours.some(value => value != null)) return { source: 'curve', hours };
-    }
     if (Array.isArray(windows)) {
         const spans = windows
             .map(window => [localHour(window?.start, timeZone), localHour(window?.end, timeZone)])
@@ -60,6 +57,10 @@ export function shadeByHour({ windows = null, curve = null, timeZone = 'Australi
             hours: Array.from({ length: HOURS_IN_DAY }, (_, hour) => clamp01(spans.reduce(
                 (sum, [start, end]) => sum + Math.max(0, Math.min(end, hour + 1) - Math.max(start, hour)), 0))),
         };
+    }
+    if (Array.isArray(curve) && curve.length === SUN_CURVE_SLOTS) {
+        const hours = curve.map(value => (value == null || finite(Number(value)) == null ? null : clamp01(Number(value))));
+        if (hours.some(value => value != null)) return { source: 'curve', hours };
     }
     return { source: null, hours: Array(HOURS_IN_DAY).fill(null) };
 }
@@ -83,8 +84,9 @@ export function rowsForLocalDay(rows, dayKey, timeZone = 'Australia/Melbourne') 
 
 // The moment-by-moment reading for "now" beats the hour's average: a venue in
 // its sun window at 3:10pm is in the sun, even if the hour as a whole is 60%.
-// How strong that sun is comes from the score's own reading for now, when the
-// venue has one, so "sunny" or "part sun" matches the number beside it.
+// Only when the shade is the year-round curve does the score's own reading for
+// now set how strong that sun is, so "sunny" or "part sun" matches the number
+// beside it. Today's windows already answer it, as the sun moments do.
 function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
     if (sunKind === 'night') return { ...entry, isDaylight: false, skyKnown: true };
     if (sunKind === 'sun') return { ...entry, isDaylight: true, skyKnown: true, rain: false, sunFraction: Math.max(sunFraction ?? 1, PART_SUN_FRACTION), skyClearness: null };
@@ -100,7 +102,8 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  * @param {{ hours: Array<number|null> }|null} [input.shade] shadeByHour() result
  * @param {Array<object>} [input.windRows] generateHourlyForecast() rows covering the venue's local day
  * @param {{ sunKind?: string|null, rain?: 'raining'|'likely'|null, sunFraction?: number|null, windKmh?: number|null, feelsLike?: number|null, windFrom?: number|null, windSource?: string|null }|null} [input.live]
- *   what the card already shows for this moment, so "now" matches its tiles. `sunFraction` is the sun score's reading for now (0 to 1), if the venue has one.
+ *   what the card already shows for this moment, so "now" matches its tiles. `sunFraction` is the sun score's reading for now (0 to 1), if the venue has one;
+ *   it is used only when the shade is the year-round curve.
  *   `rain` is the sky-now verdict's rain: 'likely' words a rainy now as forecast, not as falling
  * @param {number|null} [input.selectedMinutes] the app's time-of-day slider (minutes past local midnight), or null for now
  * @param {number|null} [input.nowSliderMinutes] where that slider sits for "now" (todMinutes.localTimeToSliderMinutes).
@@ -108,10 +111,10 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  * @returns {null | {
  *   isNow: boolean, nowHour: number, selectedHour: number, timeLabel: string, whenLabel: string, spoken: string,
  *   shadeSource: 'windows'|'curve'|null,
- *   verdict: null | { state: string, headline: string, sunSentence: string, feelsSentence: string },
+ *   verdict: null | { state: string, headline: string, sunSentence: string|null, feelsSentence: string },
  *   range: { start: number, end: number }, sunriseHour: number|null, sunsetHour: number|null, marker: number,
  *   lanes: Array<{ hour: number, label: string, sun: string, sky: 'sun'|'cloud'|'rain'|'night'|'unknown', share: number,
- *     windKmh: number|null, windBand: number|null, estimated: boolean }>,
+ *     forecast: number|null, windKmh: number|null, windBand: number|null, estimated: boolean }>,
  *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean },
  *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>, from now to the end of the day
  *     (dark, dawn and unknown-sky hours left out, and hours with no wind forecast skipped),
@@ -155,6 +158,8 @@ export function outsideToday(input = {}) {
             rain: slot?.kind === 'rain',
             sunFraction: finite(shade?.hours?.[hour]) ?? 1,
             skyClearness: slot?.kind === 'cloud' ? 0 : null,
+            // So the words never deny the sun a cloudy hour still gets (outdoorVerdict.js).
+            forecastShare: slotForecastShare(slot),
             windKmh,
             windLevel: verdictWindLevel(windKmh),
             feelsLike: finite(row?.feelsLike),
@@ -170,6 +175,8 @@ export function outsideToday(input = {}) {
     const withLive = base.map((entry) => {
         if (entry.hour !== nowHour || !live) return entry;
         const windKmh = finite(live.windKmh) ?? entry.windKmh;
+        // With today's windows as the shade, the score's year-round reading is left out (see applyLiveSun).
+        const sunFraction = shade?.source === 'windows' || finite(live.sunFraction) == null ? null : clamp01(live.sunFraction);
         return applyLiveSun({
             ...entry,
             windKmh,
@@ -177,7 +184,7 @@ export function outsideToday(input = {}) {
             feelsLike: finite(live.feelsLike) ?? entry.feelsLike,
             windFrom: live.windFrom === undefined ? entry.windFrom : finite(live.windFrom),
             estimated: false,
-        }, live.sunKind ?? null, finite(live.sunFraction) == null ? null : clamp01(live.sunFraction), live.rain === 'likely');
+        }, live.sunKind ?? null, sunFraction, live.rain === 'likely');
     });
 
     // The strip draws each hour's sun even where the wind is missing.
@@ -202,6 +209,8 @@ export function outsideToday(input = {}) {
             sky: !entry.isDaylight ? 'night' : !entry.skyKnown ? 'unknown' : entry.rain ? 'rain' : sky[hour]?.kind === 'cloud' ? 'cloud' : 'sun',
             // How much of the hour this spot is in direct sun on a clear day, 0 to 1: the same reading as `sun`.
             share: entry.isDaylight ? clamp01(entry.sunFraction) : 0,
+            // How much of that clear-sky sun the forecast expects (sunForecastState.js); null when the sky isn't forecast.
+            forecast: entry.isDaylight ? slotForecastShare(sky[hour]) : 0,
             windKmh: entry.windKmh == null ? null : Math.round(entry.windKmh),
             windBand: windBand(entry.windKmh),
             estimated: entry.estimated,

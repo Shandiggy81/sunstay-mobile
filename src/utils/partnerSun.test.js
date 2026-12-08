@@ -49,6 +49,14 @@ describe('partnerDayModel', () => {
         assert.equal(day.model.lanes.find(lane => lane.hour === 11).sky, 'sun');
     });
 
+    it('reads today’s skyline before the year-round curve, as the guest card does', () => {
+        const microclimate = { sun_hour_fraction: Array(24).fill(0.2) };
+        const day = partnerDayModel({ venue: VENUE, weather: CLEAR, horizon: OPEN, microclimate, now: at(11) });
+        assert.equal(day.model.shadeSource, 'windows');
+        assert.equal(day.model.verdict.state, 'sun');
+        assert.equal(partnerDayModel({ venue: VENUE, weather: CLEAR, microclimate, now: at(11) }).model.shadeSource, 'curve');
+    });
+
     it('follows the app’s time of day, like the guest card’s slider', () => {
         const day = partnerDayModel({ venue: VENUE, weather: CLEAR, horizon: OPEN, now: at(11), selectedMinutes: 16 * 60 });
         assert.equal(day.model.isNow, false);

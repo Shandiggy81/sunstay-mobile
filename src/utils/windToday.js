@@ -19,8 +19,8 @@ import { getWindProfile } from '../data/windIntelligence.js';
 
 // A calm day stays low: the scale reaches at least this far, where the hill's old wind bars were full.
 const SCALE_FLOOR_KMH = 45;
-// Hours whose sun state counts as the forecast's sun on the strip.
-const SUNNY_STATES = new Set(['sun', 'part']);
+// The sun states where the forecast decides the strip's gold; shade, rain and night get none.
+const GOLD_STATES = new Set(['sun', 'part', 'cloud']);
 // Gusts below this aren't worth a mention in the sentence or the best stretch.
 const GUSTS_WORTH_SAYING_KMH = 20;
 // The levels getWindWarning gives advice worth repeating for.
@@ -107,7 +107,7 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
         chosen: lane.hour === model.selectedHour,
         // The share of the hour with sun on the spot on a clear day, and the forecast's share of it.
         sun: showSun
-            ? { clear: lane.share, forecast: SUNNY_STATES.has(lane.sun) ? lane.share : 0 }
+            ? { clear: lane.share, forecast: GOLD_STATES.has(lane.sun) ? lane.share * (lane.forecast ?? 0) : 0 }
             : null,
     }));
 

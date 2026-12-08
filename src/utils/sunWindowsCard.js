@@ -12,7 +12,7 @@
  *
  * @module utils/sunWindowsCard
  */
-import { formatDuration, formatHour, RAIN_CHANCE_PCT } from './sunForecastState.js';
+import { formatDuration, formatHour, RAIN_CHANCE_PCT, slotForecastShare } from './sunForecastState.js';
 import { venueHour, venueUtcOffsetSeconds } from './venueTime.js';
 
 const MINUTE = 60_000;
@@ -124,10 +124,11 @@ export function forecastForSunWindows({ forecast, sun }) {
 }
 
 /**
- * Minutes of clear-sky sun windows that the forecast also gives direct sun:
- * the part of each window that falls in a deriveSunForecast hour of kind
- * 'sun' (venue-local hour slots). Cloud, rain and hours without a forecast
- * count as no sun. `from` (epoch ms) counts only what is still to come.
+ * Minutes of clear-sky sun windows that the forecast also gives direct sun.
+ * Each window minute counts its venue-local hour's `forecastShare` (see
+ * deriveSunForecast): a sunny hour counts in full, a cloudy hour its part,
+ * and rain, night and hours without a forecast count 0. `from` (epoch ms)
+ * counts only what is still to come.
  *
  * @param {{ windows: Array<{ start: Date|number, end: Date|number }>|null, forecast: object|null,
  *   timeZone?: string, from?: number|null }} input
@@ -146,7 +147,7 @@ export function forecastSunMinutes({ windows, forecast, timeZone = 'Australia/Me
             const offset = venueUtcOffsetSeconds(new Date(t), timeZone) * 1000;
             const local = t + offset;
             const stop = Math.min(end, (Math.floor(local / HOUR) + 1) * HOUR - offset);
-            if (forecast.hours[new Date(local).getUTCHours()]?.kind === 'sun') total += (stop - t) / MINUTE;
+            total += ((stop - t) / MINUTE) * (slotForecastShare(forecast.hours[new Date(local).getUTCHours()]) ?? 0);
             t = stop;
         }
     }
