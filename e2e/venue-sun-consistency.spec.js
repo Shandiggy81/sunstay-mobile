@@ -14,9 +14,6 @@ for (const [key, value] of Object.entries({ precipitation_probability: 90, preci
   rainy.hourly[key] = rainy.hourly.time.map(() => value);
 }
 
-/** A clay icon's built URL, e.g. "/assets/rain-DkO5p8-I.webp" ("sun" doesn't match "sun-cloud-…"). */
-const clayIcon = name => new RegExp(`/${name}-[\\w-]{8}\\.webp$`);
-
 /** "1h 28m" / "45m" / "2h" → minutes. */
 function minutes(text) {
   const m = /(?:(\d+)h)?\s*(?:(\d+)m)?/.exec(text.trim());
@@ -72,16 +69,15 @@ async function expectFitsPhone(page) {
 }
 
 for (const [label, now, sunNow, defaultMode, icon] of [
-  ['midday', melbourne(11), /^Sun until|^Sun returns|^Shaded now|^No more sun/, 'Sun', 'sun'],
-  ['before sunrise', melbourne(5), /^Sun up /, 'After Dark', 'night'],
-  ['after sunset', melbourne(21), /^Sun has set$/, 'After Dark', 'night'],
+  ['midday', melbourne(11), /^In the sun until|^Part sun until|^In shade/, 'Sun', 'sun'],
+  ['before sunrise', melbourne(5), /^Before sunrise · sunrise \d/, 'After Dark', 'night'],
+  ['after sunset', melbourne(21), /^After dark$/, 'After Dark', 'night'],
 ]) {
   test(`outdoor venue card sun text is consistent at 390×844 (${label})`, async ({ page, baseURL }, testInfo) => {
     const { errors } = await boot(page, baseURL, now);
     const card = await openVenue(page, { defaultMode });
-    const tile = card.getByLabel('Current venue conditions').locator('dd');
-    await expect(tile).toHaveText(sunNow);
-    await expect(tile.locator('img')).toHaveAttribute('src', clayIcon(icon));
+    await expect(card.locator('[data-scene-title]')).toHaveText(sunNow);
+    await expect(card.locator('[data-scene-icon]').first()).toHaveAttribute('data-scene-icon', icon);
     const text = await card.innerText();
     const left = [...text.matchAll(/(\d+h(?: \d+m)?|\d+m) of direct sun left today/g)].map(m => minutes(m[1]));
     const totals = [...text.matchAll(/(?:of today's|had about|Expect about) (\d+h(?: \d+m)?|\d+m)/g)].map(m => minutes(m[1]));
@@ -94,12 +90,11 @@ for (const [label, now, sunNow, defaultMode, icon] of [
   });
 }
 
-test('the sun headline shows rain, not a sun, when it is raining at 390×844', async ({ page, baseURL }, testInfo) => {
+test('the scene shows rain, not a sun, when it is raining at 390×844', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
   const card = await openVenue(page);
-  const headline = card.getByLabel('Current venue conditions').locator('dd');
-  await expect(headline).toHaveText('Raining');
-  await expect(headline.locator('img')).toHaveAttribute('src', clayIcon('rain'));
+  await expect(card.locator('[data-scene-title]')).toHaveText('Raining');
+  await expect(card.locator('[data-scene-icon="rain"]').first()).toBeVisible();
   await expectFitsPhone(page);
   // Let the card finish sliding up and fading in before the screenshot.
   await expect(card).toHaveCSS('transform', 'none');
@@ -136,13 +131,12 @@ test('Sun moments card: remaining never exceeds the venue total at 390×844', as
   expect(pair, 'sentence pairs remaining with the total').not.toBeNull();
   expect(minutes(pair[2])).toBe(total);
   expect(minutes(pair[1])).toBeLessThanOrEqual(total);
-  const tile = card.getByLabel('Current venue conditions').locator('dd');
-  await expect(tile).toHaveText(/^Sun from \d|^Sun until \d/);
+  await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until \d|^Part sun until \d|^In shade · sun from \d/);
 
   // Scroll only the card's own scroller (scrollIntoView would also move the
-  // overflow-hidden overlay) so the stat row, sentence and total share a frame.
+  // overflow-hidden overlay) so the scene's title, sentence and total share a frame.
   await card.locator('[data-venue-card-scroller]').evaluate(scroller => {
-    const stats = scroller.querySelector('[aria-label="Current venue conditions"]');
+    const stats = scroller.querySelector('[data-scene-title]');
     scroller.style.scrollBehavior = 'auto';
     scroller.scrollTop += stats.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
   });
@@ -160,8 +154,8 @@ for (const timezoneId of ['Europe/London', 'America/Los_Angeles']) {
     test('valid Melbourne sun times and forecast hours with and without a horizon', async ({ page, baseURL }, testInfo) => {
       const { errors, seen } = await boot(page, baseURL, melbourne(11));
       let card = await openVenue(page);
-      const sunTile = () => card.getByLabel('Current venue conditions').locator('dd');
-      await expect(sunTile()).toHaveText(/^Sun until 7:\d{2}pm$/);
+      const sunTile = () => card.locator('[data-scene-title]');
+      await expect(sunTile()).toHaveText(/^In the sun until 7:\d{2}pm$/);
       await expect(card.locator('.ss-venue-sun-caption').filter({ hasText: 'Melbourne time' })).toBeVisible();
       const hours = card.locator('section', { has: page.getByRole('heading', { name: 'Hour by hour', exact: true }) }).getByRole('listitem');
       await expect(hours.first()).toHaveAttribute('aria-label', /^Now: 23 degrees/);
@@ -174,7 +168,7 @@ for (const timezoneId of ['Europe/London', 'America/Los_Angeles']) {
       const second = await boot(page, baseURL, melbourne(11), { horizon: HORIZON });
       card = await openVenue(page);
       await expect(card.getByRole('heading', { name: 'Beer Garden Sun', exact: true })).toBeVisible();
-      await expect(sunTile()).toHaveText(/^Sun from 1[12]:\d{2}(am|pm)$|^Sun until \d/);
+      await expect(sunTile()).toHaveText(/^In shade · sun from 1[12]:\d{2}(am|pm)$|^(In the sun|Part sun) until \d/);
       const screenshot = testInfo.outputPath('melbourne-sun-from-overseas-390.png');
       await page.screenshot({ path: screenshot });
       await testInfo.attach(`Melbourne venue from ${timezoneId}`, { path: screenshot, contentType: 'image/png' });

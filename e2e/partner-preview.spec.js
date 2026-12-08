@@ -181,12 +181,13 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(todayTab).toHaveAttribute('aria-selected', 'false');
   await expect(panel.getByRole('tabpanel', { name: 'Today' })).toBeHidden();
 
-  // The Sun tab is the guest card's day: the same hill and its pill, then the map pin switches as rows.
+  // The Sun tab is the guest card's day: the same scene and its pill, then the map pin switches as rows.
   const sun = panel.getByRole('tabpanel', { name: 'Sun' });
   await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
   await expect(sun.locator('[data-outside-today]')).toBeVisible();
-  await expect(sun.locator('[data-hill-pill]').first()).toBeVisible();
-  // The wind section sits under the hill, as on the guest card.
+  await expect(sun.locator('[data-clay-scene]').first()).toBeVisible();
+  await expect(sun.locator('[data-scene-pill]').first()).toBeVisible();
+  // The wind section sits under the scene, as on the guest card.
   await expect(sun.locator('[data-wind-today]')).toBeVisible();
   await expect(sun.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
   await expect(sun.getByRole('heading', { name: 'Right now on your map pin' })).toBeVisible();
