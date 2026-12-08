@@ -70,7 +70,7 @@ function stateOf(entry, daylightAhead) {
 
 // A cloudy hour in the sun that the forecast still gives part of its sun
 // (`forecastShare`, sunForecastState.js). The day graph draws it gold
-// (windToday.js), so the words must not say there is no sun.
+// (windToday.js), so the words say there is some sun.
 function sunThroughCloud(entry) {
     return entry.state === 'cloud' && Number.isFinite(entry.forecastShare) && entry.forecastShare > 0;
 }
@@ -84,8 +84,15 @@ function sunSentence(state, nextChange, upcoming, current) {
             const daylight = upcoming.find(entry => entry.isDaylight);
             return `Daylight from ${formatHour(daylight.hour)}.`;
         }
-        // Some sun still gets through the cloud: no sentence rather than a wrong one.
-        if (sunThroughCloud(current) || upcoming.some(sunThroughCloud)) return null;
+        // Some sun still gets through the cloud: say until when, or from when.
+        if (sunThroughCloud(current)) {
+            const end = upcoming.find(entry => !sunThroughCloud(entry));
+            return end?.isDaylight
+                ? `Some sun through the cloud until ${formatHour(end.hour)}.`
+                : 'Some sun through the cloud for the rest of the day.';
+        }
+        const later = upcoming.find(sunThroughCloud);
+        if (later) return `Some sun through the cloud from ${formatHour(later.hour)}.`;
         return state === 'shade' ? 'No more sun here today.' : 'No direct sun expected here today.';
     }
     if (state === 'part' && nextChange?.state === 'sun') {
@@ -146,11 +153,12 @@ export function outdoorSlot(entry, state) {
  * with `rainLikely: true` its verdict is worded as forecast ("Rain likely, but calm").
  * `forecastShare` (sunForecastState.js) is how much of an hour's sun the
  * forecast gives. While a cloudy hour in the sun still has some, from the chosen
- * hour on, `sunSentence` is null rather than saying there is no sun.
+ * hour on, `sunSentence` says so ("Some sun through the cloud until 6pm.")
+ * rather than saying there is no sun.
  * `detail` is `sunSentence` and `feelsSentence` joined, for callers that have
  * a more precise sun sentence of their own.
  * @param {{ hours: Array<{ hour: number, sunFraction: number, skyClearness?: number|null, forecastShare?: number|null, rain?: boolean|null, rainLikely?: boolean|null, windLevel: 'green'|'light'|'yellow'|'orange'|'red', windKmh: number, feelsLike: number, windFrom: number|null, isDaylight: boolean }>, index: number }} input
- * @returns {{ state: 'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark', verdict: string, detail: string, sunSentence: string|null, feelsSentence: string, changeHour: number|null, slots: Array<{ hour: number, label: string, words: string, good: boolean }> }|null}
+ * @returns {{ state: 'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark', verdict: string, detail: string, sunSentence: string, feelsSentence: string, changeHour: number|null, slots: Array<{ hour: number, label: string, words: string, good: boolean }> }|null}
  */
 export function outdoorVerdict(input = {}) {
     const { hours, index } = input ?? {};

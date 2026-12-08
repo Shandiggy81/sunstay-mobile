@@ -111,7 +111,7 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  * @returns {null | {
  *   isNow: boolean, nowHour: number, selectedHour: number, timeLabel: string, whenLabel: string, spoken: string,
  *   shadeSource: 'windows'|'curve'|null,
- *   verdict: null | { state: string, headline: string, sunSentence: string|null, feelsSentence: string },
+ *   verdict: null | { state: string, headline: string, sunSentence: string, feelsSentence: string },
  *   range: { start: number, end: number }, sunriseHour: number|null, sunsetHour: number|null, marker: number,
  *   lanes: Array<{ hour: number, label: string, sun: string, sky: 'sun'|'cloud'|'rain'|'night'|'unknown', share: number,
  *     forecast: number|null, windKmh: number|null, windBand: number|null, estimated: boolean }>,

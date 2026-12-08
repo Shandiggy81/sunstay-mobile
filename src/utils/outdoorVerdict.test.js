@@ -579,17 +579,28 @@ describe('outdoorVerdict light wind, rain and the split sentences', () => {
         assert.equal(result.detail, `${result.sunSentence} ${result.feelsSentence}`);
     });
 
-    it('does not deny the sun the forecast still gives through cloud', () => {
+    it('says when some sun gets through the cloud, until or from when', () => {
         // A broken-cloud afternoon: in sun on a clear day, cloudy, with part of each hour's sun forecast (sunForecastState.js).
-        const afternoon = first => [first, ...[15, 16, 17, 18, 19].map(hour => hourEntry({ hour, skyClearness: 0, forecastShare: 0.375 })), hourEntry({ hour: 20, isDaylight: false })];
-        for (const first of [hourEntry({ hour: 14, skyClearness: 0, forecastShare: 0.375 }), hourEntry({ hour: 14, rain: true, forecastShare: 0 }), hourEntry({ hour: 14, sunFraction: 0 })]) {
-            const result = outdoorVerdict({ hours: afternoon(first), index: 0 });
-            assert.equal(result.sunSentence, null, result.state);
-            assert.equal(result.detail, 'Feels 21° with 7 km/h from the north.', result.state);
+        const cloudy = (hour, forecastShare = 0.375) => hourEntry({ hour, skyClearness: 0, forecastShare });
+        const afternoon = first => [first, ...[15, 16, 17, 18, 19].map(hour => cloudy(hour)), hourEntry({ hour: 20, isDaylight: false })];
+        const firsts = { 'some sun': cloudy(14), rain: hourEntry({ hour: 14, rain: true, forecastShare: 0 }), shade: hourEntry({ hour: 14, sunFraction: 0 }), overcast: cloudy(14, 0) };
+        assert.deepEqual(Object.fromEntries(Object.entries(firsts).map(([why, first]) => [why, outdoorVerdict({ hours: afternoon(first), index: 0 }).sunSentence])), {
+            'some sun': 'Some sun through the cloud for the rest of the day.',
+            rain: 'Some sun through the cloud from 3pm.',
+            shade: 'Some sun through the cloud from 3pm.',
+            overcast: 'Some sun through the cloud from 3pm.',
+        });
+        assert.equal(outdoorVerdict({ hours: afternoon(cloudy(14)), index: 0 }).detail, 'Some sun through the cloud for the rest of the day. Feels 21° with 7 km/h from the north.');
+        // Until the cloud closes in, the building shades the spot, or the rain comes.
+        const ends = { overcast: cloudy(16, 0), shade: hourEntry({ hour: 16, sunFraction: 0.2, skyClearness: 0, forecastShare: 0.375 }), rain: hourEntry({ hour: 16, rain: true, forecastShare: 0 }) };
+        for (const [why, next] of Object.entries(ends)) {
+            assert.equal(outdoorVerdict({ hours: [cloudy(14), cloudy(15), next], index: 0 }).sunSentence, 'Some sun through the cloud until 4pm.', why);
         }
+        // Full sun later is still the news.
+        assert.equal(outdoorVerdict({ hours: [cloudy(14), cloudy(15), hourEntry({ hour: 16 })], index: 0 }).sunSentence, 'Sun from 4pm.');
         // The chosen hour's own sun counts too.
-        const lastHour = [hourEntry({ hour: 19, skyClearness: 0, forecastShare: 0.2 }), hourEntry({ hour: 20, isDaylight: false })];
-        assert.equal(outdoorVerdict({ hours: lastHour, index: 0 }).sunSentence, null);
+        const lastHour = [cloudy(19, 0.2), hourEntry({ hour: 20, isDaylight: false })];
+        assert.equal(outdoorVerdict({ hours: lastHour, index: 0 }).sunSentence, 'Some sun through the cloud for the rest of the day.');
     });
 
     it('still says there is no sun when the cloud lets none through, the venue is shaded, or no share is given', () => {
