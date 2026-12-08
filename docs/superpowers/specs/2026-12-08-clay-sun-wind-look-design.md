@@ -1,6 +1,6 @@
 # Clay scene look for sun and wind on the venue card
 
-8 Dec 2026 · for Shannon's approval
+8 Dec 2026 · approved by Shannon on 8 Dec 2026
 
 Boards, on the canvas row "Sun and wind look" (version 1796694700-d428):
 - [ClayTop](https://claude.ai/artifact/9W8DbsnL2Bbu35EMah9QxV#artboard-ClayTop): the top of the card
