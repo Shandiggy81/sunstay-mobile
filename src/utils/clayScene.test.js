@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcSlice, sceneKey, sceneStretches, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
+import { arcSlice, sceneKey, sceneLabel, sceneLook, sceneStretches, sceneTitle, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
 import { outsideToday, shadeByHour } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { generateHourlyForecast } from '../data/windIntelligence.js';
@@ -189,4 +189,119 @@ describe('sceneKey', () => {
     it('no sun times, no daylight row', () => {
         assert.deepEqual(rows(sceneKey(model({ shadeSource: null, sunriseHour: null, sunsetHour: null }), { layers: none, totals: null })), []);
     });
+});
+
+describe('sceneLook', () => {
+    const arc = sunArc({ ...MELBOURNE, dayKey: DAY, sunriseHour: 6 + 2 / 60, sunsetHour: 20 + 5 / 60 });
+    const look = (state, hour = 14) => sceneLook(model({ selectedHour: hour, hourStates: Object.assign(Array(24).fill(null), { [hour]: state }) }), { arc });
+    const pick = ({ skyIcons, light, muted, dim, stars }) => ({ skyIcons, light, muted, dim, stars });
+
+    it('draws each state as the design table says', () => {
+        assert.deepEqual(pick(look('sun')), { skyIcons: ['sun'], light: 'full', muted: false, dim: false, stars: false });
+        assert.deepEqual(pick(look('part')), { skyIcons: ['sun'], light: 'half', muted: false, dim: false, stars: false });
+        assert.deepEqual(pick(look('shade')), { skyIcons: ['sun'], light: 'shadow', muted: true, dim: false, stars: false });
+        assert.deepEqual(pick(look('cloud')), { skyIcons: ['sun', 'cloud'], light: 'none', muted: false, dim: false, stars: false });
+        assert.deepEqual(pick(look('rain')), { skyIcons: ['rain'], light: 'none', muted: true, dim: false, stars: false });
+        assert.deepEqual(pick(look('dawn', 5)), { skyIcons: ['night'], light: 'none', muted: false, dim: true, stars: false });
+        assert.deepEqual(pick(look('dark', 21)), { skyIcons: ['night'], light: 'none', muted: false, dim: true, stars: true });
+        assert.deepEqual([look(null).state, pick(look(null))], ['unknown', { skyIcons: [], light: 'none', muted: false, dim: false, stars: false }]);
+    });
+
+    it('puts the sun mid-hour on the path, and none before sunrise or after dark', () => {
+        assert.deepEqual(look('sun').sun, sunOnArc(arc, 14.5));
+        assert.deepEqual([look('dawn', 5).sun, look('dark', 21).sun], [null, null]);
+    });
+
+    it('colours the sky by the hour', () => {
+        assert.deepEqual([look('sun', 6), look('sun', 12), look('sun', 19), look('dawn', 5), look('dark', 21)].map(l => l.phase),
+            ['morning', 'day', 'evening', 'dawn', 'night']);
+    });
+
+    it("matches the verdict's state for every hour of a clear, a cloudy and a rain day", () => {
+        for (const [name, hourly] of Object.entries(DAYS)) for (let hour = 0; hour < 24; hour += 1) {
+            const day = dayModel({ hourly, now: 5, pick: hour, windows: WINDOWS });
+            if (day.verdict) assert.equal(sceneLook(day, { arc: [] }).state, day.verdict.state, `${name} ${hour}`);
+        }
+    });
+});
+
+describe('sceneTitle', () => {
+    const noon = [{ start: at(12, 1), end: at(19, 26) }];
+    const title = options => {
+        const day = dayModel(options);
+        return sceneTitle(day, { stretches: sceneStretches(day, { windows: options.windows ?? null, timeZone: TZ }) })?.text ?? null;
+    };
+
+    it('in the sun until the window ends, to the minute', () => assert.equal(title({ now: 14, windows: noon }), 'In the sun until 7:26pm'));
+
+    it("cloud ends the sun at its hour, not at the window's", () =>
+        assert.equal(title({ now: 14, windows: noon, cloud: hour => (hour >= 16 ? 70 : 10) }), 'In the sun until 4pm'));
+
+    it('part sun until the hour changes', () =>
+        assert.equal(title({ now: 14, windows: [{ start: at(14, 30), end: at(19, 26) }] }), 'Part sun until 3pm'));
+
+    it('in shade · sun from the window start, to the minute', () => assert.equal(title({ now: 10, windows: noon }), 'In shade · sun from 12:01pm'));
+
+    it('sun from waits for the cloud to clear', () =>
+        assert.equal(title({ now: 10, windows: [{ start: at(14, 30), end: at(19, 26) }], cloud: hour => (hour === 14 ? 70 : 10) }), 'In shade · sun from 3pm'));
+
+    it('in shade for the rest of the day once the last window has passed', () =>
+        assert.equal(title({ now: 19, windows: [{ start: at(12, 1), end: at(18, 10) }] }), 'In shade for the rest of the day'));
+
+    it('just In shade when cloud hides the rest of the window', () =>
+        assert.equal(title({ now: 10, windows: noon, cloud: hour => (hour >= 12 ? 100 : 10) }), 'In shade'));
+
+    it('cloudy · sun from the clearing hour, or just Cloudy', () => {
+        assert.equal(title({ now: 13, cloud: hour => (hour === 13 ? 70 : 10) }), 'Cloudy · sun from 2pm');
+        assert.equal(title({ now: 13, cloud: hour => (hour >= 13 ? 100 : 10) }), 'Cloudy');
+    });
+
+    it('raining only for rain falling now, rain likely otherwise', () => {
+        const rain = { now: 11, rainChance: hour => (hour === 11 || hour === 13 ? 95 : 5) };
+        assert.equal(title({ ...rain, live: { sunKind: 'rain', rain: 'raining' } }), 'Raining');
+        assert.equal(title({ ...rain, live: { sunKind: 'rain', rain: 'likely' } }), 'Rain likely');
+        assert.equal(title({ ...rain, pick: 13 }), 'Rain likely');
+    });
+
+    it('names sunrise before dawn and says after dark at night', () => {
+        assert.deepEqual([title({ now: 5 }), title({ now: 21 })], ['Before sunrise · sunrise 6:02am', 'After dark']);
+    });
+
+    it('never names a time past sunset', () => {
+        const hourStates = Array.from({ length: 24 }, (_, hour) => (hour < 6 ? 'dawn' : hour <= 19 ? 'sun' : 'dark'));
+        const lanes = Array.from({ length: 24 }, (_, hour) => ({ hour, sky: hour >= 6 && hour <= 19 ? 'sun' : 'night' }));
+        assert.equal(sceneTitle(model({ shadeSource: null, sunsetHour: 19 + 40 / 60, hourStates, lanes }), { stretches: [] }).text, 'In the sun until 7:40pm');
+    });
+
+    it('agrees with the verdict, hour by hour, on a clear, a cloudy and a rain day', () => {
+        const words = { sun: /^In the sun/, part: /^Part sun/, shade: /^In shade/, cloud: /^Cloudy/, rain: /^Rain/, dawn: /^Before sunrise/, dark: /^After dark$/ };
+        for (const [name, hourly] of Object.entries(DAYS)) for (let hour = 0; hour < 24; hour += 1) {
+            const day = dayModel({ hourly, now: 5, pick: hour, windows: WINDOWS });
+            if (day.verdict) assert.match(sceneTitle(day, { stretches: sceneStretches(day, { windows: WINDOWS, timeZone: TZ }) }).text, words[day.verdict.state], `${name} ${hour}`);
+        }
+    });
+});
+
+describe('sceneLabel', () => {
+    const label = (options, spot) => {
+        const day = dayModel(options);
+        const stretches = sceneStretches(day, { windows: options.windows ?? null, timeZone: TZ });
+        return sceneLabel(day, { spot, title: sceneTitle(day, { stretches }), stretches });
+    };
+    const courtyard = { icon: 'courtyard-terrace', name: 'The courtyard' };
+    const spot = { icon: 'pub', name: 'This spot' };
+
+    it("says the hour, its state and the day's sun times", () =>
+        assert.equal(label({ now: 11, pick: 14, windows: [{ start: at(12, 1), end: at(19, 26) }] }, courtyard),
+            'The courtyard at 2pm: in the sun until 7:26pm. Sun reaches it from 12:01pm to 7:26pm today.'));
+
+    it('names no space when none is known, and joins two windows', () =>
+        assert.equal(label({ now: 8, windows: WINDOWS }, spot),
+            'This spot now: in shade, sun from 9:15am. Sun reaches it from 9:15am to 1:40pm and from 3:05pm to 7:26pm today.'));
+
+    it('says when no sun reaches it today', () =>
+        assert.equal(label({ now: 14, windows: [] }, courtyard), 'The courtyard now: in shade for the rest of the day. No sun reaches it today.'));
+
+    it('an unmapped venue gives the daylight', () =>
+        assert.equal(label({ now: 14 }, spot), 'This spot now: in the sun until 8:05pm. Daylight from 6:02am to 8:05pm today.'));
 });

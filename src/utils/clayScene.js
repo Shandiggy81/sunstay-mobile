@@ -234,3 +234,127 @@ export function sceneKey(model, { layers = null, totals = null } = {}) {
             : null;
     return { rows, note };
 }
+
+// The design's state table: the sky icons at the sun's place, and the light on the spot.
+const SKY_ICONS = Object.freeze({ sun: ['sun'], part: ['sun'], shade: ['sun'], cloud: ['sun', 'cloud'], rain: ['rain'], dawn: ['night'], dark: ['night'] });
+const LIGHT = Object.freeze({ sun: 'full', part: 'half', shade: 'shadow' });
+
+/**
+ * How the chosen hour looks. The state is the verdict's own for that hour
+ * (model.hourStates), so the picture never disagrees with the words.
+ *
+ * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
+ * @param {{ arc?: Array<{ hour: number, x: number, y: number }> }} [input] sunArc() result
+ * @returns {{ state: string, phase: 'night'|'dawn'|'morning'|'day'|'evening', skyIcons: string[],
+ *   light: 'full'|'half'|'shadow'|'none', muted: boolean, dim: boolean, stars: boolean, sun: { x: number, y: number }|null }}
+ *   `state` is 'unknown' where the forecast doesn't cover the hour; `sun` is where the sun sits, mid-hour
+ */
+export function sceneLook(model, { arc = [] } = {}) {
+    const hour = finite(model?.selectedHour);
+    const state = (hour != null && model?.hourStates?.[hour]) || 'unknown';
+    const night = state === 'dawn' || state === 'dark';
+    const sunrise = finite(model?.sunriseHour);
+    const sunset = finite(model?.sunsetHour);
+    const middle = (hour ?? 12) + 0.5;
+    const phase = state === 'dark' ? 'night'
+        : state === 'dawn' ? 'dawn'
+            : !hasSunTimes(sunrise, sunset) ? 'day'
+                : middle < sunrise + 1 ? 'morning'
+                    : middle >= sunset - 1.5 ? 'evening'
+                        : 'day';
+    return {
+        state,
+        phase,
+        skyIcons: [...(SKY_ICONS[state] ?? [])],
+        light: LIGHT[state] ?? 'none',
+        muted: state === 'shade' || state === 'rain',
+        dim: night,
+        stars: state === 'dark',
+        sun: night || hour == null ? null : sunOnArc(arc, middle),
+    };
+}
+
+/**
+ * The bold title under the scene for the chosen hour ("In the sun until
+ * 7:26pm"). It follows the hour states, so it can't disagree with the
+ * verdict; a time sharpens to a window's minute only where the buildings,
+ * not cloud, set it, and never runs past sunset. "Raining" is only for rain
+ * falling now (#328).
+ *
+ * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
+ * @param {{ stretches?: Array<{ start: number, end: number }> }} [input] sceneStretches() result
+ * @returns {{ text: string, spoken: string } | null} null where the forecast doesn't cover the hour
+ */
+export function sceneTitle(model, { stretches = [] } = {}) {
+    const h = finite(model?.selectedHour);
+    const states = Array.isArray(model?.hourStates) ? model.hourStates : [];
+    const state = h == null ? null : states[h] ?? null;
+    if (state == null) return null;
+    const spans = Array.isArray(stretches) ? stretches : [];
+    const lanes = Array.isArray(model.lanes) ? model.lanes : [];
+    const sunrise = finite(model.sunriseHour);
+    const sunset = finite(model.sunsetHour);
+    const skyAt = x => lanes.find(lane => lane.hour === Math.floor(x))?.sky;
+    // A whole hour moves to a stretch's exact minute when that minute falls within the hour and the sky there is clear.
+    const sharpen = (wholeHour, edge) => {
+        for (const stretch of spans) {
+            if (edge === 'end' ? !(stretch.end > h) : !(stretch.start > h)) continue;
+            const exact = stretch[edge];
+            const sky = skyAt(exact);
+            if (Math.abs(exact - wholeHour) < 1 && (sky === 'sun' || sky === 'night')) return exact;
+        }
+        return wholeHour;
+    };
+    const cap = time => (sunset == null ? time : Math.min(time, sunset));
+    const laterHour = test => {
+        for (let hour = h + 1; hour < states.length; hour += 1) if (test(states[hour] ?? null)) return hour;
+        return null;
+    };
+    let text;
+    if (state === 'sun' || state === 'part') {
+        const change = laterHour(next => next !== state);
+        text = `${state === 'sun' ? 'In the sun' : 'Part sun'}${change == null ? '' : ` until ${formatHour(cap(sharpen(change, 'end')))}`}`;
+    } else if (state === 'shade' || state === 'cloud') {
+        const next = laterHour(later => later === 'sun' || later === 'part');
+        if (next != null) text = `${state === 'shade' ? 'In shade' : 'Cloudy'} · sun from ${formatHour(sharpen(next, 'start'))}`;
+        else if (state === 'shade') text = spans.some(stretch => stretch.end > h + 1) ? 'In shade' : 'In shade for the rest of the day';
+        else text = 'Cloudy';
+    } else if (state === 'rain') {
+        text = model.raining ? 'Raining' : 'Rain likely';
+    } else if (state === 'dawn') {
+        text = sunrise == null ? 'Before sunrise' : `Before sunrise · sunrise ${formatHour(sunrise)}`;
+    } else if (state === 'dark') {
+        text = 'After dark';
+    } else {
+        return null;
+    }
+    return { text, spoken: text.replaceAll(' · ', ', ') };
+}
+
+const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
+const joinParts = parts => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
+/**
+ * The scene's text alternative: the spot, the hour, its state and today's sun
+ * times. "The courtyard at 2pm: in the sun until 7:26pm. Sun reaches it from
+ * 12:01pm to 7:26pm today."
+ *
+ * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
+ * @param {{ spot?: { name: string }|null, title?: { spoken: string }|null, stretches?: Array<{ start: number, end: number }> }} [input]
+ * @returns {string}
+ */
+export function sceneLabel(model, { spot = null, title = null, stretches = [] } = {}) {
+    if (!model) return '';
+    const name = spot?.name || 'This spot';
+    const when = model.isNow ? 'now' : `at ${model.timeLabel}`;
+    const words = title?.spoken ? lowerFirst(title.spoken) : 'no forecast for this hour yet';
+    const spans = Array.isArray(stretches) ? stretches : [];
+    const parts = joinParts(spans.map(stretch => `from ${formatHour(stretch.start)} to ${formatHour(stretch.end)}`));
+    const sunrise = finite(model.sunriseHour);
+    const sunset = finite(model.sunsetHour);
+    let reach = null;
+    if (model.shadeSource === 'windows') reach = spans.length ? `Sun reaches it ${parts} today.` : 'No sun reaches it today.';
+    else if (model.shadeSource === 'curve') reach = spans.length ? `Sun usually reaches it ${parts}.` : 'Sun rarely reaches it.';
+    else if (hasSunTimes(sunrise, sunset)) reach = `Daylight from ${formatHour(sunrise)} to ${formatHour(sunset)} today.`;
+    return `${name} ${when}: ${words}.${reach ? ` ${reach}` : ''}`;
+}
