@@ -122,15 +122,22 @@ function WindShelter({ shelter }) {
     );
 }
 
-export default function WindToday({ model, rows, now, shelter, warning, showSun = false, onSelectMinutes }) {
+/**
+ * Wind here today: the day's wind, good times to sit outside and how sheltered
+ * the spot is, on the card's time axis. `region` false drops the named
+ * landmark, for the partner preview's Sun tab, where the guest card beside it
+ * has its own "Wind here today".
+ */
+export default function WindToday({ model, rows, now, shelter, warning, showSun = false, region = true, onSelectMinutes }) {
     const headingId = useId();
     const chart = useMemo(() => windTodayChart(model, { rows, now, showSun }), [model, rows, now, showSun]);
     const line = useMemo(() => windTodayLine(model, chart, warning), [model, chart, warning]);
     const times = useMemo(() => goodTimes(model, chart), [model, chart]);
     if (!model) return null;
+    const Wrapper = region ? 'section' : 'div';
 
     return (
-        <section className="ss-wind-today" data-wind-today aria-labelledby={headingId}>
+        <Wrapper className="ss-wind-today" data-wind-today aria-labelledby={region ? headingId : undefined}>
             <h3 id={headingId}>Wind here today</h3>
             <p data-wind-today-line>{line}</p>
             {chart && (
@@ -150,6 +157,6 @@ export default function WindToday({ model, rows, now, shelter, warning, showSun 
             )}
             {times && <GoodTimes times={times} model={model} onSelectMinutes={onSelectMinutes} />}
             {shelter && <WindShelter shelter={shelter} />}
-        </section>
+        </Wrapper>
     );
 }

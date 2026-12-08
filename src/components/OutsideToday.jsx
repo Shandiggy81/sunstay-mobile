@@ -62,17 +62,21 @@ export function OutsideVerdict({ model }) {
  * Today's sun at this venue, with a slider that moves the whole app's time
  * of day (the same one the map, list, and Wind here today use).
  * `children` is the weather row for the chosen hour, so it sits by the chart.
+ * `region` false drops the named landmark, for the partner preview's Sun tab:
+ * the guest card beside it has its own "Today outside", and two landmarks of
+ * one name are hard to tell apart.
  *
  * @param {{ model: ReturnType<typeof import('../utils/outsideToday.js').outsideToday>, onSelectMinutes: (minutes: number|null) => void,
- *   sky?: ReturnType<typeof import('../utils/skyNow.js').skyNow>|null, children?: React.ReactNode }} props
+ *   sky?: ReturnType<typeof import('../utils/skyNow.js').skyNow>|null, region?: boolean, children?: React.ReactNode }} props
  */
-export default function OutsideToday({ model, onSelectMinutes, sky = null, children = null }) {
+export default function OutsideToday({ model, onSelectMinutes, sky = null, region = true, children = null }) {
     const headingId = useId();
     const hill = useMemo(() => outsideHill(model, { sky }), [model, sky]);
     if (!model) return null;
+    const Wrapper = region ? 'section' : 'div';
 
     return (
-        <section className="ss-outside" aria-labelledby={headingId} data-outside-today>
+        <Wrapper className="ss-outside" aria-labelledby={region ? headingId : undefined} data-outside-today>
             <div className="ss-outside__head">
                 <h3 id={headingId}>Today outside</h3>
                 <span>{model.isNow ? `${model.timeLabel}, now` : model.timeLabel}</span>
@@ -92,6 +96,6 @@ export default function OutsideToday({ model, onSelectMinutes, sky = null, child
             ) : null}
 
             {children}
-        </section>
+        </Wrapper>
     );
 }
