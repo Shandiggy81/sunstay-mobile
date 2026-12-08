@@ -2,8 +2,7 @@
  * Wind & Apparent Temperature Intelligence Engine
  * ─────────────────────────────────────────────────
  * Provides venue-specific wind exposure analysis, apparent temperature
- * calculations (feels-like), comfort zone classification, hourly forecasts,
- * and booking intelligence.
+ * calculations (feels-like), comfort zone classification and hourly forecasts.
  */
 
 import { finiteOrNull } from '../utils/finiteOrNull.js';
@@ -351,7 +350,7 @@ export function getWindWarning(windSpeedMs, venue, direction = null, gustMs = nu
     return { ...view, effectiveWind: Math.round(sustained * 3.6), ...details, exposureLabel: profile.label };
 }
 
-// ── Wind Trend Analysis ───────────────────────────────────────────
+// ── Hourly Forecast ───────────────────────────────────────────────
 
 /**
  * Generate an hourly comfort forecast for a venue across the day.
@@ -447,95 +446,6 @@ export function generateHourlyForecast(currentTemp, currentWind, humidity, venue
     }
 
     return hours;
-}
-
-/**
- * Determine the wind trend (building, calming, steady).
- */
-export function getWindTrend(hourlyForecast) {
-    const now = readWindSpeed(hourlyForecast?.[0]?.windMs);
-    const later = readWindSpeed(hourlyForecast?.[4]?.windMs) ?? readWindSpeed(hourlyForecast?.[2]?.windMs);
-    if (now === null || later === null) return null;
-
-    const delta = later - now;
-    const ratio = now > 0 ? delta / now : delta;
-
-    if (ratio > 0.3 || delta > 3) {
-        return { direction: 'building', label: 'Wind picking up over the next few hours', icon: '📈' };
-    }
-    if (ratio < -0.3 || delta < -3) {
-        return { direction: 'calming', label: 'Wind easing over the next few hours', icon: '📉' };
-    }
-    return { direction: 'steady', label: 'Wind staying about the same', icon: '↔️' };
-}
-
-/**
- * Find the best three contiguous hours with usable wind and comfort forecasts.
- * In line with the outdoor verdict, 30 km/h or more here is too windy to recommend.
- */
-export function getOptimalBookingTime(hourlyForecast) {
-    if (!Array.isArray(hourlyForecast) || hourlyForecast.length < 3) return null;
-
-    // Score each hour: higher is better
-    const scored = hourlyForecast.map((h) => {
-        const wind = h?.windWarning;
-        if (h?.source !== 'forecast' || !Number.isFinite(h.feelsLike) || !Number.isFinite(wind?.effectiveWind)
-            || wind.effectiveWind >= 30 || (wind.level !== 'green' && wind.level !== 'yellow')) return null;
-        let score = 0;
-        // Comfort level scoring
-        if (h.comfort.level === 'warm') score += 5;
-        else if (h.comfort.level === 'mild') score += 4;
-        else if (h.comfort.level === 'cool') score += 2;
-        else if (h.comfort.level === 'hot') score += 1;
-        else score += 0;
-
-        score += wind.level === 'green' ? 3 : 1;
-
-        // Daytime bonus (people prefer daytime events)
-        if (h.hour >= 9 && h.hour <= 21) score += 1;
-        if (h.hour >= 10 && h.hour <= 16) score += 1;
-
-        return { ...h, score };
-    });
-
-    // Find the best 3-hour window
-    let bestStart = null;
-    let bestScore = -Infinity;
-
-    for (let i = 0; i < scored.length - 2; i++) {
-        const start = scored[i], middle = scored[i + 1], end = scored[i + 2];
-        if (start === null || middle === null || end === null) continue;
-        const windowScore = start.score + middle.score + end.score;
-        if (windowScore > bestScore) {
-            bestScore = windowScore;
-            bestStart = i;
-        }
-    }
-    if (bestStart === null) return null;
-
-    const startHour = scored[bestStart];
-    const endHour = scored[bestStart + 2];
-
-    // Format time range
-    const fmtHour = (h) => {
-        if (h === 0 || h === 24) return '12am';
-        if (h === 12) return '12pm';
-        return h > 12 ? `${h - 12}pm` : `${h}am`;
-    };
-
-    const avgFeelsLike = Math.round(
-        (startHour.feelsLike + scored[bestStart + 1].feelsLike + endHour.feelsLike) / 3
-    );
-
-    return {
-        startHour: startHour.hour,
-        endHour: (endHour.hour + 1) % 24,
-        startLabel: fmtHour(startHour.hour),
-        endLabel: fmtHour((endHour.hour + 1) % 24),
-        avgFeelsLike,
-        avgWindLevel: startHour.windWarning.level,
-        reason: `Feels like ${avgFeelsLike}° with ${startHour.windWarning.phrase ?? 'light wind'}`,
-    };
 }
 
 /**

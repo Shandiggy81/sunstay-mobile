@@ -186,6 +186,9 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
   await expect(sun.locator('[data-outside-today]')).toBeVisible();
   await expect(sun.locator('[data-hill-pill]').first()).toBeVisible();
+  // The wind section sits under the hill, as on the guest card.
+  await expect(sun.locator('[data-wind-today]')).toBeVisible();
+  await expect(sun.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
   await expect(sun.getByRole('heading', { name: 'Right now on your map pin' })).toBeVisible();
   await expectTouchTargets(sun.getByRole('switch'));
 
@@ -380,6 +383,24 @@ test.describe('wide window', () => {
     await expect(specials).toContainText(SPECIAL);
     await expect(specials).toBeInViewport();
     await expectOwnIds(page, 'Mr Tulk');
+    expect(errors).toEqual([]);
+  });
+
+  test('the Sun tab and the guest card beside it name each landmark once', async ({ page, baseURL }) => {
+    const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(12, 15), forecast: sunny });
+    await panel.getByRole('tab', { name: 'Sun' }).click();
+    const sun = panel.getByRole('tabpanel', { name: 'Sun' });
+    await expect(sun.locator('[data-outside-today]')).toBeVisible();
+    await expect(sun.locator('[data-wind-today]')).toBeVisible();
+    // The guest card beside the tab has its own hill and wind sections (axe's landmark-unique).
+    const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
+    await expect(guest.locator('[data-outside-today]')).toBeVisible();
+    await expect(guest.locator('[data-wind-today]')).toBeVisible();
+    const names = await page.evaluate(() => [...document.querySelectorAll('section[aria-labelledby], section[aria-label], [role="region"]')]
+      .filter(el => el.getClientRects().length && !el.closest('[aria-hidden="true"], [inert]'))
+      .map(el => el.getAttribute('aria-label') || (el.getAttribute('aria-labelledby') || '').split(/\s+/)
+        .map(id => document.getElementById(id)?.textContent.trim() ?? '').join(' ')));
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
     expect(errors).toEqual([]);
   });
 });

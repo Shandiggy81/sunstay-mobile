@@ -1,16 +1,11 @@
 import React, { useId, useMemo } from 'react';
 import { outsideHill } from '../utils/outsideHill.js';
-import { WIND_FACTOR_STEPS } from '../utils/windComfortView.js';
 import {
-    DayChartAxis, DayChartFoot, DayChartIcons, DayChartPeak, DayChartPill, DayChartSky, DayChartSlider, pickHour,
+    DayChartAxis, DayChartFoot, DayChartIcons, DayChartPeak, DayChartPill, DayChartSky, DayChartSlider,
 } from './DayChart.jsx';
 import './OutsideToday.css';
 
-const BAR_MAX_PX = 44;
-// 45 km/h at the table fills the lane; anything stronger is drawn at full height.
-const barHeight = kmh => (kmh == null ? 0 : Math.max(4, Math.min(BAR_MAX_PX, Math.round((kmh / 45) * BAR_MAX_PX))));
-
-function OutsideHillChart({ hill, lanes, hasWind }) {
+function OutsideHillChart({ hill }) {
     const id = `outside-hill-${useId().replace(/:/g, '')}`;
     const { marker, peak } = hill;
 
@@ -47,14 +42,6 @@ function OutsideHillChart({ hill, lanes, hasWind }) {
                 </DayChartSky>
                 {peak && <DayChartPeak peak={peak} />}
             </div>
-            {hasWind && (
-                <div className="ss-outside__wind" style={{ '--ss-outside-cols': lanes.length }}>
-                    {lanes.map(lane => (
-                        <i key={lane.hour} data-band={lane.windBand ?? undefined} data-estimated={lane.estimated ? '' : undefined}
-                            style={{ height: barHeight(lane.windKmh) }} />
-                    ))}
-                </div>
-            )}
             <DayChartAxis ticks={hill.ticks} />
         </div>
     );
@@ -72,80 +59,43 @@ export function OutsideVerdict({ model }) {
 }
 
 /**
- * Today's sun and wind at this venue on one time axis, with a slider that
- * moves the whole app's time of day (the same one the map and list read).
+ * Today's sun at this venue, with a slider that moves the whole app's time
+ * of day (the same one the map, list, and Wind here today use).
  * `children` is the weather row for the chosen hour, so it sits by the chart.
+ * `region` false drops the named landmark, for the partner preview's Sun tab:
+ * the guest card beside it has its own "Today outside", and two landmarks of
+ * one name are hard to tell apart.
  *
  * @param {{ model: ReturnType<typeof import('../utils/outsideToday.js').outsideToday>, onSelectMinutes: (minutes: number|null) => void,
- *   sky?: ReturnType<typeof import('../utils/skyNow.js').skyNow>|null, shelter?: object|null, children?: React.ReactNode }} props
+ *   sky?: ReturnType<typeof import('../utils/skyNow.js').skyNow>|null, region?: boolean, children?: React.ReactNode }} props
  */
-export default function OutsideToday({ model, onSelectMinutes, sky = null, shelter = null, children = null }) {
+export default function OutsideToday({ model, onSelectMinutes, sky = null, region = true, children = null }) {
     const headingId = useId();
-    const timesId = useId();
     const hill = useMemo(() => outsideHill(model, { sky }), [model, sky]);
     if (!model) return null;
-    const { lanes, selectedHour } = model;
-    const hasEstimates = lanes.some(lane => lane.estimated);
-    const hasWind = lanes.some(lane => lane.windKmh != null);
-    const pick = hour => pickHour(model, onSelectMinutes, hour);
+    const Wrapper = region ? 'section' : 'div';
 
     return (
-        <section className="ss-outside" aria-labelledby={headingId} data-outside-today>
+        <Wrapper className="ss-outside" aria-labelledby={region ? headingId : undefined} data-outside-today>
             <div className="ss-outside__head">
                 <h3 id={headingId}>Today outside</h3>
                 <span>{model.isNow ? `${model.timeLabel}, now` : model.timeLabel}</span>
             </div>
 
             {/* The picture is decoration for a screen reader: the slider's value text and the row below say the same in words. */}
-            {hill && <OutsideHillChart hill={hill} lanes={lanes} hasWind={hasWind} />}
+            {hill && <OutsideHillChart hill={hill} />}
 
             <DayChartSlider model={model} label="Time of day" valueText={model.spoken} onSelectMinutes={onSelectMinutes} />
 
             <DayChartFoot legend={hill?.legend ?? []} kind="hill" isNow={model.isNow} onSelectMinutes={onSelectMinutes} />
 
-            {hasWind ? (
+            {!model.shadeSource ? (
                 <p className="ss-outside__note">
-                    Wind bars: taller and darker is windier.
-                    {hasEstimates ? ' Paler bars are estimates, because this venue’s shelter is measured for the wind direction now.' : ''}
-                    {model.shadeSource ? '' : ' The buildings around this venue are not mapped yet, so the hill shows the sky only.'}
+                    The buildings around this venue are not mapped yet, so the hill shows the sky only.
                 </p>
             ) : null}
 
             {children}
-
-            {shelter ? (
-                <div className="ss-outside__block" data-outside-shelter>
-                    <h3>How windy this spot gets</h3>
-                    <p className="ss-outside__strong">{shelter.headline}</p>
-                    <div className="ss-outside__steps" role="img"
-                        aria-label={`Wind exposure: ${WIND_FACTOR_STEPS[shelter.step]}, on a scale from sheltered to funnels wind.`}>
-                        {WIND_FACTOR_STEPS.map((step, index) => <span key={step} className={index === shelter.step ? 'is-on' : ''} />)}
-                    </div>
-                    <div className="ss-outside__ends" aria-hidden="true"><span>{WIND_FACTOR_STEPS[0]}</span><span>{WIND_FACTOR_STEPS[WIND_FACTOR_STEPS.length - 1]}</span></div>
-                    <p className="ss-outside__text">{shelter.share}{shelter.example ? `: ${shelter.example}.` : '.'}</p>
-                    {shelter.tunnel ? <p className="ss-outside__strong">{shelter.tunnel}</p> : null}
-                    {shelter.note ? <p className="ss-outside__text">{shelter.note}.</p> : null}
-                    <p className="ss-outside__note">{shelter.sourceLabel}</p>
-                </div>
-            ) : null}
-
-            {model.slots.length > 0 ? (
-                <div className="ss-outside__block" data-outside-times>
-                    <h3 id={timesId}>Good times to sit outside</h3>
-                    <ul className="ss-outside__times" aria-labelledby={timesId}>
-                        {model.slots.map(slot => (
-                            <li key={slot.hour}>
-                                <button type="button" onClick={() => pick(slot.hour)} aria-pressed={slot.hour === selectedHour}
-                                    className={slot.good ? 'is-good' : ''}>
-                                    <strong>{slot.label}</strong>
-                                    <span>{slot.words}</span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="ss-outside__note">Gold outline: in the sun and not windy. Tap a time to see it above.</p>
-                </div>
-            ) : null}
-        </section>
+        </Wrapper>
     );
 }

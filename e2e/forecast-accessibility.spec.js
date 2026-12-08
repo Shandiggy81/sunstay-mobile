@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import { NOW, weather } from './fixtures/weather.js';
 
 for (const [width, height] of [[320, 568], [390, 844]]) {
-  test.describe(`Today’s wind graph at ${width}px`, () => {
+  test.describe(`The wind section at ${width}px`, () => {
     test.use({ viewport: { width, height } });
 
-    test('the wind graph and the sun hill share one time of day, and the graph fits', async ({ page, baseURL }) => {
+    test('the wind section and the sun hill share one time of day, and the section fits', async ({ page, baseURL }) => {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.addInitScript(epoch => {
@@ -27,39 +27,38 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
 
       await page.goto('/?venue=dv-14');
       const card = page.getByRole('article', { name: 'Industry Beans Fitzroy', exact: true });
-      await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
-      const block = card.locator('[data-wind-day-block]');
-      const windHour = block.getByRole('slider', { name: 'Wind hour', exact: true });
+      // The wind section sits on the card under the hill: nothing to open first.
+      const wind = card.locator('[data-wind-today]');
+      const windHour = wind.getByRole('slider', { name: 'Wind hour', exact: true });
       const timeOfDay = card.getByRole('slider', { name: 'Time of day', exact: true });
-      const pill = block.locator('[data-wind-pill]');
-      // The wind at the venue as one curve, gusts above it, clay icons and where the wind comes from.
-      await expect(block.locator('[data-wind-day] [data-wind]')).toHaveCount(1);
-      await expect(block.locator('[data-wind-day] [data-wind-gusts]')).toHaveCount(1);
-      await expect(block.locator('[data-wind-icon]').first()).toBeVisible();
-      await expect(block.locator('[data-wind-dirs] > span').first()).toHaveText(/^[NESW]{1,3}$/);
-      await expect(pill).toHaveText(/^Now · \d+ km\/h$/);
-      await expect(windHour).toHaveAttribute('aria-valuetext', /^Now: \d+ km\/h here/);
+      const when = wind.locator('[data-wind-when]');
+      // One bar per hour of the day, gusts above the bars, and an arrow for where the wind goes.
+      await expect(wind.locator('[data-wind-gust]').first()).toBeVisible();
+      await expect(wind.locator('[data-wind-arrow]').first()).toBeVisible();
+      expect(await wind.locator('[data-wind-col]').count()).toBeGreaterThan(10);
+      await expect(when).toHaveText('Now · 11am');
       await expect(windHour).toHaveValue('11');
-      await expect(block.getByRole('button', { name: 'Back to now', exact: true })).toBeDisabled();
+      await expect(windHour).toHaveAttribute('aria-valuetext', /^Now · 11am: \d+ km\/h here/);
 
-      // The wind graph's slider moves the card's one time of day, so the hill follows it.
+      // The wind section's slider moves the card's one time of day, so the hill follows it.
       await windHour.focus();
       await page.keyboard.press('ArrowRight');
       await expect(windHour).toHaveValue('12');
       await expect(timeOfDay).toHaveValue('12');
-      await expect(pill).toHaveText(/^12pm · \d+ km\/h$/);
+      await expect(when).toHaveText('12pm');
       await expect(windHour).toHaveAttribute('aria-valuetext', /^12pm: \d+ km\/h here/);
-      await expect(block.locator('[data-wind-readout]')).toHaveText(/^12pm: \d+ km\/h here/);
-      // And the hill's slider moves the wind graph.
+      // And the hill's slider moves the wind section.
       await timeOfDay.fill('15');
       await expect(windHour).toHaveValue('15');
-      await expect(pill).toHaveText(/^3pm · \d+ km\/h$/);
-      await block.getByRole('button', { name: 'Back to now', exact: true }).click();
+      await expect(when).toHaveText('3pm');
+      // The Now pill brings both back.
+      const nowPill = wind.getByRole('button', { name: /^Now/ });
+      await nowPill.click();
       await expect(windHour).toHaveValue('11');
       await expect(timeOfDay).toHaveValue('11');
-      await expect(pill).toHaveText(/^Now · \d+ km\/h$/);
+      await expect(nowPill).toHaveAttribute('aria-pressed', 'true');
 
-      const fit = await block.evaluate((element) => {
+      const fit = await wind.evaluate((element) => {
         const small = [];
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -67,14 +66,18 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
           const size = parseFloat(getComputedStyle(node.parentElement).fontSize);
           if (size < 12) small.push(node.textContent.trim());
         }
-        // As on the hill, an edge label may run a little past the graph, but never off the screen.
-        const outside = [...element.querySelectorAll('[data-wind-dirs] > span, .ss-outside__axis > span, [data-wind-icon], .ss-outside__peak')]
+        // An edge label may run a little past the chart, but never off the screen.
+        const outside = [...element.querySelectorAll('[data-wind-arrow], [data-wind-ticks] > span')]
           .filter(child => { const rect = child.getBoundingClientRect(); return rect.left < 0 || rect.right > window.innerWidth; })
-          .map(child => child.textContent || child.className);
-        return { small, outside };
+          .map(child => child.textContent.trim() || child.getAttribute('class') || child.tagName);
+        const smallTargets = [...element.querySelectorAll('button, input')]
+          .filter(control => control.getBoundingClientRect().height < 44)
+          .map(control => control.textContent.trim() || control.getAttribute('aria-label'));
+        return { small, outside, smallTargets };
       });
-      expect(fit.small, 'Wind graph text must be at least 12px').toEqual([]);
-      expect(fit.outside, 'Labels and icons stay on screen').toEqual([]);
+      expect(fit.small, 'Wind section text must be at least 12px').toEqual([]);
+      expect(fit.outside, 'Arrows and hour labels stay on screen').toEqual([]);
+      expect(fit.smallTargets, 'Touch targets at least 44px tall').toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(errors, 'Unhandled browser errors').toEqual([]);
     });

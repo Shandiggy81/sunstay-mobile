@@ -4,11 +4,9 @@ import { DAY_CHART_BASELINE, DAY_CHART_WIDTH } from '../utils/dayChart.js';
 import './OutsideToday.css';
 
 /*
- * The pieces the day graphs share, so the sun hill (OutsideToday.jsx) and the
- * wind graph (WindDayChart.jsx) look and behave alike: the clay icons above,
- * the navy pill, the sky with its nights and dashed marker, the clay icon on
- * the crest, the time labels, the slider and the legend. `kind` names their
- * data attributes: data-hill-pill, data-wind-pill and so on.
+ * The sun hill (OutsideToday.jsx) uses the clay icons, marker pill, sky,
+ * crest, time labels and legend. WindToday.jsx uses the same slider and hour
+ * selection, so both sections follow the card's time.
  */
 
 /** Where an x on the chart's axis sits across the chart, as a CSS left. */
@@ -70,7 +68,7 @@ export function DayChartSky({ id, nights, marker, defs = null, children = null, 
     );
 }
 
-/** The big clay icon on the curve's crest: the sun at its sunniest, the windsock at its windiest. */
+/** The big clay weather icon on the hill's crest. */
 export function DayChartPeak({ peak }) {
     return (
         <span className="ss-outside__peak" style={{ left: chartLeft(peak.x), top: `${peak.y / DAY_CHART_BASELINE * 100}%` }}>

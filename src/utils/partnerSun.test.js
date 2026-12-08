@@ -31,6 +31,13 @@ const CLEAR = weatherFor(hourlyBlock());
 const RAINY = weatherFor(hourlyBlock({ cloud: () => 100, rainChance: () => 90, code: () => 63, rain: () => 1.6 }), { precipitation: 1.6 });
 
 describe('partnerDayModel', () => {
+    it('hands the wind section the guest card’s inputs', () => {
+        const day = partnerDayModel({ venue: VENUE, weather: CLEAR, horizon: OPEN, now: at(11) });
+        assert.ok(day.wind.rows.length > 0);
+        assert.equal(typeof day.wind.now.kmh, 'number');
+        assert.equal(partnerDayModel({ venue: VENUE, weather: null, horizon: OPEN, now: at(11) }).wind, null);
+    });
+
     it('draws the guest card’s day for the venue: the hill, and the sun tile’s words', () => {
         const day = partnerDayModel({ venue: VENUE, weather: CLEAR, horizon: OPEN, now: at(11) });
         assert.ok(day.model, 'the hill model');

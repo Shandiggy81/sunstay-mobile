@@ -7,6 +7,7 @@ import VenueDetailErrorBoundary from './VenueDetailErrorBoundary';
 import ForecastErrorBoundary from './common/ForecastErrorBoundary';
 import WindComfortPanel from './WindComfortPanel';
 import OutsideToday, { OutsideVerdict } from './OutsideToday.jsx';
+import WindToday from './WindToday.jsx';
 import RoomSunCard from './RoomSunCard';
 import SunCompass from './SunCompass.jsx';
 import { stayRoomTypesDisplay } from '../utils/stayRoomTypes.js';
@@ -21,10 +22,8 @@ import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
 import { outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
 import { localTimeToSliderMinutes } from '../utils/todMinutes.js';
-import { windFactorView } from '../utils/windComfortView.js';
-import { describeWindExposure } from '../utils/windExposure.js';
 import { windChip } from '../utils/venueConditionChips.js';
-import { getWindProfile } from '../data/windIntelligence.js';
+import { windTodayInputs } from '../utils/windToday.js';
 import ClayIcon from './common/ClayIcon';
 import {
   AboutAndHours,
@@ -198,7 +197,7 @@ const RoomIntelligencePanel = ({ roomIntelligence }) => {
 // ── More weather detail ─────────────────────────────────────
 // UV, air quality, rain radar and wind comfort come from rate-limited
 // third-party APIs, so they load only when someone opens this section.
-const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArrivalMins, rainArrivalLabel, venue, microclimate, microclimateEntry = null, microclimateAtLabel, shielding, shelterShownAbove = false, windDay = null, windRows = null, onSelectMinutes = null }) => {
+const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArrivalMins, rainArrivalLabel, venue, microclimate, microclimateEntry = null, microclimateAtLabel, shielding, windSection = null, windSectionShown = false, windDay = null, windRows = null }) => {
   // Per card: the partner preview's guest view can sit on the page beside this card.
   const panelId = useId();
   return (
@@ -246,9 +245,14 @@ const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArri
             </div>
           ) : null}
           <ForecastErrorBoundary>
-            <WindComfortPanel venue={venue} microclimate={microclimateEntry} showFactor={!shelterShownAbove}
-              day={windDay} dayRows={windRows} onSelectMinutes={onSelectMinutes} />
+            <WindComfortPanel venue={venue} microclimate={microclimateEntry} windSectionShown={windSectionShown}
+              day={windDay} dayRows={windRows} />
           </ForecastErrorBoundary>
+          {windSection ? (
+            <ForecastErrorBoundary>
+              <WindToday {...windSection} />
+            </ForecastErrorBoundary>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -618,10 +622,9 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     .find((d) => typeof d === 'string' && d.trim())?.trim() ?? null;
 
   const statTiles = venueStatTiles({ venue, microclimate: microclimateEntry, weather: liveWeather, forecast, score, scoreLoading: overviewScore.loading, feelsLike, sunNow: outdoorSummary, isNight: nightAtScoreTime, skyKindAtScore: skyAtScoreTime });
-  // Sun and wind together, for bars, cafes and other outdoor venues: the sky
-  // from this card's forecast, the venue's own shade, and the wind rows the
-  // Wind & comfort panel shows, lined up by local hour (utils/outsideToday.js).
-  // Every card gets the day model, because the wind graph draws on its axis;
+  // Sun and wind together: the sky from this card's forecast, the venue's own
+  // shade and the day's wind rows, lined up by local hour (utils/outsideToday.js).
+  // Every card gets the day model, because the wind section draws on its axis;
   // stays show their rooms' sun instead of the hill.
   const dayWind = useMemo(
     () => venueDayWind({ weather: liveWeather, venue, microclimate: microclimateEntry, dayKey: todayKey, timeZone: venueTimeZone }),
@@ -637,15 +640,14 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     selectedMinutes: todMinutes,
     nowSliderMinutes: localTimeToSliderMinutes(now),
   }) : null;
-  const outside = showStay ? null : dayModel;
-  const outsideFactor = outside && dayWind.factor ? windFactorView({
-    ...dayWind.factor, note: dayWind.factor.note ?? getWindProfile(venue).venueNote, illustrative: Boolean(venue?.comfortProfilesIllustrative),
-  }) : null;
-  const outsideShelter = outsideFactor ? {
-    ...outsideFactor,
-    example: windNow?.kmh != null ? `${dayWind.openAirKmh} km/h in the open is about ${windNow.kmh} km/h here` : null,
-    tunnel: dayWind.exposure?.tunnel ? describeWindExposure(dayWind.exposure, 'now') : null,
+  const windInputs = useMemo(
+    () => windTodayInputs({ dayWind, windNow, feelsLike, venue }),
+    [dayWind, windNow?.kmh, feelsLike, venue],
+  );
+  const windSection = dayModel && windInputs ? {
+    model: dayModel, ...windInputs, showSun: !showStay, onSelectMinutes: selectOutsideMinutes,
   } : null;
+  const outside = showStay ? null : dayModel;
   // The wind word beside the sun score: the chosen hour's, or now's.
   const scoreWindWord = outside ? outside.readout.windWord : windNow?.text ?? null;
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
@@ -792,9 +794,14 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
 
                     {outside ? (
                       <ForecastErrorBoundary>
-                        <OutsideToday model={outside} sky={skyNowView} onSelectMinutes={selectOutsideMinutes} shelter={outsideShelter}>
+                        <OutsideToday model={outside} sky={skyNowView} onSelectMinutes={selectOutsideMinutes}>
                           <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance} at={outside.isNow ? null : outside.timeLabel} />
                         </OutsideToday>
+                      </ForecastErrorBoundary>
+                    ) : null}
+                    {outside && windSection ? (
+                      <ForecastErrorBoundary>
+                        <WindToday {...windSection} />
                       </ForecastErrorBoundary>
                     ) : null}
 
@@ -894,8 +901,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />
                     <MoreWeatherDetail open={moreOpen} onToggle={() => setMoreOpen(v => !v)} venueId={venue?.id} uvIndex={uvIndex} aqLabel={aqLabel}
-                      rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding} shelterShownAbove={Boolean(outsideShelter)}
-                      windDay={dayModel} windRows={dayWind?.rows ?? null} onSelectMinutes={selectOutsideMinutes} />
+                      rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding}
+                      windSection={showStay ? windSection : null} windSectionShown={Boolean(windSection)} windDay={dayModel} windRows={dayWind?.rows ?? null} />
                   </section>
                   <VibeSection onManage={handleManage} venueName={displayName} />
                   <VenueSourceNote note={venueSourceNote(venue)} />

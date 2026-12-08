@@ -3,11 +3,13 @@ import { createPortal, flushSync } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, Eye, PencilLine, X } from 'lucide-react';
 import OutsideToday from './OutsideToday.jsx';
+import WindToday from './WindToday.jsx';
 import PartnerToolsEditor from './PartnerToolsEditor.jsx';
 import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
 import { PartnerHome, PartnerPool, PartnerRoomSun } from './PartnerStay.jsx';
 import ClayIcon from './common/ClayIcon.jsx';
+import ForecastErrorBoundary from './common/ForecastErrorBoundary.jsx';
 import DataBadge from './DataBadge.jsx';
 import { useMicroclimateActions, useMicroclimateState } from '../context/MicroclimateContext';
 import { useWeather } from '../context/WeatherContext';
@@ -427,8 +429,10 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                             <p>{space ? `${space.label.charAt(0).toUpperCase()}${space.label.slice(1)} · venue’s mapped point` : 'Venue’s mapped point'}</p>
                         </div></div>
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
-                        {day?.model ? <OutsideToday model={day.model} sky={day.sky} onSelectMinutes={selectMinutes} />
+                        {/* Plain blocks, not landmarks: the guest card beside this tab has the same two sections. */}
+                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} sky={day.sky} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
                             : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
+                        {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}
                             onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} />

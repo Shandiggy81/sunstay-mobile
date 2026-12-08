@@ -75,18 +75,38 @@ async function positionInVenueCard(locator, fraction) {
   }, fraction);
 }
 
-/** Check text size, touch targets, and that the hill fits on the phone. */
-async function expectPhoneReady(page, card) {
-  const report = await card.locator('[data-outside-today]').evaluate((block) => {
+/** Text under 12px and touch targets under 44px inside one block of the card. */
+function phoneReport(block) {
+  return block.evaluate((element) => {
     const hasOwnText = el => [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
     return {
-      smallText: [...block.querySelectorAll('*')].filter(el => hasOwnText(el) && parseFloat(getComputedStyle(el).fontSize) < 12).map(el => el.textContent.trim().slice(0, 30)),
-      smallTargets: [...block.querySelectorAll('button, input')].map((el) => { const r = el.getBoundingClientRect(); return { name: el.textContent.trim().slice(0, 20) || el.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height) }; })
+      smallText: [...element.querySelectorAll('*')].filter(el => hasOwnText(el) && parseFloat(getComputedStyle(el).fontSize) < 12).map(el => el.textContent.trim().slice(0, 30)),
+      smallTargets: [...element.querySelectorAll('button, input')].map((el) => { const r = el.getBoundingClientRect(); return { name: el.textContent.trim().slice(0, 20) || el.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height) }; })
         .filter(target => target.w < 44 || target.h < 44),
     };
   });
-  expect(report.smallText, 'text under 12px').toEqual([]);
-  expect(report.smallTargets, 'touch targets under 44px').toEqual([]);
+}
+
+/** The wind chart's hour labels stay inside the chart, the first and last included. */
+async function expectWindTicksInside(card) {
+  const overhang = await card.locator('[data-wind-ticks] span').evaluateAll(spans => spans.map((span) => {
+    const chart = span.closest('[data-wind-chart]').getBoundingClientRect();
+    const label = span.getBoundingClientRect();
+    return { label: span.textContent, left: Math.round(chart.left - label.left), right: Math.round(label.right - chart.right) };
+  }).filter(tick => tick.left > 0 || tick.right > 0));
+  expect(overhang, 'hour labels past the wind chart’s edge').toEqual([]);
+}
+
+/** Check text size, touch targets, and that the hill and the wind section fit on the phone. */
+async function expectPhoneReady(page, card) {
+  for (const selector of ['[data-outside-today]', '[data-wind-today]']) {
+    // One of each per card: the hill once, and the wind told once.
+    await expect(card.locator(selector)).toHaveCount(1);
+    const report = await phoneReport(card.locator(selector));
+    expect(report.smallText, `${selector}: text under 12px`).toEqual([]);
+    expect(report.smallTargets, `${selector}: touch targets under 44px`).toEqual([]);
+  }
+  await expectWindTicksInside(card);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
   const pill = card.locator('[data-hill-pill]');
   await positionInVenueCard(pill, 0.5);
@@ -133,6 +153,11 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.locator('[data-hill-pill]')).toHaveText('Now');
   await expect(card.locator('[data-hill-icon="sun"]').first()).toBeVisible();
   await expect(card.locator('[data-hill-blocked]')).toHaveCount(0);
+  // The wind section: its sentence uses the wind tile's word, and it draws every hour of the day.
+  const wind = card.locator('[data-wind-today]');
+  await expect(wind.locator('[data-wind-today-line]')).toHaveText(new RegExp(`^${windWord} here now\\.`));
+  expect(await wind.locator('[data-wind-col]').count()).toBeGreaterThan(10);
+  expect(await wind.locator('[data-wind-sun]').count()).toBeGreaterThan(0);
   await expectPhoneReady(page, card);
   await attachHillScreenshot(page, card, testInfo, 'clear');
 
@@ -147,11 +172,14 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.getByLabel('Current venue conditions')).toHaveCount(0);
   await expect(card.locator('.ss-venue-sun-sentence')).toHaveText(/^Full sun until \d+pm\. Feels \d+° /);
 
-  // A time chip picks its hour; "Back to now" returns.
-  const times = card.getByRole('list', { name: 'Good times to sit outside', exact: true });
-  await times.getByRole('button', { name: /^1pm/ }).click();
-  await expect(verdict).toHaveText(/^At 1pm/);
-  await expect(times.getByRole('button', { name: /^1pm/ })).toHaveAttribute('aria-pressed', 'true');
+  // A good-time pill in the wind section picks its hour; "Back to now" returns.
+  const times = wind.getByRole('list', { name: 'Good times to sit outside', exact: true });
+  const firstAfterNow = times.getByRole('button').nth(1);
+  const pillHour = (await firstAfterNow.innerText()).trim().split(/\s+/)[0];
+  expect(pillHour).toMatch(/^\d{1,2}(am|pm)$/);
+  await firstAfterNow.click();
+  await expect(verdict).toHaveText(new RegExp(`^At ${pillHour}`));
+  await expect(firstAfterNow).toHaveAttribute('aria-pressed', 'true');
   await card.getByRole('button', { name: 'Back to now', exact: true }).click();
   await expect(verdict).toHaveText(/^Right now/);
   await expect(card.getByLabel('Current venue conditions')).toBeVisible();
@@ -170,7 +198,8 @@ test('the verdict says rain when the sun line does', async ({ page, baseURL }, t
   await expect(card.locator('[data-hill-icon="rain"]').first()).toBeVisible();
   await expect(card.locator('[data-hill-icon="sun"]')).toHaveCount(0);
   // No hour of this day is a good time to sit outside.
-  await expect(card.locator('[data-outside-times] button.is-good')).toHaveCount(0);
+  await expect(card.locator('[data-wind-today] [data-wind-times-empty]')).toBeVisible();
+  await expect(card.locator('[data-wind-today] [data-wind-best]')).toHaveCount(0);
   await attachHillScreenshot(page, card, testInfo, 'rain');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
@@ -196,7 +225,11 @@ test('a gale reads as sunny but windy, with no good time to sit outside', async 
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Sunny but windy$/);
   await expect(card.locator('[data-score-wind]')).toHaveText(/(Windy|Very windy)$/);
   await expect(card.getByLabel('Weather now').locator('dd').first()).toHaveText(/^(Windy|Very windy)$/);
-  await expect(card.locator('[data-outside-times] button.is-good')).toHaveCount(0);
+  const section = card.locator('[data-wind-today]');
+  await expect(section.locator('[data-wind-times-empty]')).toBeVisible();
+  await expect(section.locator('[data-wind-best]')).toHaveCount(0);
+  // The strong-wind advice comes with the day's wind sentence.
+  await expect(section.locator('[data-wind-today-line]')).toHaveText(/Hold on to hats and menus|Too gusty to sit outside comfortably/);
   await card.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
   await expect(card.getByRole('region', { name: 'Wind & comfort' })).toBeVisible();
   await expect(card.locator('.ss-wind__best')).toHaveCount(0);
@@ -216,14 +249,19 @@ test('missing wind keeps the sunny hill and omits unsupported comfort advice', a
   await expect(card.getByLabel('Current venue conditions').locator('dd')).toHaveText(/^Sun until/);
   await expect(card.getByLabel('Weather now').locator('dd').first()).toHaveText('Unavailable');
   await expect(card.locator('[data-outside-hill] [data-hill]')).toHaveCount(1);
-  await expect(card.locator('[data-outside-verdict], [data-score-wind], [data-outside-times] button.is-good')).toHaveCount(0);
+  // The wind section says so once, with no chart and no good times to judge.
+  const section = card.locator('[data-wind-today]');
+  await expect(section.locator('[data-wind-today-line]')).toHaveText('Wind forecast unavailable here now.');
+  await expect(section.locator('[data-wind-chart], [data-wind-times]')).toHaveCount(0);
+  await expect(card.locator('[data-outside-verdict], [data-score-wind]')).toHaveCount(0);
   await attachHillScreenshot(page, card, testInfo, 'wind-unavailable');
 
   await card.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
   const wind = card.getByRole('region', { name: 'Wind & comfort' });
-  await expect(wind.getByText('Wind forecast unavailable here now.')).toBeVisible();
+  await expect(wind).toBeVisible();
   await expect(wind.locator('.ss-wind__best')).toHaveCount(0);
   await expect(wind.getByText(/Ideal for sitting outside/)).toHaveCount(0);
+  await expect(wind.getByText('Wind forecast unavailable here now.')).toHaveCount(0);
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
@@ -232,7 +270,18 @@ test('after dark the verdict says so and offers no times; building shade shows i
   let card = await openVenue(page, { defaultMode: 'After Dark' });
   await expect(card.getByLabel('Current venue conditions').locator('dd')).toHaveText('Sun has set');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*After dark/);
-  await expect(card.locator('[data-outside-times]')).toHaveCount(0);
+  const wind = card.locator('[data-wind-today]');
+  await expect(wind.locator('[data-wind-times-empty]')).toBeVisible();
+  await expect(wind.locator('[data-wind-best]')).toHaveCount(0);
+  // Only the Now pill: no hour after dark is offered.
+  const pills = wind.getByRole('list', { name: 'Good times to sit outside', exact: true }).getByRole('button');
+  await expect(pills).toHaveCount(1);
+  await expect(pills).toHaveText(/^Now\b/);
+  // The chosen hour's ring stays sharp on a faded night hour; only what's inside it fades.
+  const chosen = wind.locator('[data-wind-col][data-chosen]');
+  await expect(chosen).toHaveAttribute('data-night', 'true');
+  await expect(chosen).toHaveCSS('opacity', '1');
+  await expect(chosen.locator('.ss-wind-today__plot')).toHaveCSS('opacity', '0.6');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 
   // With a stored horizon the hill shows the buildings' shade, beside the sun
@@ -354,21 +403,23 @@ test.describe('stay lanes at 320×568', () => {
     await expectStayPhoneReady(page, card);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
-  test('a stay draws the day’s wind on the same axis, and it fits', async ({ page, baseURL }) => {
+  test('a stay shows the wind section in More weather detail, and it fits', async ({ page, baseURL }) => {
     const { errors } = await boot(page, baseURL, melbourne(11));
     await page.getByRole('button', { name: /Show venue list$/ }).click();
     const card = await openStay(page);
-    // Stays show their rooms' sun instead of the hill, but the wind graph still runs on the card's day.
+    // Stays show their rooms' sun instead of the hill; the wind section still runs on the card's day.
     await expect(card.locator('[data-outside-today]')).toHaveCount(0);
     await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
-    const block = card.locator('[data-wind-day-block]');
-    await expect(block.locator('[data-wind-day] [data-wind]')).toHaveCount(1);
-    await expect(block.locator('[data-wind-pill]')).toHaveText(/^Now · \d+ km\/h$/);
-    const windHour = block.getByRole('slider', { name: 'Wind hour', exact: true });
+    const wind = card.locator('[data-wind-today]');
+    await expect(wind).toBeVisible();
+    // No sun strip on a stay: its rooms' sun has its own lanes.
+    await expect(wind.locator('[data-wind-sun]')).toHaveCount(0);
+    await expect(wind.locator('[data-wind-when]')).toHaveText('Now · 11am');
+    const windHour = wind.getByRole('slider', { name: 'Wind hour', exact: true });
     await expect(windHour).toHaveValue('11');
     await windHour.fill('15');
-    await expect(block.locator('[data-wind-pill]')).toHaveText(/^3pm · \d+ km\/h$/);
-    await expect(block.locator('[data-wind-readout]')).toHaveText(/^3pm: \d+ km\/h here/);
+    await expect(wind.locator('[data-wind-when]')).toHaveText('3pm');
+    await expect(windHour).toHaveAttribute('aria-valuetext', /^3pm: \d+ km\/h here/);
     await expectStayPhoneReady(page, card);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });

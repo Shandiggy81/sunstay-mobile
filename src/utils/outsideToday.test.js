@@ -93,6 +93,13 @@ describe('rowsForLocalDay', () => {
 });
 
 describe('outsideToday', () => {
+    it('offers good times from now to the end of the day, not just six hours', () => {
+        const hourly = hourlyBlock({ wind: () => 8 });
+        const model = outsideToday({ forecast: forecastAt(8, hourly), windRows: rowsFor(hourly) });
+        assert.equal(model.slots[0].label, 'Now');
+        assert.ok(model.slots.at(-1).hour >= 19, `last slot ${model.slots.at(-1).label}`);
+    });
+
     it('says where the shade came from', () => {
         const hourly = hourlyBlock();
         const forecast = forecastAt(11, hourly);
@@ -237,13 +244,14 @@ describe('outsideToday', () => {
         assert.equal(later.readout.estimated, true);
     });
 
-    it('offers up to six daylight slots from now, the first labelled Now', () => {
+    it('offers daylight slots from now to the end of the day, the first labelled Now', () => {
         const hourly = hourlyBlock({ wind: hour => (hour >= 13 ? 60 : 20) });
         const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), selectedMinutes: 14 * 60 });
-        assert.deepEqual(model.slots.map(slot => [slot.label, slot.words, slot.good]), [
+        assert.deepEqual(model.slots.slice(0, 6).map(slot => [slot.label, slot.words, slot.good]), [
             ['Now', 'Sunny · Light wind', true], ['12pm', 'Sunny · Light wind', true], ['1pm', 'Sunny · Windy', false],
             ['2pm', 'Sunny · Windy', false], ['3pm', 'Sunny · Windy', false], ['4pm', 'Sunny · Windy', false],
         ]);
+        assert.deepEqual(model.slots.slice(6).map(slot => [slot.label, slot.good]), [['5pm', false], ['6pm', false], ['7pm', false]]);
         const evening = outsideToday({ forecast: forecastAt(19, hourly), windRows: rowsFor(hourly) });
         assert.deepEqual(evening.slots.map(slot => slot.label), ['Now']);
         const night = outsideToday({ forecast: forecastAt(22, hourly), windRows: rowsFor(hourly) });
@@ -325,6 +333,16 @@ describe('outsideToday', () => {
 
 describe('venueDayWind', () => {
     const weatherFor = hourly => ({ main: { temp: 20, humidity: 50 }, wind: { speed: 20 / 3.6, deg: 350 }, windGusts: 30, hourly, utcOffsetSeconds: OFFSET });
+
+    it('carries now’s gust at the venue and the wind warning', () => {
+        const day = venueDayWind({ weather: weatherFor(hourlyBlock()), venue: VENUE, dayKey: DAY, timeZone: TZ });
+        const gustMs = day.exposure.effectiveGustMs;
+        assert.equal(day.gustKmh, gustMs > 0 ? Math.round(gustMs * 3.6) : null);
+        assert.ok(['green', 'yellow', 'orange', 'red'].includes(day.warning.level));
+        assert.equal(typeof day.warning.advice, 'string');
+        const still = venueDayWind({ weather: { ...weatherFor(hourlyBlock()), windGusts: null }, venue: VENUE, dayKey: DAY, timeZone: TZ });
+        assert.equal(still.gustKmh, null);
+    });
 
     it('gives the venue one wind row for each hour of its local day', () => {
         const day = venueDayWind({ weather: weatherFor(hourlyBlock()), venue: VENUE, dayKey: DAY, timeZone: TZ });

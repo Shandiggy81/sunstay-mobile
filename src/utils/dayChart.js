@@ -1,8 +1,6 @@
 /**
- * The frame the venue card's day graphs share: the sun hill ("Today outside",
- * outsideHill.js) and the wind graph (windDay.js). Both put an hour at the same
- * place on the same axis, with the same nights, labels and marker, so the two
- * graphs line up and move together. Geometry only.
+ * Day-axis geometry for the Today outside hill (outsideHill.js) and the wind
+ * columns (windToday.js), so hours and time labels line up across the card.
  */
 
 // The same box as SunWindowsGraph's hill (sunWindowsGraph.js), so the day graphs draw alike.
@@ -58,7 +56,7 @@ export function runs(lanes, test, x) {
  * below the heights it passes through, so a flat hour stays flat.
  * @param {Array<{ x: number, y: number }>} nodes
  */
-export function smoothLine(nodes) {
+function smoothLine(nodes) {
     const n = nodes.length;
     const dx = [];
     const slope = [];
@@ -113,18 +111,6 @@ export function dayNights(model, { lanes, first, hours, x }) {
             ...(sunset < first + hours ? [{ x0: x(sunset), x1: DAY_CHART_WIDTH }] : []),
         ].filter(night => night.x1 > night.x0)
         : runs(lanes, lane => (lane.sky === 'night' ? 'night' : null), x).map(({ x0, x1 }) => ({ x0, x1 }));
-}
-
-/** What the spans leave across the box: the daytime between the nights, say. */
-export function spansBetween(spans) {
-    const out = [];
-    let at = 0;
-    for (const { x0, x1 } of [...spans].sort((a, b) => a.x0 - b.x0)) {
-        if (x0 > at) out.push({ x0: at, x1: x0 });
-        at = Math.max(at, x1);
-    }
-    if (at < DAY_CHART_WIDTH) out.push({ x0: at, x1: DAY_CHART_WIDTH });
-    return out;
 }
 
 /** The lanes on every third hour, where icons and time labels go, and the time labels. */
