@@ -7,9 +7,12 @@
  * ride high and winter arcs low. Only the sun's path, the sun times and the
  * sun stretch are this venue's; the buildings in the picture are generic.
  */
+import { venueIconName } from './clayIcons.js';
 import { PART_SUN_FRACTION } from './microclimate.js';
 import { getSunPositionAt } from './solarCalculator.js';
 import { formatDuration, formatHour } from './sunForecastState.js';
+import { clearSkyTotal } from './sunWindowsCard.js';
+import { venueSunCardType } from './venueSunCardType.js';
 import { venueHour, venueTimeAt } from './venueTime.js';
 
 const DEFAULT_TIME_ZONE = 'Australia/Melbourne';
@@ -357,4 +360,104 @@ export function sceneLabel(model, { spot = null, title = null, stretches = [] } 
     else if (model.shadeSource === 'curve') reach = spans.length ? `Sun usually reaches it ${parts}.` : 'Sun rarely reaches it.';
     else if (hasSunTimes(sunrise, sunset)) reach = `Daylight from ${formatHour(sunrise)} to ${formatHour(sunset)} today.`;
     return `${name} ${when}: ${words}.${reach ? ` ${reach}` : ''}`;
+}
+
+/**
+ * The time control's track, coloured by the day: slate for night, cream for
+ * daylight, gold for sun and pale gold for part sun. It reads the hour states,
+ * so now follows the card's live reading.
+ *
+ * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
+ * @returns {Array<{ hour: number, tone: 'night'|'day'|'sun'|'part' }>} one entry per lane
+ */
+export function sceneTrack(model) {
+    const states = Array.isArray(model?.hourStates) ? model.hourStates : [];
+    return (Array.isArray(model?.lanes) ? model.lanes : []).map((lane) => {
+        const state = states[lane.hour] ?? null;
+        const tone = state === 'dark' || state === 'dawn' ? 'night'
+            : state === 'sun' || state === 'part' ? state
+                : state == null ? (lane.sky === 'night' ? 'night' : 'day')
+                    : 'day';
+        return { hour: lane.hour, tone };
+    });
+}
+
+// The clay icon on the ground, by the venue's outdoor space.
+const SPOTS = Object.freeze({
+    rooftop: Object.freeze({ icon: 'rooftop-terrace', name: 'The rooftop' }),
+    'beer-garden': Object.freeze({ icon: 'beer-garden', name: 'The beer garden' }),
+    courtyard: Object.freeze({ icon: 'courtyard-terrace', name: 'The courtyard' }),
+    cafe: Object.freeze({ icon: 'balcony-coffee', name: 'The outdoor tables' }),
+});
+const NO_SPOT = Object.freeze({ icon: 'map-pin', name: 'This spot' });
+
+/**
+ * The spot drawn on the ground: the venue type's outdoor space, or the
+ * venue's own clay icon as "This spot" when no outdoor space is known.
+ *
+ * @param {object} venue
+ * @returns {{ icon: string, name: string }}
+ */
+export function sceneSpot(venue) {
+    const spot = SPOTS[venueSunCardType(venue)];
+    return spot ? { ...spot } : { icon: venueIconName(venue), name: NO_SPOT.name };
+}
+
+/**
+ * What the scene needs beyond the day model. The guest card and the partner
+ * Sun tab both build it here, so they draw the same scene. The key's totals
+ * are the sun moments panel's own call (clearSkyTotal), so they always match.
+ *
+ * @param {{ venue: object, lat: number, lng: number, daily?: { windows?: Array<object>, totalMinutes?: number }|null,
+ *   forecast?: object|null, dayKey: string, timeZone?: string }} input `daily` is the card's outdoorDay
+ * @returns {{ spot: { icon: string, name: string }, lat: number, lng: number, windows: Array<object>|null,
+ *   totals: null | { totalMinutes: number, clearSky: boolean, forecastMinutes: number|null, forecastText: string|null },
+ *   dayKey: string, timeZone: string }}
+ */
+export function sceneInputs({ venue = null, lat = null, lng = null, daily = null, forecast = null, dayKey = null, timeZone = DEFAULT_TIME_ZONE } = {}) {
+    const windows = Array.isArray(daily?.windows) ? daily.windows : null;
+    const totals = windows
+        ? { totalMinutes: Math.round(finite(daily.totalMinutes) ?? 0), ...clearSkyTotal({ totalMinutes: daily.totalMinutes, windows, forecast, timeZone }) }
+        : null;
+    return { spot: sceneSpot(venue), lat, lng, windows, totals, dayKey, timeZone };
+}
+
+/**
+ * The whole clay scene for the chosen hour, as one plain object for
+ * ClayScene.jsx to draw: the look, the drawing in 0–1 points, and the words.
+ *
+ * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
+ * @param {ReturnType<typeof sceneInputs>} inputs
+ * @returns {null | (ReturnType<typeof sceneLook> & {
+ *   path: Array<{ x: number, y: number }>, clear: Array<Array<{ x: number, y: number }>>, gold: Array<Array<{ x: number, y: number }>>,
+ *   ends: Array<{ x: number, y: number, text: string, edge: 'start'|'end' }>,
+ *   title: { text: string, spoken: string }|null, label: string, key: ReturnType<typeof sceneKey>,
+ *   track: ReturnType<typeof sceneTrack>, spot: { icon: string, name: string }, source: 'windows'|'curve'|null })}
+ *   null without a day model
+ */
+export function clayScene(model, inputs = {}) {
+    if (!model) return null;
+    const { spot = NO_SPOT, lat = null, lng = null, windows = null, totals = null, dayKey = null, timeZone = DEFAULT_TIME_ZONE } = inputs ?? {};
+    const arc = sunArc({ lat, lng, dayKey, timeZone, sunriseHour: model.sunriseHour, sunsetHour: model.sunsetHour });
+    const stretches = sceneStretches(model, { windows, timeZone });
+    const layers = stretchLayers(model, stretches);
+    const title = sceneTitle(model, { stretches });
+    const slices = spans => spans.map(([start, end]) => arcSlice(arc, start, end)).filter(slice => slice.length > 0);
+    const ends = stretchLabels(stretches, model).flatMap((label) => {
+        const point = sunOnArc(arc, label.hour);
+        return point ? [{ x: point.x, y: point.y, text: label.text, edge: label.edge }] : [];
+    });
+    return {
+        ...sceneLook(model, { arc }),
+        path: arc.map(({ x, y }) => ({ x, y })),
+        clear: slices(layers.clear),
+        gold: slices(layers.gold),
+        ends,
+        title,
+        label: sceneLabel(model, { spot, title, stretches }),
+        key: sceneKey(model, { layers, totals }),
+        track: sceneTrack(model),
+        spot: { ...spot },
+        source: model.shadeSource ?? null,
+    };
 }

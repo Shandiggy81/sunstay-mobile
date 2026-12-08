@@ -1,16 +1,17 @@
 import { DEFAULT_TIME_ZONE, venueLocalDate } from './balconySunEngine.js';
 import { isCafeVenue } from './cafeCardTiles.js';
 import { forecastKindIconName } from './clayIcons.js';
+import { clayScene, sceneInputs } from './clayScene.js';
 import { resolveSunFraction } from './microclimate.js';
 import { outdoorSunSummary } from './outdoorSunSummary.js';
-import { outsideToday, shadeByHour, venueDayWind } from './outsideToday.js';
+import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from './outsideToday.js';
 import { skyNow } from './skyNow.js';
 import { outdoorSunDay, sunMomentsFromDay } from './sunMoments.js';
 import { roundedSunDay } from './sunWindowsCard.js';
 import { localTimeToSliderMinutes } from './todMinutes.js';
 import { venueCardSunSection } from './venueCardSunFlow.js';
 import { windChip } from './venueConditionChips.js';
-import { venueFeelsLike, venueSunForecast } from './venueSun.js';
+import { sunSentence, venueFeelsLike, venueSunForecast } from './venueSun.js';
 import { windTodayInputs } from './windToday.js';
 
 const finite = value => {
@@ -36,8 +37,10 @@ const finite = value => {
  * @param {number[]|null} [input.horizon] useVenueSunProfile()'s horizon
  * @param {Date} [input.now]
  * @param {number|null} [input.selectedMinutes] the app's time of day (todMinutes)
- * @returns {null | { model: object|null, sky: object|null, summary: object|null, forecast: object, wind: ReturnType<typeof windTodayInputs> }}
- *   null without coordinates or a usable time zone; `wind` is the wind section's inputs (windTodayInputs), null without live weather
+ * @returns {null | { model: object|null, sky: object|null, summary: object|null, forecast: object, wind: ReturnType<typeof windTodayInputs>,
+ *   scene: ReturnType<typeof clayScene>, sentence: string|null }}
+ *   null without coordinates or a usable time zone; `wind` is the wind section's inputs (windTodayInputs), null without live weather;
+ *   `scene` is the clay scene and `sentence` the line under it (cardSunSentence), both null without a model
  */
 export function partnerDayModel({ venue, weather = null, weatherUnavailable = false, microclimate = null, horizon = null, now = new Date(), selectedMinutes = null } = {}) {
     const lat = finite(venue?.lat);
@@ -84,7 +87,10 @@ export function partnerDayModel({ venue, weather = null, weatherUnavailable = fa
     }) : null;
     // The same inputs the guest card hands its wind section.
     const wind = windTodayInputs({ dayWind, windNow, feelsLike, venue });
-    return { model, sky, summary, forecast, wind };
+    // The guest card's clay scene and the sentence under it, built the same way.
+    const scene = model ? clayScene(model, sceneInputs({ venue, lat, lng, daily, forecast, dayKey, timeZone })) : null;
+    const sentence = model ? cardSunSentence(model, summary?.sentence ?? sunSentence(forecast)) : null;
+    return { model, sky, summary, forecast, wind, scene, sentence };
 }
 
 /**

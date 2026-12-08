@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcSlice, sceneKey, sceneLabel, sceneLook, sceneStretches, sceneTitle, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
+import { arcSlice, clayScene, sceneInputs, sceneKey, sceneLabel, sceneLook, sceneSpot, sceneStretches, sceneTitle, sceneTrack, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
+import { venueIconName } from './clayIcons.js';
 import { outsideToday, shadeByHour } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { generateHourlyForecast } from '../data/windIntelligence.js';
@@ -304,4 +305,51 @@ describe('sceneLabel', () => {
 
     it('an unmapped venue gives the daylight', () =>
         assert.equal(label({ now: 14 }, spot), 'This spot now: in the sun until 8:05pm. Daylight from 6:02am to 8:05pm today.'));
+});
+
+describe('sceneTrack', () => {
+    it('colours the day: night, daylight, sun and part sun', () => {
+        const tone = Object.fromEntries(sceneTrack(dayModel({ now: 14, windows: [{ start: at(12, 1), end: at(19, 26) }] })).map(t => [t.hour, t.tone]));
+        assert.deepEqual([tone[5], tone[10], tone[12], tone[19], tone[20]], ['night', 'day', 'sun', 'part', 'night']);
+    });
+
+    it("gives now the card's live reading", () => {
+        const day = dayModel({ now: 14, windows: [{ start: at(12, 1), end: at(14, 30) }], live: { sunKind: 'sun' } });
+        assert.equal(sceneTrack(day).find(t => t.hour === 14).tone, 'sun');
+    });
+});
+
+describe('sceneSpot', () => {
+    const bar = typeLabel => ({ typeCategory: 'Bar', typeLabel });
+
+    it("draws the venue type's outdoor space", () => {
+        assert.deepEqual(['Rooftop Bar', 'Beer Garden', 'Courtyard Bar', 'Cafe'].map(label => sceneSpot(bar(label))), [
+            { icon: 'rooftop-terrace', name: 'The rooftop' }, { icon: 'beer-garden', name: 'The beer garden' },
+            { icon: 'courtyard-terrace', name: 'The courtyard' }, { icon: 'balcony-coffee', name: 'The outdoor tables' }]);
+    });
+
+    it("falls back to the venue's own icon as This spot", () => {
+        const pub = bar('Classic Pub');
+        assert.deepEqual(sceneSpot(pub), { icon: venueIconName(pub), name: 'This spot' });
+    });
+});
+
+describe('clayScene', () => {
+    const venue = { typeCategory: 'Bar', typeLabel: 'Courtyard Bar' };
+    const daily = { windows: [{ start: at(12, 1), end: at(19, 26) }], totalMinutes: 445 };
+    const inputs = (extra = {}) => sceneInputs({ venue, lat: MELBOURNE.lat, lng: MELBOURNE.lng, daily, forecast: forecastAt(11, DAYS.clear), dayKey: DAY, timeZone: TZ, ...extra });
+
+    it('puts a clear courtyard afternoon together', () => {
+        const scene = clayScene(dayModel({ now: 11, pick: 14, windows: daily.windows }), inputs());
+        assert.deepEqual([scene.state, scene.title.text, scene.gold.length], ['sun', 'In the sun until 7:26pm', 1]);
+        assert.deepEqual(scene.ends.map(end => end.text), ['12:01pm', '7:26pm']);
+        assert.match(scene.label, /^The courtyard at 2pm: in the sun until 7:26pm\./);
+        assert.deepEqual(scene.key.rows.map(row => row.key), ['daylight', 'direct']);
+    });
+
+    it('has no scene without a day model, and survives a day with no sun times', () => {
+        assert.equal(clayScene(null, inputs()), null);
+        const scene = clayScene({ ...dayModel({ now: 14 }), sunriseHour: null, sunsetHour: null }, inputs({ daily: null, forecast: null }));
+        assert.deepEqual([scene.path, scene.gold, scene.ends, scene.sun, scene.title.text], [[], [], [], null, 'In the sun until 8pm']);
+    });
 });
