@@ -12,12 +12,18 @@ import { compassPoint } from './comfortDisplay.js';
 import { DAY_CHART_WIDTH, dayAxis, dayTicks, finite, round } from './dayChart.js';
 import { directionName } from './roomProfiles.js';
 import { formatHour } from './sunForecastState.js';
-import { windWord } from './venueConditionChips.js';
+import { windBand, windWord } from './venueConditionChips.js';
 
 // A calm day stays low: the scale reaches at least this far, where the hill's old wind bars were full.
 const SCALE_FLOOR_KMH = 45;
 // Hours whose sun state counts as the forecast's sun on the strip.
 const SUNNY_STATES = new Set(['sun', 'part']);
+// Gusts below this aren't worth a mention in the sentence.
+const GUSTS_WORTH_SAYING_KMH = 20;
+// The levels getWindWarning gives advice worth repeating for.
+const ADVICE_LEVELS = new Set(['orange', 'red']);
+const NO_WIND_NOW = 'Wind forecast unavailable here now.';
+const NO_GOOD_TIME = 'No more hours in today’s forecast are sunny and not too windy.';
 
 const round3 = value => Math.round(value * 1000) / 1000;
 const kmhFromMs = ms => (finite(ms) != null && ms > 0 ? Math.round(ms * 3.6) : null);
@@ -147,4 +153,109 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
         // Why the faded hours are estimates, for the note under the chart.
         estimates: { pattern: faded.some(column => column.pattern), shelter: faded.some(column => !column.pattern) },
     };
+}
+
+const columnsOf = chart => (Array.isArray(chart?.columns) ? chart.columns : []);
+const largest = values => {
+    const known = values.filter(value => finite(value) != null);
+    return known.length ? Math.max(...known) : null;
+};
+
+/**
+ * The day's wind in one line, under the section's heading: now's word (the
+ * same word as the card's wind tile), when it picks up or eases, the gusts
+ * worth knowing about, and the strong-wind advice when it applies.
+ *
+ * @param {{ nowHour: number }} model the card's day model
+ * @param {ReturnType<typeof windTodayChart>} chart
+ * @param {{ level?: string, advice?: string }|null} [warning] getWindWarning() for now (venueDayWind().warning)
+ * @returns {string}
+ */
+export function windTodayLine(model, chart, warning = null) {
+    const columns = columnsOf(chart);
+    const nowHour = model?.nowHour;
+    const now = columns.find(column => column.hour === nowHour);
+    if (!chart || finite(now?.kmh) == null) return NO_WIND_NOW;
+
+    const band = windBand(now.kmh);
+    // Gaps say nothing about the trend.
+    const later = columns.filter(column => column.hour > nowHour && finite(column.kmh) != null);
+    const up = later.find(column => windBand(column.kmh) > band);
+    const down = up ? null : later.find(column => windBand(column.kmh) < band);
+    const trend = up ? `It picks up from ${formatHour(up.hour)}`
+        : down ? `It eases from ${formatHour(down.hour)}`
+            : later.length ? 'It stays much the same' : null;
+
+    const gust = largest(columns.filter(column => column.hour >= nowHour).map(column => column.gustKmh));
+    const near = gust != null && gust >= GUSTS_WORTH_SAYING_KMH ? Math.round(gust / 5) * 5 : null;
+
+    const parts = [`${windWord(now.kmh)} here now.`];
+    if (trend) parts.push(`${trend}${near != null ? `, with gusts near ${near} km/h` : ''}.`);
+    else if (near != null) parts.push(`Gusts near ${near} km/h.`);
+    if (ADVICE_LEVELS.has(warning?.level) && typeof warning.advice === 'string' && warning.advice.trim()) parts.push(warning.advice.trim());
+    return parts.join(' ');
+}
+
+/**
+ * Good times to sit outside: the day model's slots from now to the end of the
+ * day (a slot is good in full sun with a comfortable wind), the longest run of
+ * them as the best stretch (the earlier one when two tie), and a pill for now
+ * and for each good hour after it.
+ *
+ * @param {{ nowHour: number, isNow: boolean, selectedHour: number, slots?: Array<{ hour: number, good: boolean }> }} model
+ * @param {ReturnType<typeof windTodayChart>} chart
+ * @returns {null | {
+ *   best: null | { start: number, end: number, range: string, why: string },
+ *   pills: Array<{ hour: number, label: string, kmh: number|null, best: boolean, pressed: boolean }>,
+ *   empty: string|null,
+ * }} null without a chart: with no wind at all there is nothing to judge by
+ */
+export function goodTimes(model, chart) {
+    if (!chart || !model) return null;
+    const { nowHour, isNow, selectedHour } = model;
+    const byHour = new Map(columnsOf(chart).map(column => [column.hour, column]));
+    const good = (Array.isArray(model.slots) ? model.slots : []).filter(slot => slot?.good && Number.isInteger(slot.hour));
+
+    // Runs of consecutive good hours; `end` is the hour after the last one.
+    const runs = [];
+    for (const slot of good) {
+        const last = runs.at(-1);
+        if (last && last.end === slot.hour) last.end = slot.hour + 1;
+        else runs.push({ start: slot.hour, end: slot.hour + 1 });
+    }
+    const longest = runs.reduce((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
+    const inBest = hour => Boolean(longest) && hour >= longest.start && hour < longest.end;
+
+    let best = null;
+    if (longest) {
+        const inside = [];
+        for (let hour = longest.start; hour < longest.end; hour += 1) if (byHour.has(hour)) inside.push(byHour.get(hour));
+        const wind = largest(inside.map(column => column.kmh));
+        const gust = largest(inside.map(column => column.gustKmh));
+        const feels = inside.map(column => column.feelsLike).filter(value => finite(value) != null);
+        const lo = feels.length ? Math.min(...feels) : null;
+        const hi = feels.length ? Math.max(...feels) : null;
+        const why = `Sunny${wind != null ? ` and ${windWord(wind).toLowerCase()}` : ''}`
+            + `${gust != null && (wind == null || gust > wind) ? `, gusts to ${gust} km/h` : ''}.`
+            + `${lo == null ? '' : lo === hi ? ` Feels like ${lo}°.` : ` Feels like ${lo}–${hi}°.`}`;
+        best = {
+            start: longest.start,
+            end: longest.end,
+            range: `${longest.start === nowHour ? 'Now' : formatHour(longest.start)} – ${formatHour(longest.end)}`,
+            why,
+        };
+    }
+
+    const kmhAt = hour => finite(byHour.get(hour)?.kmh);
+    const pills = [
+        { hour: nowHour, label: 'Now', kmh: kmhAt(nowHour), best: inBest(nowHour), pressed: Boolean(isNow) },
+        ...good.filter(slot => slot.hour > nowHour).map(slot => ({
+            hour: slot.hour,
+            label: formatHour(slot.hour),
+            kmh: kmhAt(slot.hour),
+            best: inBest(slot.hour),
+            pressed: !isNow && slot.hour === selectedHour,
+        })),
+    ];
+    return { best, pills, empty: good.length ? null : NO_GOOD_TIME };
 }
