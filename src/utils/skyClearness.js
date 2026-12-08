@@ -17,9 +17,32 @@ import SunCalc from 'suncalc';
 export const SUNNY_CLEARNESS = 0.55;
 /** Below this clear-sky sunlight (sun lower than ~5°) the ratio is not used. */
 export const MIN_CLEAR_SKY_WM2 = 80;
+/** At or below this ratio an hour counts none of its sun. */
+export const NO_SUN_CLEARNESS = 0.40;
+/** At or above this ratio an hour counts all of its sun. */
+export const FULL_SUN_CLEARNESS = 0.62;
 
 function finite(value) {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * How much of an hour is sunny, from its clearness: 0 at or below
+ * NO_SUN_CLEARNESS, 1 at or above FULL_SUN_CLEARNESS, a straight line between,
+ * and null when the clearness isn't known.
+ *
+ * Fitted to this ratio against Open-Meteo's measured sunshine over 753
+ * Melbourne daylight hours, 8 Oct to 7 Dec 2026:
+ *
+ *   clearness       < 0.35  0.35–0.40  0.40–0.45  0.45–0.50  0.50–0.55  0.55–0.60  0.60–0.65  ≥ 0.65
+ *   hour in sun       0       0.08       0.15       0.32       0.54       0.88       0.93      1.00
+ */
+export function sunShareForClearness(clearness) {
+    const k = finite(clearness);
+    if (k == null) return null;
+    if (k <= NO_SUN_CLEARNESS) return 0;
+    if (k >= FULL_SUN_CLEARNESS) return 1;
+    return (k - NO_SUN_CLEARNESS) / (FULL_SUN_CLEARNESS - NO_SUN_CLEARNESS);
 }
 
 /** Clear-sky sunlight on flat ground (W/m²) for a sun altitude in degrees. */

@@ -13,16 +13,23 @@
  * passing showers. The one exception is the current hour while its reading
  * has rain: then it is raining now, whatever the hour's forecast says.
  *
+ * Each hour also carries `forecastShare`, how much of its clear-sky sun the
+ * forecast expects: 1 for a sunny hour, part for a cloudy one (from its
+ * clearness, else its cloud cover, at most CLOUDY_MAX_SHARE), 0 for rain and
+ * night, and null for daylight without a forecast.
+ *
  * `now.rain` is the one rain verdict every screen words (skyNow.js):
  * 'raining' when the current reading has rain, 'likely' when the reading is
  * dry but this hour's forecast is rain, otherwise null. It is set at night too.
  */
 
-import { SUNNY_CLEARNESS } from './skyClearness.js';
+import { SUNNY_CLEARNESS, sunShareForClearness } from './skyClearness.js';
 import { venueHour, venueTimeParts, venueUtcOffsetSeconds } from './venueTime.js';
 
 export const CLOUDY_PCT = 60;
 export const RAIN_CHANCE_PCT = 50;
+/** The most of its clear-sky sun a cloudy hour counts as forecast sun. */
+export const CLOUDY_MAX_SHARE = 0.45;
 const RAIN_CODE_MIN_CHANCE_PCT = 30;
 const RAIN_MM = 0.5;
 
@@ -51,6 +58,29 @@ function isCloudyHour({ cloud, clearness }) {
 function finite(value) {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
+}
+
+const clamp01 = value => Math.min(1, Math.max(0, value));
+
+// A cloudy hour counts part of its sun: from its clearness, else its cloud cover.
+function forecastShareFor(kind, { cloud, clearness }) {
+  if (kind === 'sun') return 1;
+  if (kind === 'day') return null;
+  if (kind !== 'cloud') return 0;
+  const share = sunShareForClearness(clearness) ?? (cloud == null ? null : clamp01((100 - cloud) / 80));
+  return share == null ? 0 : Math.min(CLOUDY_MAX_SHARE, share);
+}
+
+/**
+ * An hour slot's `forecastShare`. A slot built without one falls back to its
+ * kind: 1 for sun, null for daylight without a forecast (or no slot), else 0.
+ */
+export function slotForecastShare(slot) {
+  if (!slot) return null;
+  const share = finite(slot.forecastShare);
+  if (share != null) return share;
+  if (slot.kind === 'sun') return 1;
+  return slot.kind === 'day' ? null : 0;
 }
 
 /**
@@ -196,7 +226,9 @@ export function deriveSunForecast({
       else if (isCloudyHour(f)) kind = 'cloud';
       else kind = 'sun';
     }
-    hours.push({ hour, kind, cloud: f.cloud ?? null, rainChance: f.rainChance ?? null });
+    hours.push({
+      hour, kind, cloud: f.cloud ?? null, rainChance: f.rainChance ?? null, forecastShare: forecastShareFor(kind, f),
+    });
   }
 
   const isSunUp = hasDaylight && nowHour >= sunriseHour && nowHour < sunsetHour;
