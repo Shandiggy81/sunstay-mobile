@@ -214,6 +214,10 @@ describe('outsideToday', () => {
                 assert.ok(!denials.includes(model.verdict.sunSentence), `${hour}:30: ${model.verdict.sunSentence}`);
             }
         }
+        const say = (shade, hour) => outsideToday({ forecast, shade, windRows, selectedMinutes: hour * 60 + 30 }).verdict.sunSentence;
+        assert.equal(say(null, 15), 'Some sun through the cloud for the rest of the day.');
+        assert.equal(say(windows, 12), 'Some sun through the cloud until 1pm.');
+        assert.equal(say(windows, 13), 'Some sun through the cloud from 3pm.');
         // Overcast hours keep none of their sun, so the card still says so.
         const overcast = hourlyBlock({ cloud: hour => (hour >= 12 ? 100 : 10) });
         const grey = outsideToday({ forecast: forecastAt(11, overcast), windRows: rowsFor(overcast), selectedMinutes: 15 * 60 });
