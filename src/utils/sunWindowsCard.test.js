@@ -230,6 +230,7 @@ describe('forecastSunMinutes and clearSkyTotal', () => {
     const rainAt11 = forecastFor((h) => (h === 11 ? 'rain' : 'sun'));
 
     it('counts only the window minutes that fall in forecast sun hours', () => {
+        // Hours built without forecastShare, as here, count as before: sun in full, anything else not at all.
         assert.equal(forecastSunMinutes({ windows, forecast: rainAt11, timeZone: TIMEZONE }), 30 + 60 + 15);
         assert.equal(forecastSunMinutes({ windows, forecast: rainAt11, timeZone: TIMEZONE, from: at('12:30:00').getTime() }), 45);
         assert.equal(forecastSunMinutes({ windows, forecast: forecastFor(() => 'cloud'), timeZone: TIMEZONE }), 0);
@@ -239,6 +240,18 @@ describe('forecastSunMinutes and clearSkyTotal', () => {
         assert.equal(forecastSunMinutes({ windows, forecast: { hasHourly: false, hours: [] } }), null);
         // Numbers (epoch ms) work as well as Dates, as cardSunWindows gives them.
         assert.equal(forecastSunMinutes({ windows: [{ start: at('10:30:00').getTime(), end: at('11:00:00').getTime() }], forecast: rainAt11, timeZone: TIMEZONE }), 30);
+    });
+
+    it('counts a cloudy hour’s minutes by the forecast’s share of its sun', () => {
+        const shared = { hasHourly: true, hours: Array.from({ length: 24 }, (_, hour) => ({
+            hour,
+            kind: hour === 11 ? 'cloud' : hour === 12 ? 'day' : 'sun',
+            forecastShare: hour === 11 ? 0.4 : hour === 12 ? null : 1,
+        })) };
+        // 10:30–11 sun (30) + 11–12 cloudy at 0.4 (24) + 12–1 no forecast (0) + 1–1:15 sun (15).
+        assert.equal(forecastSunMinutes({ windows, forecast: shared, timeZone: TIMEZONE }), 69);
+        assert.deepEqual(clearSkyTotal({ totalMinutes: 165, windows, forecast: shared, timeZone: TIMEZONE }),
+            { clearSky: true, forecastMinutes: 69, forecastText: 'About 1h 9m forecast today' });
     });
 
     it('a clear-sky total reads "today" only when the forecast gives all of it', () => {

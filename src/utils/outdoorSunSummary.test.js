@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { outdoorSunSummary } from './outdoorSunSummary.js';
 import { outdoorSunDay, sunMomentsFromDay } from './sunMoments.js';
 import { deriveSunForecast } from './sunForecastState.js';
+import { clearSkyTotal } from './sunWindowsCard.js';
 import { venueStatTiles } from './venueStatTiles.js';
 
 // Melbourne daylight time, 19 Oct 2026: UTC+11.
@@ -166,6 +167,16 @@ function forecastWith(slotFor, now, current = {}) {
 const RAIN_ALL_DAY = () => ({ rain: 95, code: 3, cloud: 100 });
 
 describe('outdoorSunSummary against the forecast (sky-now verdict)', () => {
+    it('counts the sun a cloudy hour lets through, alike in the sentence and the moments panel', () => {
+        const night = at(21);
+        // Noon is cloudy at 70% cover (no clearness): 30/80 of its 50 window minutes. 1pm is sunny: 38.
+        const forecast = forecastWith(h => (h === 12 ? { cloud: 70 } : {}), night);
+        assert.equal(outdoorSunSummary({ daily: DAY, forecast, now: night, timeZone: TZ }).sentence,
+            'The sun has set. About 57m of direct sun was forecast here today.');
+        assert.equal(clearSkyTotal({ totalMinutes: DAY.totalMinutes, windows: DAY.windows, forecast, timeZone: TZ }).forecastText,
+            'About 57m forecast today');
+    });
+
     it('rain likely in the sun window: no clear-sky sun is promised', () => {
         const now = at(12, 30);
         const s = outdoorSunSummary({ daily: DAY, forecast: forecastWith(RAIN_ALL_DAY, now), now, timeZone: TZ });
