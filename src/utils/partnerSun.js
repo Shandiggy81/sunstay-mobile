@@ -11,6 +11,7 @@ import { localTimeToSliderMinutes } from './todMinutes.js';
 import { venueCardSunSection } from './venueCardSunFlow.js';
 import { windChip } from './venueConditionChips.js';
 import { venueFeelsLike, venueSunForecast } from './venueSun.js';
+import { windTodayInputs } from './windToday.js';
 
 const finite = value => {
     if (value == null || value === '') return null;
@@ -35,8 +36,8 @@ const finite = value => {
  * @param {number[]|null} [input.horizon] useVenueSunProfile()'s horizon
  * @param {Date} [input.now]
  * @param {number|null} [input.selectedMinutes] the app's time of day (todMinutes)
- * @returns {null | { model: object|null, sky: object|null, summary: object|null, forecast: object }}
- *   null without coordinates or a usable time zone
+ * @returns {null | { model: object|null, sky: object|null, summary: object|null, forecast: object, wind: ReturnType<typeof windTodayInputs> }}
+ *   null without coordinates or a usable time zone; `wind` is the wind section's inputs (windTodayInputs), null without live weather
  */
 export function partnerDayModel({ venue, weather = null, weatherUnavailable = false, microclimate = null, horizon = null, now = new Date(), selectedMinutes = null } = {}) {
     const lat = finite(venue?.lat);
@@ -81,7 +82,9 @@ export function partnerDayModel({ venue, weather = null, weatherUnavailable = fa
         selectedMinutes,
         nowSliderMinutes: localTimeToSliderMinutes(now),
     }) : null;
-    return { model, sky, summary, forecast };
+    // The same inputs the guest card hands its wind section.
+    const wind = windTodayInputs({ dayWind, windNow, feelsLike, venue });
+    return { model, sky, summary, forecast, wind };
 }
 
 /**

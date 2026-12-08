@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { outsideHill } from './outsideHill.js';
-import { outsideToday, rowsForLocalDay } from './outsideToday.js';
+import { outsideToday, rowsForLocalDay, venueDayWind } from './outsideToday.js';
 import { skyNow } from './skyNow.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
-import { goodTimes, windTodayChart, windTodayLine } from './windToday.js';
+import { goodTimes, windTodayChart, windTodayInputs, windTodayLine } from './windToday.js';
 import { generateHourlyForecast } from '../data/windIntelligence.js';
 
 // The same Melbourne summer-time day as outsideHill.test.js (UTC+11).
@@ -232,5 +232,33 @@ describe('goodTimes', () => {
         const { model, rows } = dayFor({ hour: 8, hourly: hourlyBlock({ wind: () => 8 }) });
         const times = goodTimes(model, windTodayChart(model, { rows }));
         assert.ok(times.pills.at(-1).hour >= 15, `last pill ${times.pills.at(-1).label}`);
+    });
+});
+
+describe('windTodayInputs', () => {
+    // As outsideToday.test.js builds the live weather.
+    const weatherFor = hourly => ({ main: { temp: 20, humidity: 50 }, wind: { speed: 20 / 3.6, deg: 350 }, windGusts: 30, hourly, utcOffsetSeconds: OFFSET });
+    const dayWindFor = venue => venueDayWind({ weather: weatherFor(hourlyBlock()), venue, dayKey: DAY, timeZone: TZ });
+
+    it('hands the section the day’s rows, now’s reading and the shelter', () => {
+        const dayWind = dayWindFor(VENUE);
+        const inputs = windTodayInputs({ dayWind, windNow: { kmh: 6 }, feelsLike: 18, venue: VENUE });
+        assert.equal(inputs.rows, dayWind.rows);
+        assert.deepEqual(inputs.now, { kmh: 6, gustKmh: dayWind.gustKmh, direction: dayWind.direction, feelsLike: 18 });
+        assert.equal(inputs.shelter.openKmh, dayWind.openAirKmh);
+        assert.equal(inputs.shelter.hereKmh, 6);
+        assert.match(inputs.shelter.share, /open-air wind/);
+        assert.equal(inputs.warning, dayWind.warning);
+    });
+
+    it('has no shelter without a factor, and nothing without the day’s wind', () => {
+        assert.equal(windTodayInputs({ dayWind: null }), null);
+        const dayWind = dayWindFor(VENUE);
+        assert.equal(windTodayInputs({ dayWind: { ...dayWind, factor: null } }).shelter, null);
+    });
+
+    it('pales an illustrative profile', () => {
+        const venue = { ...VENUE, comfortProfilesIllustrative: true };
+        assert.equal(windTodayInputs({ dayWind: dayWindFor(venue), windNow: { kmh: 6 }, venue }).shelter.illustrative, true);
     });
 });

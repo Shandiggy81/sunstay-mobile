@@ -13,6 +13,9 @@ import { DAY_CHART_WIDTH, dayAxis, dayTicks, finite, round } from './dayChart.js
 import { directionName } from './roomProfiles.js';
 import { formatHour } from './sunForecastState.js';
 import { windBand, windWord } from './venueConditionChips.js';
+import { windFactorView } from './windComfortView.js';
+import { describeWindExposure } from './windExposure.js';
+import { getWindProfile } from '../data/windIntelligence.js';
 
 // A calm day stays low: the scale reaches at least this far, where the hill's old wind bars were full.
 const SCALE_FLOOR_KMH = 45;
@@ -258,4 +261,43 @@ export function goodTimes(model, chart) {
         })),
     ];
     return { best, pills, empty: good.length ? null : NO_GOOD_TIME };
+}
+
+/**
+ * What the wind section needs besides the day model, built once for the venue
+ * card and the partner preview: the day's wind rows, now's reading (the wind
+ * tile's speed, so the sentence and the tile agree), how sheltered the spot
+ * is, and now's wind warning.
+ *
+ * @param {object} input
+ * @param {ReturnType<typeof import('./outsideToday.js').venueDayWind>} input.dayWind
+ * @param {{ kmh?: number|null }|null} [input.windNow] windChip() for now
+ * @param {number|null} [input.feelsLike] the card's feels-like
+ * @param {object|null} [input.venue]
+ * @returns {null | {
+ *   rows: object[],
+ *   now: { kmh: number|null, gustKmh: number|null, direction: number|null, feelsLike: number|null },
+ *   shelter: null | (ReturnType<typeof windFactorView> & { openKmh: number|null, hereKmh: number|null, tunnel: string|null }),
+ *   warning: object|null,
+ * }} null without the day's wind
+ */
+export function windTodayInputs({ dayWind, windNow = null, feelsLike = null, venue = null } = {}) {
+    if (!dayWind) return null;
+    const hereKmh = finite(windNow?.kmh);
+    const factor = dayWind.factor ? windFactorView({
+        ...dayWind.factor,
+        note: dayWind.factor.note ?? getWindProfile(venue).venueNote,
+        illustrative: Boolean(venue?.comfortProfilesIllustrative),
+    }) : null;
+    return {
+        rows: Array.isArray(dayWind.rows) ? dayWind.rows : [],
+        now: { kmh: hereKmh, gustKmh: finite(dayWind.gustKmh), direction: finite(dayWind.direction), feelsLike: finite(feelsLike) },
+        shelter: factor ? {
+            ...factor,
+            openKmh: finite(dayWind.openAirKmh),
+            hereKmh,
+            tunnel: dayWind.exposure?.tunnel ? describeWindExposure(dayWind.exposure, 'now') : null,
+        } : null,
+        warning: dayWind.warning ?? null,
+    };
 }
