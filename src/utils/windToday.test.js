@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { outsideHill } from './outsideHill.js';
-import { outsideToday, rowsForLocalDay, venueDayWind } from './outsideToday.js';
+import { outsideToday, rowsForLocalDay, shadeByHour, venueDayWind } from './outsideToday.js';
 import { skyNow } from './skyNow.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { goodTimes, windTodayChart, windTodayInputs, windTodayLine } from './windToday.js';
@@ -28,10 +28,10 @@ function hourlyBlock({ wind = () => 20, gusts = hour => wind(hour) + 12, directi
 }
 
 // The card's pipeline: today's sky, the venue's wind rows from local midnight, and the shared day model.
-function dayFor({ hour = 11, hourly = hourlyBlock(), selectedMinutes = null } = {}) {
+function dayFor({ hour = 11, hourly = hourlyBlock(), selectedMinutes = null, shade = null } = {}) {
     const forecast = deriveSunForecast({ hourly, utcOffsetSeconds: OFFSET, timeZone: TZ, now: at(hour), sunrise: at(6, 2), sunset: at(20, 5) });
     const rows = rowsForLocalDay(generateHourlyForecast(20, 20 / 3.6, 50, VENUE, 225, 32 / 3.6, { hourly, utcOffsetSeconds: OFFSET, now: at(0) }), DAY, TZ);
-    const model = outsideToday({ forecast, windRows: rows, selectedMinutes });
+    const model = outsideToday({ forecast, shade, windRows: rows, selectedMinutes });
     return { model, rows, sky: skyNow(forecast) };
 }
 
@@ -138,8 +138,22 @@ describe('windTodayChart', () => {
         assert.ok(nights.length > 0);
         for (const column of nights) assert.deepEqual(column.sun, { clear: 0, forecast: 0 }, column.label);
         assert.equal(sunny.legend.at(-1).key, 'sun');
+        // A grey day sinks the gold to the forecast's share: 95% cover lets (100 − 95) / 80 of each daylight hour through.
         const grey = dayFor({ hourly: hourlyBlock({ cloud: () => 95 }) });
-        assert.ok(windTodayChart(grey.model, { rows: grey.rows, showSun: true }).columns.every(c => c.sun.forecast === 0));
+        for (const column of windTodayChart(grey.model, { rows: grey.rows, showSun: true }).columns) {
+            assert.equal(column.sun.forecast, column.night ? 0 : 0.0625, column.label);
+        }
+    });
+
+    it('sinks a cloudy hour’s gold to the forecast’s share, and gives shade none', () => {
+        const shade = shadeByHour({ windows: [{ start: at(10, 30), end: at(14, 20) }], timeZone: TZ });
+        const { model, rows } = dayFor({ hourly: hourlyBlock({ cloud: hour => (hour === 12 ? 70 : 10) }), shade });
+        const column = hour => windTodayChart(model, { rows, showSun: true }).columns.find(c => c.hour === hour);
+        assert.deepEqual(column(11).sun, { clear: 1, forecast: 1 });
+        assert.deepEqual(column(12).sun, { clear: 1, forecast: 0.375 });
+        // 20 minutes in the sun reads as shade in words, so it gets no gold.
+        assert.equal(column(14).sun.forecast, 0);
+        assert.ok(column(14).sun.clear > 0);
     });
 
     it('labels the same hours as the hill', () => {
