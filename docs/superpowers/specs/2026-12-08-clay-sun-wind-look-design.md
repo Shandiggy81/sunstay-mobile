@@ -98,7 +98,10 @@ The wind board (a sky-blue chart, a best time with hour pills, and open-versus-h
 
 ## Decided by Shannon
 
-- **8 Dec 2026:** option A, the clay scene, for the top of the card and for the sides.
+- **8 Dec 2026:**
+  - option A, the clay scene, for the top of the card and for the sides;
+  - the scene replaces the "Today outside" hill, so the card has one picture and one time control. This
+    supersedes "keep the approved hill exactly" from the 7 Dec graph spec.
 - **Still standing from earlier:**
   - 2 Dec: "Through the year" stays the hill-shaped area, and `RoomSunCard` stays as it is.
   - 3 Dec: the partner Sun tab shows what guests see ("Hill, same as guests").
@@ -106,7 +109,6 @@ The wind board (a sky-blue chart, a best time with hour pills, and open-versus-h
     look, today's skyline for the building shade, and no Supabase change. Its design is kept outside the repo,
     in the Claude session notes folder `local_f9048574-c9a7-479d-9ba6-91011df26758`, as
     `2026-12-08-hill-three-layers-design.md`.
-- **Open:** whether the scene replaces the hill. This design assumes it does; see "Question for Shannon".
 
 ## Design
 
@@ -413,13 +415,3 @@ Shannon's OK.
    side cards, and the lanes go.
 9. **The building follows the card time** when the stay is today, and keeps its own time on another date.
 10. **The partner Sun tab follows the guest card.** The partner's hotel room and short-stay lanes stay.
-
-## Question for Shannon
-
-Should the clay scene replace the "Today outside" hill?
-- **Yes (recommended):** one picture and one time control. The hill's layers move into the scene: the dotted
-  path is daylight, the gold stretch is the sun on the spot, and the sky icons show the forecast.
-- **No:** the scene sits on top and the hill stays under it as the detailed graph. The card gets longer, with
-  two pictures of the same day.
-
-The 7 Dec graph spec said "keep the approved hill exactly", so it's her call.
