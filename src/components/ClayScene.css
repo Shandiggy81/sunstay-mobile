@@ -1,0 +1,111 @@
+.ss-clay-scene {
+    --ss-clay-sky: linear-gradient(#f9ead5, #fff7e8 72%, #f2dac0);
+    --ss-clay-ground-top: #efdbca;
+    --ss-clay-ground-bottom: #ddc4b1;
+    --ss-clay-path: #8d746a;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 358 / 272;
+    overflow: hidden;
+    border-radius: 22px;
+    container-type: inline-size;
+    background: var(--ss-clay-sky);
+}
+
+.ss-clay-scene[data-scene-phase='dawn'] {
+    --ss-clay-sky: linear-gradient(#263652, #666179 58%, #e8b09e);
+    --ss-clay-ground-top: #99848a;
+    --ss-clay-ground-bottom: #716d80;
+    --ss-clay-path: #eee0d4;
+}
+
+.ss-clay-scene[data-scene-phase='morning'] {
+    --ss-clay-sky: linear-gradient(#f6c6b3, #fff3df 77%, #efd4bb);
+}
+
+.ss-clay-scene[data-scene-phase='evening'] {
+    --ss-clay-sky: linear-gradient(#e9a890, #f9ceb1 63%, #ffdfc0);
+}
+
+.ss-clay-scene[data-scene-phase='night'] {
+    --ss-clay-sky: linear-gradient(#14243f, #2b3b58 70%, #68657b);
+    --ss-clay-ground-top: #777b92;
+    --ss-clay-ground-bottom: #545d77;
+    --ss-clay-path: #c0bcc7;
+}
+
+.ss-clay-scene__art,
+.ss-clay-scene__drawing {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.ss-clay-scene__art[data-dim] {
+    background: rgb(15 23 42 / .14);
+    filter: brightness(.8) saturate(.76);
+}
+
+.ss-clay-scene__path,
+.ss-clay-scene__stretch {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ss-clay-scene__path {
+    stroke: var(--ss-clay-path);
+    stroke-width: 2.25px;
+    stroke-dasharray: .1 5.1;
+}
+
+.ss-clay-scene__stretch {
+    stroke-width: 6px;
+}
+
+.ss-clay-scene__spot,
+.ss-clay-scene__sky-icon {
+    display: grid;
+    position: absolute;
+    aspect-ratio: 1;
+    place-items: center;
+}
+
+.ss-clay-scene__spot {
+    left: 50%;
+    bottom: 5%;
+    width: 48%;
+    transform: translateX(-50%);
+}
+
+.ss-clay-scene__spot[data-muted] {
+    filter: saturate(.55) brightness(.86);
+}
+
+.ss-clay-scene__sky-icon {
+    left: var(--ss-clay-x);
+    width: 17.3%;
+    transform: translate(-50%, -50%);
+}
+
+.ss-clay-scene__spot > *,
+.ss-clay-scene__sky-icon > * {
+    width: 100% !important;
+    height: auto !important;
+}
+
+.ss-clay-scene__end {
+    position: absolute;
+    left: var(--ss-clay-x);
+    transform: translateX(clamp(calc(5px - var(--ss-clay-x)), -50%, calc(100cqw - var(--ss-clay-x) - 100% - 5px)));
+    margin-top: 7px;
+    padding: 1px 6px;
+    background: #fffaf1;
+    border-radius: 12px;
+    color: #475569;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    line-height: 1.45;
+    white-space: nowrap;
+}
