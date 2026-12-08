@@ -26,13 +26,13 @@ const kmh = ms => (Number.isFinite(ms) ? Math.round(ms * 3.6) : null);
 
 // Shown when there is no usable temperature. The heading stays so the
 // section does not appear to lose its content.
-const WindComfortUnavailable = ({ windSectionShown }) => (
+const WindComfortUnavailable = () => (
     <section className="ss-wind" aria-label="Wind and comfort">
         <div className="ss-wind__head">
             <ClayIcon name="windsock" size={40} />
             <div>
                 <h3 className="ss-wind__title">Wind &amp; comfort</h3>
-                {!windSectionShown && <p className="ss-wind__verdict">Forecast data is unavailable for this venue right now.</p>}
+                <p className="ss-wind__verdict">Forecast data is unavailable for this venue right now.</p>
             </div>
         </div>
     </section>
@@ -94,7 +94,7 @@ const WindComfortPanel = ({ venue, microclimate = null, windSectionShown = false
         };
     }, [weather, unavailable, venue, microclimate, showNoise]);
 
-    if (!data) return <WindComfortUnavailable windSectionShown={windSectionShown} />;
+    if (!data) return <WindComfortUnavailable />;
 
     // The noise tile follows the hour picked on the card's graphs.
     const chosenRow = day && !day.isNow ? (dayRows ?? []).find(row => row.hour === day.selectedHour) ?? null : null;

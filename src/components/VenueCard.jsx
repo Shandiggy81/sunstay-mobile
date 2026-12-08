@@ -622,9 +622,10 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     .find((d) => typeof d === 'string' && d.trim())?.trim() ?? null;
 
   const statTiles = venueStatTiles({ venue, microclimate: microclimateEntry, weather: liveWeather, forecast, score, scoreLoading: overviewScore.loading, feelsLike, sunNow: outdoorSummary, isNight: nightAtScoreTime, skyKindAtScore: skyAtScoreTime });
-  // Sun and wind together, for bars, cafes and other outdoor venues: the sky
-  // The forecast, venue shade and wind rows share a local-hour axis.
-  // Stays use this day's wind alongside their rooms' separate sun view.
+  // Sun and wind together: the sky from this card's forecast, the venue's own
+  // shade and the day's wind rows, lined up by local hour (utils/outsideToday.js).
+  // Every card gets the day model, because the wind section draws on its axis;
+  // stays show their rooms' sun instead of the hill.
   const dayWind = useMemo(
     () => venueDayWind({ weather: liveWeather, venue, microclimate: microclimateEntry, dayKey: todayKey, timeZone: venueTimeZone }),
     [liveWeather, todayKey, venueTimeZone, venue, microclimateEntry],
