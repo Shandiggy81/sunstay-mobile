@@ -8,6 +8,7 @@
  * shows. This file only lines them up by venue-local hour, so the headline,
  * the strip and the tiles cannot disagree with the rest of the card.
  */
+import { compassPoint } from './comfortDisplay.js';
 import { PART_SUN_FRACTION, SUN_CURVE_SLOTS } from './microclimate.js';
 import { outdoorHourStates, outdoorSlot, outdoorVerdict } from './outdoorVerdict.js';
 import { formatHour, slotForecastShare } from './sunForecastState.js';
@@ -115,7 +116,11 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  *   range: { start: number, end: number }, sunriseHour: number|null, sunsetHour: number|null, marker: number,
  *   lanes: Array<{ hour: number, label: string, sun: string, sky: 'sun'|'cloud'|'rain'|'night'|'unknown', share: number,
  *     forecast: number|null, windKmh: number|null, windBand: number|null, estimated: boolean }>,
- *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean },
+ *   hourStates: Array<'sun'|'part'|'shade'|'cloud'|'rain'|'dawn'|'dark'|null>, the verdict's state for each local hour
+ *     without the wind (now from the live reading; null where the sky isn't known), for the clay scene,
+ *   raining: boolean, rain falling now (the live reading says so), not forecast rain,
+ *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean,
+ *     windFrom: number|null, windPoint: string|null }, `windFrom` in degrees and `windPoint` its compass point ('SW'),
  *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>, from now to the end of the day
  *     (dark, dawn and unknown-sky hours left out, and hours with no wind forecast skipped),
  * }} null when there is no hourly sky to draw
@@ -188,8 +193,13 @@ export function outsideToday(input = {}) {
     });
 
     // The strip draws each hour's sun even where the wind is missing.
-    const sunStates = outdoorHourStates(base.map(entry => ({ ...entry, windKmh: 0, feelsLike: 0, windLevel: 'green', windFrom: null })));
+    const withoutWind = entry => ({ ...entry, windKmh: 0, feelsLike: 0, windLevel: 'green', windFrom: null });
+    const sunStates = outdoorHourStates(base.map(withoutWind));
     const liveStates = outdoorHourStates(withLive);
+    // The clay scene's state for each hour: the verdict's own, with now from the card's live reading, worked out
+    // without the wind so a missing wind forecast (#338) never blanks the picture. Null where the sky isn't known.
+    const hourStates = outdoorHourStates(withLive.map(withoutWind))
+        .map((state, hour) => (withLive[hour].isDaylight && !withLive[hour].skyKnown ? null : state));
 
     // One night hour either side of the daylight, widened to hold now and the chosen hour.
     const lit = base.filter(entry => entry.isDaylight).map(entry => entry.hour);
@@ -248,15 +258,36 @@ export function outsideToday(input = {}) {
         sunsetHour: hasSunTimes ? sunset : null,
         marker: (selectedHour - start + 0.5) / (end - start + 1),
         lanes,
+        hourStates,
+        // "Raining" is only for rain falling now (#328); forecast rain is "Rain likely".
+        raining: isNow && hourStates[selectedHour] === 'rain' && live?.rain === 'raining',
         readout: {
             windWord: windWord(at.windKmh),
             windKmh: at.windKmh == null ? null : Math.round(at.windKmh),
             feelsLike: at.feelsLike == null ? null : Math.round(at.feelsLike),
             rainChance: at.rainChance == null ? null : Math.round(at.rainChance),
             estimated: at.estimated,
+            windFrom: at.windFrom,
+            windPoint: compassPoint(at.windFrom),
         },
         slots,
     };
+}
+
+/**
+ * The one sentence under the card's sun picture. For now it is the card's own
+ * sun sentence (today's windows, to the minute) with the feels line; for a
+ * chosen hour, that hour's sun and feels lines.
+ *
+ * @param {ReturnType<typeof outsideToday>} model
+ * @param {string} nowSentence the card's sun sentence for now
+ * @returns {string}
+ */
+export function cardSunSentence(model, nowSentence) {
+    if (!model) return nowSentence;
+    if (model.isNow) return [nowSentence, model.verdict?.feelsSentence].filter(Boolean).join(' ');
+    if (model.verdict) return [model.verdict.sunSentence, model.verdict.feelsSentence].filter(Boolean).join(' ');
+    return 'The forecast does not cover this hour yet.';
 }
 
 /**

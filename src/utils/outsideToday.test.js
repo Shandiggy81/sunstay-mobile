@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { miniStrip, outsideToday, rowsForLocalDay, shadeByHour, venueDayWind, verdictWindLevel } from './outsideToday.js';
+import { cardSunSentence, miniStrip, outsideToday, rowsForLocalDay, shadeByHour, venueDayWind, verdictWindLevel } from './outsideToday.js';
 import { deriveSunForecast } from './sunForecastState.js';
 import { windWord } from './venueConditionChips.js';
 import { generateHourlyForecast, measuredWindOptions } from '../data/windIntelligence.js';
@@ -339,7 +339,7 @@ describe('outsideToday', () => {
         assert.equal(lane(model, 12).windBand, null);
         assert.equal(model.verdict, null);
         assert.deepEqual(model.slots, []);
-        assert.deepEqual(model.readout, { windWord: null, windKmh: null, feelsLike: null, rainChance: 5, estimated: false });
+        assert.deepEqual(model.readout, { windWord: null, windKmh: null, feelsLike: null, rainChance: 5, estimated: false, windFrom: null, windPoint: null });
     });
 
     it('returns null without an hourly sky to draw', () => {
@@ -375,6 +375,76 @@ describe('outsideToday', () => {
         assert.equal(outsideToday({ forecast, windRows: rows, selectedMinutes: 11 * 60 + 5 }).isNow, true);
         assert.equal(outsideToday({ forecast, windRows: rows, selectedMinutes: NaN }).isNow, true);
         assert.equal(JSON.stringify([forecast, rows]), before);
+    });
+});
+
+describe('the hour states the scene draws', () => {
+    const WINDOWS = [{ start: at(9, 15), end: at(13, 40) }, { start: at(15, 5), end: at(19, 26) }];
+    const DAYS = {
+        clear: hourlyBlock(),
+        cloudy: hourlyBlock({ cloud: hour => (hour >= 11 && hour < 16 ? 70 : 10) }),
+        rain: hourlyBlock({ rainChance: hour => (hour >= 12 && hour < 17 ? 90 : 5) }),
+    };
+
+    it('hourStates matches the verdict for every hour of a clear, a cloudy and a rain day', () => {
+        for (const [name, hourly] of Object.entries(DAYS)) for (let hour = 0; hour < 24; hour += 1) {
+            const model = outsideToday({ forecast: forecastAt(5, hourly), shade: shadeByHour({ windows: WINDOWS, timeZone: TZ }),
+                windRows: rowsFor(hourly), selectedMinutes: hour * 60 });
+            if (model.verdict) assert.equal(model.hourStates[hour], model.verdict.state, `${name} ${hour}`);
+        }
+    });
+
+    it("now follows the card's live reading, while the lane keeps the hour's average", () => {
+        const model = outsideToday({ forecast: forecastAt(14, hourlyBlock()), windRows: rowsFor(hourlyBlock()), live: { sunKind: 'sun' },
+            shade: shadeByHour({ windows: [{ start: at(12, 1), end: at(14, 30) }], timeZone: TZ }) });
+        assert.equal(lane(model, 14).sun, 'part');
+        assert.equal(model.hourStates[14], 'sun');
+        assert.equal(model.verdict.state, 'sun');
+    });
+
+    it('a missing wind forecast leaves the verdict out but keeps the hour state', () => {
+        const model = outsideToday({ forecast: forecastAt(14, hourlyBlock()), windRows: [], selectedMinutes: 15 * 60,
+            shade: shadeByHour({ windows: WINDOWS, timeZone: TZ }) });
+        assert.equal(model.verdict, null);
+        assert.equal(model.hourStates[15], 'sun');
+    });
+
+    it('raining is only rain falling in the reading now', () => {
+        const hourly = hourlyBlock({ rainChance: hour => (hour === 11 || hour === 13 ? 95 : 5) });
+        const make = (live, pick = null) => outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), live, selectedMinutes: pick });
+        assert.equal(make({ sunKind: 'rain', rain: 'raining' }).raining, true);
+        assert.equal(make({ sunKind: 'rain', rain: 'likely' }).raining, false);
+        assert.equal(make(null).raining, false);
+        assert.equal(make({ sunKind: 'rain', rain: 'raining' }, 13 * 60).raining, false);
+    });
+
+    it('the readout says where the wind comes from', () => {
+        const hourly = hourlyBlock({ direction: hour => (hour === 15 ? 225 : 350) });
+        const later = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), selectedMinutes: 15 * 60 });
+        assert.deepEqual([later.readout.windFrom, later.readout.windPoint], [225, 'SW']);
+        const now = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), live: { windFrom: 90 } });
+        assert.equal(now.readout.windPoint, 'E');
+    });
+});
+
+describe('cardSunSentence', () => {
+    const now = outsideToday({ forecast: forecastAt(14, hourlyBlock()), windRows: rowsFor(hourlyBlock()) });
+    const later = outsideToday({ forecast: forecastAt(14, hourlyBlock()), windRows: rowsFor(hourlyBlock()), selectedMinutes: 16 * 60 });
+
+    it("now keeps the card's own sun sentence and adds the feels line", () => {
+        assert.equal(cardSunSentence(now, 'Direct sun here until 7:26pm.'), `Direct sun here until 7:26pm. ${now.verdict.feelsSentence}`);
+    });
+
+    it("a chosen hour says that hour's sun and feels lines", () => {
+        assert.equal(cardSunSentence(later, 'ignored'), `${later.verdict.sunSentence} ${later.verdict.feelsSentence}`);
+    });
+
+    it('without a day model it is the sentence for now', () => {
+        assert.equal(cardSunSentence(null, 'Sunny now.'), 'Sunny now.');
+    });
+
+    it('says when the forecast does not cover the chosen hour', () => {
+        assert.equal(cardSunSentence({ ...later, verdict: null }, 'ignored'), 'The forecast does not cover this hour yet.');
     });
 });
 
