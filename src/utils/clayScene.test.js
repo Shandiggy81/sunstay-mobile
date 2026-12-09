@@ -280,6 +280,31 @@ describe('sceneTitle', () => {
         assert.deepEqual([title({ now: 5 }), title({ now: 21 })], ['Before sunrise · sunrise 6:02am', 'After dark']);
     });
 
+    it('hands the time it names to the sentence under it as `at`, and null where it names none', () => {
+        const titled = options => {
+            const day = dayModel(options);
+            const named = sceneTitle(day, { stretches: sceneStretches(day, { windows: options.windows ?? null, timeZone: TZ }) });
+            return [named.text, named.at == null ? null : formatHour(named.at)];
+        };
+        assert.deepEqual([
+            titled({ now: 14, windows: noon }),
+            titled({ now: 10, windows: noon }),
+            titled({ now: 13, cloud: hour => (hour === 13 ? 70 : 10) }),
+            titled({ now: 5 }),
+        ], [
+            ['In the sun until 7:26pm', '7:26pm'],
+            ['In shade · sun from 12:01pm', '12:01pm'],
+            ['Cloudy · sun from 2pm', '2pm'],
+            ['Before sunrise · sunrise 6:02am', '6:02am'],
+        ]);
+        assert.deepEqual([
+            titled({ now: 19, windows: [{ start: at(12, 1), end: at(18, 10) }] }),
+            titled({ now: 13, cloud: hour => (hour >= 13 ? 100 : 10) }),
+            titled({ now: 11, rainChance: hour => (hour === 11 ? 95 : 5), live: { sunKind: 'rain', rain: 'raining' } }),
+            titled({ now: 21 }),
+        ], [['In shade for the rest of the day', null], ['Cloudy', null], ['Raining', null], ['After dark', null]]);
+    });
+
     it('never names a time past sunset', () => {
         const hourStates = Array.from({ length: 24 }, (_, hour) => (hour < 6 ? 'dawn' : hour <= 19 ? 'sun' : 'dark'));
         const lanes = Array.from({ length: 24 }, (_, hour) => ({ hour, sky: hour >= 6 && hour <= 19 ? 'sun' : 'night' }));

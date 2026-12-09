@@ -89,7 +89,7 @@ export function partnerDayModel({ venue, weather = null, weatherUnavailable = fa
     const wind = windTodayInputs({ dayWind, windNow, feelsLike, venue });
     // The guest card's clay scene and the sentence under it, built the same way.
     const scene = model ? clayScene(model, sceneInputs({ venue, lat, lng, daily, forecast, dayKey, timeZone })) : null;
-    const sentence = model ? cardSunSentence(model, summary?.sentence ?? sunSentence(forecast)) : null;
+    const sentence = model ? cardSunSentence(model, summary?.sentence ?? sunSentence(forecast), scene?.title) : null;
     return { model, sky, summary, forecast, wind, scene, sentence };
 }
 

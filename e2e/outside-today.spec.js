@@ -171,9 +171,11 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.getByLabel('Weather at 4pm')).toBeVisible();
   await expect(card.getByLabel('Weather at 4pm').getByText('Rain at 4pm', { exact: true })).toBeVisible();
   await expect(card.locator('[data-scene-pill]')).toHaveText('4pm');
-  // The scene's title and sentence replace the old sun line.
+  // The scene's title and sentence replace the old sun line. The title gives the
+  // sun's end to the minute, so the sentence doesn't add a whole-hour "Full sun until 8pm".
   await expect(card.getByLabel('Current venue conditions')).toHaveCount(0);
-  await expect(card.locator('[data-scene-sentence]')).toHaveText(/^Full sun until \d+pm\. Feels \d+° /);
+  await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
+  await expect(card.locator('[data-scene-sentence]')).toHaveText(/^Feels \d+° /);
 
   // A good-time pill in the wind section picks its hour; "Back to now" returns.
   const times = wind.getByRole('list', { name: 'Good times to sit outside', exact: true });

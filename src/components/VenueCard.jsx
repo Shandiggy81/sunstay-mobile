@@ -655,7 +655,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   // The wind word beside the sun score: the chosen hour's, or now's.
   const scoreWindWord = outside ? outside.readout.windWord : windNow?.text ?? null;
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
-  const outsideSentence = cardSunSentence(outside, sunNowSentence);
+  const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
   // The weather row follows the chosen hour.
   const outsideTiles = outside && !outside.isNow ? [
     statTiles[0],

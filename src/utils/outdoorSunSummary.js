@@ -68,6 +68,10 @@ export function outdoorSunSummary({ daily, forecast = null, now = new Date(), ti
     // "About 3h of direct sun was forecast here today", or null when none was.
     const forecastDay = (tense) => (Math.round(forecastToday ?? 0) > 0
         ? `About ${formatDuration(forecastToday)} of direct sun ${tense} forecast here today.` : null);
+    // What the forecast leaves of the windows from now on.
+    const forecastLater = Math.round(forecastLeft ?? 0) > 0
+        ? `About ${formatDuration(forecastLeft)} of sun is forecast here later today.`
+        : 'No direct sun is forecast here for the rest of today.';
 
     if (sunset != null && nowMs >= sunset) {
         let sentence = 'The sun has set for today.';
@@ -95,20 +99,22 @@ export function outdoorSunSummary({ daily, forecast = null, now = new Date(), ti
         if (!current && !next) {
             return result('shaded-rest', sky.kind, statText, `${lead} Buildings shade this venue for the rest of today.`);
         }
-        const later = forecastLeft == null
-            ? `${pair} clear-sky sun at this venue is still to come.`
-            : Math.round(forecastLeft) > 0
-                ? `About ${formatDuration(forecastLeft)} of sun is forecast here later today.`
-                : 'No direct sun is forecast here for the rest of today.';
+        const later = forecastLeft == null ? `${pair} clear-sky sun at this venue is still to come.` : forecastLater;
         return result(current ? 'sun-now' : 'shaded-now', sky.kind, statText, `${lead} ${later}`);
     }
+    // Cloud later in the windows moves the sun's end or start off the buildings'
+    // times, and the card's title names the forecast's time (clayScene.js), so
+    // the sentence then gives the forecast's sun, not the clear-sky times.
+    const cloudLater = forecastLeft != null && Math.round(forecastLeft) < remainingMinutes - 1;
     if (current) {
-        return result('sun-now', 'sun', `Sun until ${at(current[1])}`,
-            `Direct sun here until ${at(current[1])}. ${pair} is still to come.`);
+        return result('sun-now', 'sun', `Sun until ${at(current[1])}`, cloudLater
+            ? forecastLater
+            : `Direct sun here until ${at(current[1])}. ${pair} is still to come.`);
     }
     if (next) {
-        return result('shaded-now', 'shaded', `Sun from ${at(next[0])}`,
-            `Shaded by nearby buildings right now. Sun reaches this venue from ${at(next[0])}: ${pair} is still to come.`);
+        return result('shaded-now', 'shaded', `Sun from ${at(next[0])}`, `Shaded by nearby buildings right now. ${cloudLater
+            ? forecastLater
+            : `Sun reaches this venue from ${at(next[0])}: ${pair} is still to come.`}`);
     }
     return result('shaded-rest', 'shaded', 'No more sun today', !cutShort
         ? `Shaded by nearby buildings for the rest of today. This venue had about ${total} of direct sun.`

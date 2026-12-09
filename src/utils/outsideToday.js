@@ -277,16 +277,23 @@ export function outsideToday(input = {}) {
 /**
  * The one sentence under the card's sun picture. For now it is the card's own
  * sun sentence (today's windows, to the minute) with the feels line; for a
- * chosen hour, that hour's sun and feels lines.
+ * chosen hour, that hour's sun and feels lines. Where the scene's title names
+ * the hour's sun time ("In the sun until 7:26pm", "Before sunrise · sunrise
+ * 6:02am"), the hour's sun line goes: its whole hour ("Full sun until 8pm.")
+ * would give the guest a second, different time.
  *
  * @param {ReturnType<typeof outsideToday>} model
  * @param {string} nowSentence the card's sun sentence for now
+ * @param {{ at: number|null }|null} [title] sceneTitle() result for the same hour
  * @returns {string}
  */
-export function cardSunSentence(model, nowSentence) {
+export function cardSunSentence(model, nowSentence, title = null) {
     if (!model) return nowSentence;
     if (model.isNow) return [nowSentence, model.verdict?.feelsSentence].filter(Boolean).join(' ');
-    if (model.verdict) return [model.verdict.sunSentence, model.verdict.feelsSentence].filter(Boolean).join(' ');
+    if (model.verdict) {
+        const sun = title?.at != null ? null : model.verdict.sunSentence;
+        return [sun, model.verdict.feelsSentence].filter(Boolean).join(' ');
+    }
     return 'The forecast does not cover this hour yet.';
 }
 

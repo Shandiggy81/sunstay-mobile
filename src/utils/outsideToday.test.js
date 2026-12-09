@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardSunSentence, miniStrip, outsideToday, rowsForLocalDay, shadeByHour, venueDayWind, verdictWindLevel } from './outsideToday.js';
+import { sceneTitle } from './clayScene.js';
 import { deriveSunForecast } from './sunForecastState.js';
 import { windWord } from './venueConditionChips.js';
 import { generateHourlyForecast, measuredWindOptions } from '../data/windIntelligence.js';
@@ -435,8 +436,33 @@ describe('cardSunSentence', () => {
         assert.equal(cardSunSentence(now, 'Direct sun here until 7:26pm.'), `Direct sun here until 7:26pm. ${now.verdict.feelsSentence}`);
     });
 
-    it("a chosen hour says that hour's sun and feels lines", () => {
+    it("without a title, a chosen hour says that hour's sun and feels lines", () => {
         assert.equal(cardSunSentence(later, 'ignored'), `${later.verdict.sunSentence} ${later.verdict.feelsSentence}`);
+    });
+
+    it("a chosen hour whose title names the time keeps only the feels line: the title's minute, not the sentence's whole hour", () => {
+        assert.equal(later.verdict.sunSentence, 'Full sun until 8pm.');
+        assert.equal(sceneTitle(later).text, 'In the sun until 8pm');
+        assert.equal(cardSunSentence(later, 'ignored', sceneTitle(later)), later.verdict.feelsSentence);
+        // Cloud now, sun from 5pm: the title says "sun from 5pm", so the sentence doesn't.
+        const hourly = hourlyBlock({ cloud: hour => (hour >= 13 && hour < 15 ? 95 : 10), rainChance: hour => (hour >= 15 && hour < 17 ? 80 : 5) });
+        const cloud = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), selectedMinutes: 13 * 60 });
+        assert.equal(sceneTitle(cloud).text, 'Cloudy · sun from 5pm');
+        assert.equal(cardSunSentence(cloud, 'ignored', sceneTitle(cloud)), cloud.verdict.feelsSentence);
+    });
+
+    it("a chosen hour whose title names no time keeps that hour's own sun line", () => {
+        const hourly = hourlyBlock({ cloud: hour => (hour >= 13 && hour < 15 ? 95 : 10), rainChance: hour => (hour >= 15 && hour < 17 ? 80 : 5) });
+        const rain = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), selectedMinutes: 15 * 60 });
+        assert.equal(sceneTitle(rain).text, 'Rain likely');
+        assert.equal(cardSunSentence(rain, 'ignored', sceneTitle(rain)), `Sun from 5pm. ${rain.verdict.feelsSentence}`);
+    });
+
+    it("before sunrise the title's sunrise stands in for the hour's sun line", () => {
+        const dawn = outsideToday({ forecast: forecastAt(3, hourlyBlock()), windRows: rowsFor(hourlyBlock()), selectedMinutes: 5 * 60 });
+        assert.equal(dawn.verdict.state, 'dawn');
+        assert.equal(sceneTitle(dawn).text, 'Before sunrise · sunrise 6:02am');
+        assert.equal(cardSunSentence(dawn, 'ignored', sceneTitle(dawn)), dawn.verdict.feelsSentence);
     });
 
     it('without a day model it is the sentence for now', () => {

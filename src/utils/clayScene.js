@@ -284,11 +284,12 @@ export function sceneLook(model, { arc = [] } = {}) {
  * 7:26pm"). It follows the hour states, so it can't disagree with the
  * verdict; a time sharpens to a window's minute only where the buildings,
  * not cloud, set it, and never runs past sunset. "Raining" is only for rain
- * falling now (#328).
+ * falling now (#328). `at` is the time it names, or null where it names none:
+ * the sentence under it then gives no sun time of its own (cardSunSentence).
  *
  * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
  * @param {{ stretches?: Array<{ start: number, end: number }> }} [input] sceneStretches() result
- * @returns {{ text: string, spoken: string } | null} null where the forecast doesn't cover the hour
+ * @returns {{ text: string, spoken: string, at: number|null } | null} null where the forecast doesn't cover the hour
  */
 export function sceneTitle(model, { stretches = [] } = {}) {
     const h = finite(model?.selectedHour);
@@ -316,24 +317,28 @@ export function sceneTitle(model, { stretches = [] } = {}) {
         return null;
     };
     let text;
+    let at = null;
     if (state === 'sun' || state === 'part') {
         const change = laterHour(next => next !== state);
-        text = `${state === 'sun' ? 'In the sun' : 'Part sun'}${change == null ? '' : ` until ${formatHour(cap(sharpen(change, 'end')))}`}`;
+        if (change != null) at = cap(sharpen(change, 'end'));
+        text = `${state === 'sun' ? 'In the sun' : 'Part sun'}${at == null ? '' : ` until ${formatHour(at)}`}`;
     } else if (state === 'shade' || state === 'cloud') {
         const next = laterHour(later => later === 'sun' || later === 'part');
-        if (next != null) text = `${state === 'shade' ? 'In shade' : 'Cloudy'} · sun from ${formatHour(sharpen(next, 'start'))}`;
+        if (next != null) at = sharpen(next, 'start');
+        if (at != null) text = `${state === 'shade' ? 'In shade' : 'Cloudy'} · sun from ${formatHour(at)}`;
         else if (state === 'shade') text = spans.some(stretch => stretch.end > h + 1) ? 'In shade' : 'In shade for the rest of the day';
         else text = 'Cloudy';
     } else if (state === 'rain') {
         text = model.raining ? 'Raining' : 'Rain likely';
     } else if (state === 'dawn') {
+        at = sunrise;
         text = sunrise == null ? 'Before sunrise' : `Before sunrise · sunrise ${formatHour(sunrise)}`;
     } else if (state === 'dark') {
         text = 'After dark';
     } else {
         return null;
     }
-    return { text, spoken: text.replaceAll(' · ', ', ') };
+    return { text, spoken: text.replaceAll(' · ', ', '), at };
 }
 
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);

@@ -43,7 +43,7 @@ describe('partnerDayModel', () => {
     it("the Sun tab gets the guest card's scene and sentence", () => {
         const day = partnerDayModel({ venue: VENUE, weather: CLEAR, horizon: OPEN, now: at(14) });
         assert.equal(day.scene.state, day.model.hourStates[day.model.selectedHour]);
-        assert.equal(day.sentence, cardSunSentence(day.model, day.summary?.sentence ?? sunSentence(day.forecast)));
+        assert.equal(day.sentence, cardSunSentence(day.model, day.summary?.sentence ?? sunSentence(day.forecast), day.scene?.title));
     });
 
     it('draws the guest card’s day for the venue: the hill, and the sun tile’s words', () => {
