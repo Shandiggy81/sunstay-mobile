@@ -371,7 +371,7 @@ function VenueCardFooterActions({ venue, canNavigate, share }) {
 // `preview`: the partner preview's guest view. The same card, drawn as a region
 // inside that panel instead of a modal sheet: no focus grab or return, no
 // backdrop, drag, tilt or slide-in, and no Escape/Tab handling of its own.
-function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, preview = false }) {
+function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, stayDate, preview = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [allSidesOpen, setAllSidesOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -596,6 +596,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const outdoorCardType = showStay || isCafe ? null : venueSunCardType(venue);
   let todayKey = null;
   try { todayKey = venueLocalDate(now, venueTimeZone); } catch { /* bad time zone: no section */ }
+  const selectedStayDate = stayDate ?? stayMatch?.daily?.date ?? null;
+  const roomSunDate = selectedStayDate ?? todayKey;
   // Recomputed when the venue's day changes, not every minute.
   const outdoorDay = useMemo(() => {
     const day = sunHorizon && todayKey ? outdoorSunDay({ lat, lng, horizon: sunHorizon, date: todayKey, timeZone: venueTimeZone }) : null;
@@ -814,12 +816,12 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           <h3 id={headingIds.stay} className={SECTION_TITLE}>{stayDisplay?.headline ?? (venue.typeCategory === 'Residential' ? 'Your property' : 'Your stay')}</h3>
                           {stayDisplay?.trustLine ? <p className="mt-1 text-caption font-semibold text-slate-500">{stayDisplay.trustLine}</p> : null}
                         </div>
-                        <SunCompass rooms={roomTypes} venue={venue} date={stayMatch?.daily?.date ?? todayKey} now={now} sky={skyNowView}
+                        <SunCompass rooms={roomTypes} venue={venue} date={roomSunDate} now={now} sky={skyNowView}
                           wind={liveWeather ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
                         {onOpenSunReport && canShowHotelSunReport(venue) ? (
                           <button
                             type="button"
-                            onClick={() => onOpenSunReport(venue)}
+                            onClick={() => onOpenSunReport(venue, selectedStayDate)}
                             className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-pill border border-slate-200 bg-white px-4 py-2 text-body font-bold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 active:bg-slate-50"
                           >
                             <ClayIcon name="hotel-views" size={28} />
@@ -828,8 +830,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                         ) : null}
                         <RoomIntelligencePanel roomIntelligence={roomIntelligence} />
                         {/* The lanes summarise each side. The sunniest opens in full first. */}
-                        {roomsBySunToday(roomTypes, venue, stayMatch?.daily?.date ?? todayKey, stayMatch?.bestRoom).map((room, i) => (i === 0 || allSidesOpen
-                          ? <RoomSunCard key={room?.id ?? i} room={room} venue={venue} date={stayMatch?.daily?.date} highlighted={stayMatch?.bestRoom === room} forecast={stayMatch?.daily?.date && stayMatch.daily.date !== todayKey ? null : forecast} />
+                        {roomsBySunToday(roomTypes, venue, roomSunDate, stayMatch?.bestRoom).map((room, i) => (i === 0 || allSidesOpen
+                          ? <RoomSunCard key={room?.id ?? i} room={room} venue={venue} date={roomSunDate} highlighted={stayMatch?.bestRoom === room} forecast={roomSunDate === todayKey ? forecast : null} />
                           : null))}
                         {roomTypes.length > 1 ? (
                           <button type="button" className="ss-stay-more-sides" aria-expanded={allSidesOpen} onClick={() => setAllSidesOpen(open => !open)}>

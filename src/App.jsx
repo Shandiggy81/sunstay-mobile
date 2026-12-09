@@ -49,7 +49,7 @@ import {
     Wind, Cloud, Locate
 } from 'lucide-react';
 import { useVenues } from './hooks/useVenues';
-import { findHotelSunReportVenue, hotelSunReportUrl, readHotelSunReportId } from './utils/hotelSunReportRoute.js';
+import { findHotelSunReportVenue, hotelSunReportUrl, readHotelSunReportId, readHotelSunReportRoute } from './utils/hotelSunReportRoute.js';
 import { MAPBOX_TOKEN, MAX_BOUNDS } from './config/mapConfig';
 import { needsPlaceLookup, parsePlaceResponse, parseSearchQuery, placeCountLabel, placeLookupUrl, searchMatchMode, venueMatchesSearch, venuesNearPlace } from './utils/locationSearch';
 import { pullRefreshStatus, refreshFailureVisible } from './utils/pullRefreshStatus';
@@ -587,17 +587,17 @@ const AppContent = () => {
     // Let useVenues start its live lookup before declaring a shared ID missing.
     const [venueLookupStarted, setVenueLookupStarted] = useState(false);
     useEffect(() => { setVenueLookupStarted(true); }, []);
-    const [reportId, setReportId] = useState(() => readHotelSunReportId(window.location.search));
+    const [{ id: reportId, date: reportDate }, setReportRoute] = useState(() => readHotelSunReportRoute(window.location.search));
     const reportVenue = useMemo(() => findHotelSunReportVenue(venues, reportId), [venues, reportId]);
     useEffect(() => {
-        const syncReport = () => setReportId(readHotelSunReportId(window.location.search));
+        const syncReport = () => setReportRoute(readHotelSunReportRoute(window.location.search));
         window.addEventListener('popstate', syncReport);
         return () => window.removeEventListener('popstate', syncReport);
     }, []);
-    const openSunReport = useCallback((venue) => {
-        const id = String(venue.id);
-        window.history.pushState({ ...window.history.state, hotelSunReportEntry: true }, '', hotelSunReportUrl(window.location.href, id));
-        setReportId(id);
+    const openSunReport = useCallback((venue, date = null) => {
+        const url = hotelSunReportUrl(window.location.href, venue.id, date);
+        window.history.pushState({ ...window.history.state, hotelSunReportEntry: true }, '', url);
+        setReportRoute(readHotelSunReportRoute(window.location.search));
     }, []);
     const closeSunReport = useCallback(() => {
         if (window.history.state?.hotelSunReportEntry) {
@@ -605,7 +605,7 @@ const AppContent = () => {
             return;
         }
         window.history.replaceState(window.history.state, '', hotelSunReportUrl(window.location.href, null));
-        setReportId(null);
+        setReportRoute({ id: null, date: null });
     }, []);
     const pullRefreshRef = useRef(null);
     const [refreshStatus, setRefreshStatus] = useState('');
@@ -933,7 +933,17 @@ const AppContent = () => {
     const compareTriggerRef = useRef(null);
     const closeStayComparison = useCallback(() => setCompareOpen(false), []);
     const toggleCompare = useCallback(id => setComparedIds(ids => ids.includes(id) ? ids.filter(v => v !== id) : ids.length < 3 ? [...ids, id] : ids), []);
-    const rankedStays = useMemo(() => staysActive ? listVenues.flatMap(venue => rankStays([venue], { moment: stayMoment, date: /^\d{4}-/.test(stayDate ?? '') ? stayDate : quickStayDate(stayDate || 'today', new Date(), venue.timeZone ?? venue.timezone ?? 'Australia/Melbourne') })).sort(compareStayRank) : [], [staysActive, listVenues, stayMoment, stayDate]);
+    const rankedStays = useMemo(() => {
+        if (!staysActive) return [];
+        const now = new Date();
+        return listVenues.flatMap(venue => rankStays([venue], {
+            moment: stayMoment,
+            date: quickStayDate(stayDate, now, venue.timeZone ?? venue.timezone ?? DEFAULT_TIME_ZONE),
+        })).sort(compareStayRank);
+    }, [staysActive, listVenues, stayMoment, stayDate]);
+    const selectedStayDate = staysActive && isStayVenue(selectedVenue)
+        ? quickStayDate(stayDate, new Date(homeNow), selectedVenue.timeZone ?? selectedVenue.timezone ?? DEFAULT_TIME_ZONE)
+        : null;
     const comparisonVenues = useMemo(() => rankedStays.filter(v => comparedIds.includes(v.id)), [rankedStays, comparedIds]);
     const stayPicker = staysActive ? <StaySunPicker moment={stayMoment} date={stayDate} onMoment={setStayMoment} onDate={setStayDate} compareCount={comparisonVenues.length} onCompare={event => { compareTriggerRef.current = event.currentTarget; setCompareOpen(true); }} /> : null;
     // Wet, cold or windy right now: venues with declared warmth or shelter lead,
@@ -1598,6 +1608,7 @@ const AppContent = () => {
                             key={selectedVenue.id}
                             venue={selectedVenue}
                             stayMatch={staysActive ? rankedStays.find(v => v.id === selectedVenue.id) : null}
+                            stayDate={selectedStayDate}
                             weather={weather}
                             liveVenueFeatures={selectedVenueLiveFeatures}
                             onClose={handleCloseCard}
@@ -1778,7 +1789,8 @@ const AppContent = () => {
             </div>
             {reportId !== null && (
                 <Suspense fallback={null}>
-                    <HotelSunReport key={reportId} venue={reportVenue} loading={!reportVenue && (!venueLookupStarted || venuesLoading)} onClose={closeSunReport} />
+                    <HotelSunReport key={`${reportId}:${reportDate ?? ''}`} venue={reportVenue} date={reportDate}
+                        loading={!reportVenue && (!venueLookupStarted || venuesLoading)} onClose={closeSunReport} />
                 </Suspense>
             )}
         </>

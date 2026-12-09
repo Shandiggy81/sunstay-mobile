@@ -20,10 +20,10 @@ function melbourneNow(timeZone = DEFAULT_TIME_ZONE) {
 }
 
 /** Smooth amber area of monthly sun hours, like the app's daily sun graph (utils/yearSunChart). */
-function YearSunChart({ monthly, year, sharedMax }) {
+function YearSunChart({ monthly, year, sharedMax, showCurrentMonth }) {
   const gradientId = useId();
   const now = melbourneNow();
-  const chart = yearSunChart(monthly, { currentMonth: now.year === Number(year) ? now.month : null, maxHours: sharedMax });
+  const chart = yearSunChart(monthly, { currentMonth: showCurrentMonth && now.year === Number(year) ? now.month : null, maxHours: sharedMax });
   if (!chart) return null;
   const nowPoint = chart.callouts.find(c => c.kind === 'now');
   const nowPosition = nowPoint ? { '--ss-year-now-x': `${nowPoint.xPercent}cqw`, '--ss-year-now-y': `${nowPoint.yPercent}%` } : undefined;
@@ -63,7 +63,7 @@ function YearSunChart({ monthly, year, sharedMax }) {
 /** The sunniest month across every room, so all of a report's year charts share one axis. */
 const reportMaxHours = rooms => Math.max(0, ...rooms.flatMap(room => (room.monthly ?? []).map(m => m.hours)).filter(Number.isFinite));
 
-function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence }) {
+function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence, showCurrentMonth }) {
   const titleId = useId();
   const panelId = `${titleId}-panel`;
   const [open, setOpen] = useState(initiallyOpen);
@@ -87,7 +87,7 @@ function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence }
               <h3>Through the year</h3>
               <p>Hours of direct sun on the 15th of each month, {year}</p>
             </figcaption>
-            <YearSunChart monthly={room.monthly} year={year} sharedMax={sharedMax} />
+            <YearSunChart monthly={room.monthly} year={year} sharedMax={sharedMax} showCurrentMonth={showCurrentMonth} />
           </figure>
           <p className="ss-sun-report__sunniest">{sunniestMonthsText(room.sunniestMonths) ?? 'No modelled direct sun'}</p>
           {/* Named with the side too ("North side Summer and winter"): open sides must not share a region name. */}
@@ -115,7 +115,7 @@ function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence }
 }
 
 /** A shareable, printable view; the portal keeps app chrome outside the print document. */
-export default function HotelSunReport({ venue, onClose, loading = false }) {
+export default function HotelSunReport({ venue, date = null, onClose, loading = false }) {
   const dialog = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -129,6 +129,8 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
   let today = null;
   try { today = venueLocalDate(now, venue?.timeZone ?? venue?.timezone ?? DEFAULT_TIME_ZONE); }
   catch { /* The report helper supplies a visible error for invalid venue data. */ }
+  const reportDate = date ?? today;
+  const isToday = reportDate === today;
 
   useEffect(() => {
     const refresh = () => setNow(new Date());
@@ -147,10 +149,10 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
     const calculate = () => {
       if (cancelled) return;
       try {
-        const report = buildStaySunReport(venue, { now: nowRef.current, ...(today ? { date: today } : {}) });
-        if (!cancelled) setPrepared({ venue, date: today, report });
+        const report = buildStaySunReport(venue, { now: nowRef.current, date: reportDate ?? undefined });
+        if (!cancelled) setPrepared({ venue, date: reportDate, report });
       } catch {
-        if (!cancelled) setPrepared({ venue, date: today, error: true });
+        if (!cancelled) setPrepared({ venue, date: reportDate, error: true });
       }
     };
     // Let the page paint before calculating the representative days for every side.
@@ -164,7 +166,7 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
       if (idle !== undefined) window.cancelIdleCallback(idle);
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [venue, today, loading]);
+  }, [venue, reportDate, loading]);
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -197,8 +199,8 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
     };
   }, []);
 
-  const report = prepared?.venue === venue && prepared?.date === today ? prepared.report : null;
-  const failed = prepared?.venue === venue && prepared?.date === today && prepared.error;
+  const report = prepared?.venue === venue && prepared?.date === reportDate ? prepared.report : null;
+  const failed = prepared?.venue === venue && prepared?.date === reportDate && prepared.error;
   const busy = loading || Boolean(venue && !report && !failed);
   const venueName = venue?.venueName || venue?.name || 'Hotel';
   const venueAddress = venue?.address || venue?.full_street_address;
@@ -209,10 +211,10 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
   const evidence = sharedEvidence(report?.rooms);
   const trustText = reportTrustText(report);
   const words = reportWords(report?.display?.mode);
-  const dateLabel = today ? formatGuestDate(`${today}T12:00:00Z`, 'UTC') : null;
+  const dateLabel = reportDate ? formatGuestDate(`${reportDate}T12:00:00Z`, 'UTC') : null;
 
   const share = async () => {
-    const url = hotelSunReportUrl(window.location.href, venue.id);
+    const url = hotelSunReportUrl(window.location.href, venue.id, date);
     setShareStatus('');
     setCopyLink('');
     if (typeof navigator.share === 'function') {
@@ -281,10 +283,10 @@ export default function HotelSunReport({ venue, onClose, loading = false }) {
             </section>}
             {report.rooms.length ? <section className="ss-sun-report__sides" aria-labelledby={`${titleId}-sides`}>
               <h2 id={`${titleId}-sides`}>{words.list}</h2>
-              <p className="ss-sun-report__section-subtitle">{sidesSubtitle(report)}</p>
+              <p className="ss-sun-report__section-subtitle">{sidesSubtitle(report, isToday ? null : dateLabel)}</p>
               {laneTicks && <SunLaneTicks ticks={laneTicks} />}
               {sides.map((side, index) => <RoomReport key={side.id} side={side} room={report.rooms[index]} year={report.year}
-                sharedMax={sharedMax} initiallyOpen={side.id === firstOpenSide} showEvidence={evidence === null} />)}
+                sharedMax={sharedMax} initiallyOpen={side.id === firstOpenSide} showEvidence={evidence === null} showCurrentMonth={isToday} />)}
             </section> : <p className="ss-sun-report__notice">Sun by side of the building is not available for this hotel yet.</p>}
             <footer className="ss-sun-report__footer">Estimates from the sun&apos;s path and nearby buildings, not a weather forecast. Cloud, curtains and unrecorded obstructions can change the sun you get. &ldquo;Only&rdquo; and &ldquo;Some sun&rdquo; mean direct sun for less than half of that time of day. The year uses the 15th of each month in {report.year}; summer and winter use 15 January and 15 July in the hotel&apos;s local time.</footer>
           </>}
