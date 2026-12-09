@@ -212,7 +212,7 @@ export function openMeteoAbortSignal(userSignal, timeoutMs = OPEN_METEO_FETCH_TI
     return controller.signal;
 }
 
-const fetchOpenMeteoWeatherLive = async (lat, lon, signal) => {
+export const fetchOpenMeteoWeatherLive = async (lat, lon, signal, { supabaseUrl, anonKey, fetchImpl } = {}) => {
     const params = new URLSearchParams({
         latitude: String(lat),
         longitude: String(lon),
@@ -260,7 +260,7 @@ const fetchOpenMeteoWeatherLive = async (lat, lon, signal) => {
     });
 
     const url = `https://api.open-meteo.com/v1/forecast?${params}`;
-    const response = await fetchOpenMeteoResponse('forecast', lat, lon, { signal, directUrl: url });
+    const response = await fetchOpenMeteoResponse('forecast', lat, lon, { signal, directUrl: url, supabaseUrl, anonKey, fetchImpl });
     if (!response.ok) throw new Error(`Open-Meteo HTTP ${response.status}`);
     const data = await response.json();
 
