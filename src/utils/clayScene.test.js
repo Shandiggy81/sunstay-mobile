@@ -213,6 +213,18 @@ describe('sceneLook', () => {
         assert.deepEqual([look('dawn', 5).sun, look('dark', 21).sun], [null, null]);
     });
 
+    it('keeps a lit hour’s sun on the path when the hour’s middle is before sunrise or after sunset', () => {
+        // Now's live reading can light sunrise's or sunset's hour while the hour's middle is outside the day.
+        const sunriseHour = 6 + 40 / 60;
+        const sunsetHour = 19 + 20 / 60;
+        const edgeArc = sunArc({ ...MELBOURNE, dayKey: DAY, sunriseHour, sunsetHour });
+        const lit = (hour, state) => sceneLook(model({ sunriseHour, sunsetHour, selectedHour: hour,
+            hourStates: Object.assign(Array(24).fill(null), { [hour]: state }) }), { arc: edgeArc });
+        assert.deepEqual(lit(6, 'sun').sun, sunOnArc(edgeArc, sunriseHour));
+        assert.deepEqual(lit(19, 'shade').sun, sunOnArc(edgeArc, sunsetHour));
+        assert.deepEqual([lit(6, 'dawn').sun, lit(19, 'dark').sun], [null, null]);
+    });
+
     it('colours the sky by the hour', () => {
         assert.deepEqual([look('sun', 6), look('sun', 12), look('sun', 19), look('dawn', 5), look('dark', 21)].map(l => l.phase),
             ['morning', 'day', 'evening', 'dawn', 'night']);

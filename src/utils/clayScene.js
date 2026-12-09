@@ -250,7 +250,8 @@ const LIGHT = Object.freeze({ sun: 'full', part: 'half', shade: 'shadow' });
  * @param {{ arc?: Array<{ hour: number, x: number, y: number }> }} [input] sunArc() result
  * @returns {{ state: string, phase: 'night'|'dawn'|'morning'|'day'|'evening', skyIcons: string[],
  *   light: 'full'|'half'|'shadow'|'none', muted: boolean, dim: boolean, stars: boolean, sun: { x: number, y: number }|null }}
- *   `state` is 'unknown' where the forecast doesn't cover the hour; `sun` is where the sun sits, mid-hour
+ *   `state` is 'unknown' where the forecast doesn't cover the hour; `sun` is where the sun sits, mid-hour,
+ *   held at sunrise or sunset when now's live reading lights an hour whose middle is outside the day
  */
 export function sceneLook(model, { arc = [] } = {}) {
     const hour = finite(model?.selectedHour);
@@ -259,6 +260,7 @@ export function sceneLook(model, { arc = [] } = {}) {
     const sunrise = finite(model?.sunriseHour);
     const sunset = finite(model?.sunsetHour);
     const middle = (hour ?? 12) + 0.5;
+    const onPath = hasSunTimes(sunrise, sunset) ? Math.min(Math.max(middle, sunrise), sunset) : middle;
     const phase = state === 'dark' ? 'night'
         : state === 'dawn' ? 'dawn'
             : !hasSunTimes(sunrise, sunset) ? 'day'
@@ -273,7 +275,7 @@ export function sceneLook(model, { arc = [] } = {}) {
         muted: state === 'shade' || state === 'rain',
         dim: night,
         stars: state === 'dark',
-        sun: night || hour == null ? null : sunOnArc(arc, middle),
+        sun: night || hour == null ? null : sunOnArc(arc, onPath),
     };
 }
 
