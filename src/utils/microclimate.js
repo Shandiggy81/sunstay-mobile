@@ -16,6 +16,7 @@
  */
 
 import { MELBOURNE_TZ } from './sunPosition.js';
+import { venueTimeParts } from './venueTime.js';
 
 export const SUN_CURVE_SLOTS = 24;
 export const FULL_SUN_FRACTION = 0.75;
@@ -70,6 +71,14 @@ export function melbourneHourNow(now = new Date()) {
     return Number.isFinite(hour) ? hour : null;
 }
 
+function resolveSkylinePilotFraction(entry, minutes, now) {
+    if (!entry?.skylinePilot || !(now instanceof Date) || !Number.isFinite(now.getTime())) return null;
+    const { date, hour } = venueTimeParts(now, MELBOURNE_TZ);
+    const pilot = entry.skylinePilot;
+    if (pilot.date !== date) return null;
+    return asFiniteNumber(pilot.hours[localHourForMinutes(minutes) ?? hour]);
+}
+
 /**
  * Sun availability at a given slider position.
  *
@@ -87,6 +96,8 @@ export function melbourneHourNow(now = new Date()) {
  */
 export function resolveSunFraction(entry, minutes, now = new Date()) {
     if (!entry) return null;
+    const pilot = resolveSkylinePilotFraction(entry, minutes, now);
+    if (pilot != null) return pilot;
 
     const sunNow = asFiniteNumber(entry.sun_now);
     if (minutes == null) return sunNow == null ? null : clamp01(sunNow);
@@ -322,6 +333,7 @@ export function readMicroclimate(entry, minutes, now = new Date()) {
     const isLiveSun = Boolean(
         entry
         && asFiniteNumber(entry.effective_sun) != null
+        && resolveSkylinePilotFraction(entry, minutes, now) == null
         && (minutes == null || hourLocal === melbourneHourNow(now))
     );
 

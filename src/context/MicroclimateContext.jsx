@@ -126,6 +126,13 @@ const EMPTY_STATE = Object.freeze({
     viewportBbox: null,
 });
 
+/** Give every surface in the main app the same read-only profile overlay. */
+export function MicroclimateReadingsProvider({ byId, children }) {
+    const state = useMicroclimateState();
+    const current = useMemo(() => state.byId === byId ? state : { ...state, byId }, [state, byId]);
+    return <MicroclimateStateContext.Provider value={current}>{children}</MicroclimateStateContext.Provider>;
+}
+
 /**
  * One venue's reading at the current slider time.
  *
