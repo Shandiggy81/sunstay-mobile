@@ -47,7 +47,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
         await expect(table.getByRole('columnheader')).toHaveCount(count);
         await expect(table.getByRole('rowheader')).toHaveCount(5);
         await expect(table.getByRole('cell')).toHaveCount(count * 5);
-        await expect(dialog.getByText('Best stay', { exact: true })).toHaveCount(1);
+        await expect(dialog.getByText('Best stay', { exact: true })).toHaveCount(count > 1 ? 1 : 0);
         for (const fact of ['Sun window', 'Total sun', 'Coffee', 'Sunset', 'Best months']) {
           await expect(table.getByRole('rowheader', { name: fact, exact: true })).toHaveCount(1);
         }

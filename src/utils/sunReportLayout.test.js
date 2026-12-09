@@ -187,7 +187,8 @@ test('a level every side shares is said once, not on every name', () => {
         ],
     };
     assert.deepEqual(bestSideRows(report).map(row => row.side), ['North-east side', null]);
-    assert.equal(sidesSubtitle(report), 'Direct sun today, measured at level 2. Tap a side for its year and seasons.');
+    assert.equal(sidesSubtitle(report), 'Direct sun today, modelled at level 2. Tap a side for its year and seasons.');
+    assert.equal(sidesSubtitle(report, 'Thu 15 Jul'), 'Direct sun on Thu 15 Jul, modelled at level 2. Tap a side for its year and seasons.');
 
     // Different levels, or a side without one: every name keeps its level.
     const mixed = [side('North-west side', 'Level 2', 521), side('North-east side', 'Level 9', 470)];

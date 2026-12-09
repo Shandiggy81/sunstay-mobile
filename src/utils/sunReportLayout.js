@@ -238,7 +238,7 @@ export function reportWords(mode) {
 }
 
 /**
- * The subtitle under the sides list: "Direct sun today, measured at level 2.
+ * The subtitle under the sides list: "Direct sun today, modelled at level 2.
  * Tap a side for its year and seasons." The level appears only when every
  * side shares it (their names then leave it out).
  */
@@ -246,7 +246,7 @@ export function sidesSubtitle(report, dateLabel = null) {
     const { unit } = reportWords(report?.display?.mode);
     const level = sharedSideLevel(report?.rooms);
     const day = dateLabel ? `on ${dateLabel}` : 'today';
-    const levelText = level ? `, measured at ${level.replace(/^Level\b/, 'level')}` : '';
+    const levelText = level ? `, modelled at ${level.replace(/^Level\b/, 'level')}` : '';
     return `Direct sun ${day}${levelText}. Tap a ${unit} for its year and seasons.`;
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankStays, quickStayDate, stayMomentBadge } from './stayRanking.js';
+import { bestStayForComparison, rankStays, quickStayDate, stayMomentBadge } from './stayRanking.js';
 import { calculateBalconySunDay, venueDayBounds } from './balconySunEngine.js';
 const room = (orientation, name = orientation) => ({ id: name, name, orientation, floorLevel: 12 });
 const stay = (name, rooms) => ({ id: name, venueName: name, typeCategory: 'Hotel', lat: -37.81, lng: 144.96, roomTypes: rooms });
@@ -27,6 +27,28 @@ test('missing, invalid and fully obstructed rooms sort last honestly; bars are e
   const result = rankStays([stay('Missing'),stay('Blocked',[{...room('E'),obstructions:[{start:0,end:360,minAltitude:90}]}]),stay('Sun',[room('E')]),{...stay('Bar',[room('E')]),typeCategory:'Bar'},stay('Invalid',[room('oops')])],{moment:'coffee',date});
   assert.equal(result[0].id,'Sun'); assert.equal(result.length,4);
   for(const v of result.slice(1)) { assert.equal(v.minutes,0);assert.equal(v.bestRoom,null);assert.equal(v.windowsText,''); }
+  const blocked = result.find(v => v.id === 'Blocked');
+  assert.equal(blocked.daily.totalMinutes, 0);
+  assert.equal(blocked.modelledRoom.orientation, 'E');
+  assert.equal(stayMomentBadge(blocked, 'coffee'), 'No morning sun this day');
+  for (const unknown of result.filter(v => ['Missing', 'Invalid'].includes(v.id))) {
+    assert.equal(unknown.daily, null);
+    assert.equal(unknown.modelledRoom, null);
+    assert.equal(stayMomentBadge(unknown, 'coffee'), 'Sun estimate unavailable');
+  }
+});
+
+test('comparison picks a positive winner only with two comparable estimates', () => {
+  const blockedRoom = { ...room('E'), obstructions: [{ start: 0, end: 360, minAltitude: 90 }] };
+  const [sun, blocked, unknown] = rankStays([
+    stay('Sunny', [room('E')]), stay('Blocked', [blockedRoom]), stay('Unknown'),
+  ], { date });
+  assert.equal(bestStayForComparison([unknown, sun]), null);
+  assert.equal(bestStayForComparison([blocked, unknown]), null);
+  assert.equal(bestStayForComparison([blocked, unknown, sun]), sun);
+  assert.equal(bestStayForComparison([blocked, { ...blocked, id: 'other-blocked' }]), null);
+  assert.equal(bestStayForComparison([sun, { ...sun, id: 'equally-sunny' }]), null);
+  assert.equal(bestStayForComparison([sun, { ...blocked, daily: { ...blocked.daily, date: '2026-10-05' } }]), null);
 });
 test('Melbourne DST uses the venue calendar date and a 23-hour day', () => {
   const bounds = venueDayBounds(date);assert.equal(bounds.end-bounds.start,23*3600000);

@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { calculateMonthlySunSummary, formatGuestDate, formatGuestWindows } from '../utils/balconySunEngine.js';
-import { roomSunOptions, SUN_MOMENTS } from '../utils/stayRanking.js';
+import { bestStayForComparison, roomSunOptions, SUN_MOMENTS, UNAVAILABLE_STAY_SUN } from '../utils/stayRanking.js';
 import { isEstimatedRoom } from '../utils/roomProfiles.js';
 import { stayRoomDisplay, stayRoomTypesDisplay } from '../utils/stayRoomTypes.js';
 import { formatSunDuration } from '../utils/formatSunDuration.js';
@@ -20,8 +20,8 @@ export default function StayComparison({ venues, moment, onClose, returnFocusRef
   const sheet = useRef(null);
   const tableId = useId();
   const months = useMemo(() => venues.map(venue => {
-    if (!venue.bestRoom) return 'Unavailable';
-    const summary = calculateMonthlySunSummary({ ...roomSunOptions(venue, venue.bestRoom), year: Number(venue.daily.date.slice(0, 4)) });
+    if (!venue.modelledRoom) return 'Unavailable';
+    const summary = calculateMonthlySunSummary({ ...roomSunOptions(venue, venue.modelledRoom), year: Number(venue.daily.date.slice(0, 4)) });
     return summary.filter(m => m.totalMinutes > 0).sort((a, b) => b.totalMinutes - a.totalMinutes).slice(0, 3)
       .map(m => new Intl.DateTimeFormat('en', {month:'short',timeZone:'UTC'}).format(new Date(`${m.date}T12:00:00Z`))).join(', ') || 'No direct sun';
   }), [venues]);
@@ -58,8 +58,9 @@ export default function StayComparison({ venues, moment, onClose, returnFocusRef
   }, [onClose, returnFocusRef]);
   // Facade-only stays compare their sunniest side; "Best room" only once every stay has room types.
   const facadeSides = venues.some(venue => stayRoomTypesDisplay(venue).mode === 'facade_sides');
+  const bestStay = bestStayForComparison(venues);
   const rows = [
-    ['Sun window', v => v.windowsText || 'No qualifying sun'],
+    ['Sun window', v => v.daily ? v.windowsText || 'No qualifying sun' : 'Unavailable'],
     ['Total sun', v => v.daily ? formatSunDuration(v.daily.totalMinutes) : 'Unavailable'],
     ['Coffee', v => v.daily ? formatGuestWindows(v.daily.morningCoffee.windows, v.daily.timeZone, v.daily.timeZone) || 'No morning sun' : 'Unavailable'],
     ['Sunset', v => v.daily ? formatGuestWindows(v.daily.sunsetDrinks.windows, v.daily.timeZone, v.daily.timeZone) || 'No sunset sun' : 'Unavailable'],
@@ -71,9 +72,12 @@ export default function StayComparison({ venues, moment, onClose, returnFocusRef
       <div className="ss-stay-table" role="region" aria-label="Stay comparison"><table>
         <caption>{facadeSides ? 'Sunniest side' : 'Best room'}</caption>
         <thead><tr>{venues.map((v, index) => <th scope="col" id={`${tableId}-stay-${index}`} key={v.id}>
-          <span className="ss-stay-best-badge" aria-hidden={index > 0 || undefined}>{index === 0 && <><ClayIcon name="sun" size={18} />Best stay</>}</span>
+          {bestStay && <span className="ss-stay-best-badge" aria-hidden={v !== bestStay || undefined}>{v === bestStay && <><ClayIcon name="sun" size={18} />Best stay</>}</span>}
           <span className="ss-stay-venue-name">{v.venueName}</span>
-          <small>{v.bestRoom ? stayRoomDisplay(v, v.bestRoom).displayName : facadeSides ? 'No matching side' : 'No matching room'}{isEstimatedRoom(v.bestRoom) ? ' · Modelled' : ''}<br />{v.daily?.date ? formatGuestDate(`${v.daily.date}T12:00:00Z`, 'UTC') : ''}</small>
+          <small>{v.modelledRoom ? stayRoomDisplay(v, v.modelledRoom).displayName : UNAVAILABLE_STAY_SUN}
+            {isEstimatedRoom(v.modelledRoom) ? ' · Modelled' : ''}
+            {v.daily && <><br />{formatGuestDate(`${v.daily.date}T12:00:00Z`, 'UTC')}</>}
+          </small>
         </th>)}</tr></thead>
         {rows.map(([label, value], rowIndex) => <tbody key={label}>
           <tr><th id={`${tableId}-fact-${rowIndex}`} scope="rowgroup" colSpan={venues.length}><span className="ss-stay-row-label">{ROW_ICONS[label] && <ClayIcon name={ROW_ICONS[label]} size={20} />}{label}</span></th></tr>
