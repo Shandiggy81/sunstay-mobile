@@ -193,12 +193,13 @@ test('a stay without sunset sun keeps the selected date in the card, report and 
     const card = page.getByRole('article', { name: 'Pullman Melbourne City Centre', exact: true });
     await expect(card.getByText('Thu 15 Jul · Melbourne time', { exact: true }).first()).toBeVisible();
     await expect(card.getByText(/of potential sun .* on Thu 15 Jul$/).first()).toBeVisible();
-    await expect(card.locator('[data-side-now-pill]')).toHaveCount(0);
+    await expect(card.locator('.ss-building-sun__time-pill')).toHaveText('11am');
 
     await card.getByRole('button', { name: 'See the sun report', exact: true }).tap();
     const report = page.locator('.ss-sun-report');
     await expect(report.getByText('Sun report · Thu 15 Jul', { exact: true })).toBeVisible();
     await expect(report.getByText(/^Direct sun on Thu 15 Jul/)).toBeVisible();
+    await expect(report.locator('.ss-building-sun__time-pill')).toHaveText('11am');
     await expect(report.getByText('Hours of direct sun on the 15th of each month, 2027').first()).toBeVisible();
     await expect(report.locator('.ss-year-chart__now-label')).toHaveCount(0);
     await expect(page).toHaveURL(/reportDate=2027-07-15/);

@@ -817,6 +817,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           {stayDisplay?.trustLine ? <p className="mt-1 text-caption font-semibold text-slate-500">{stayDisplay.trustLine}</p> : null}
                         </div>
                         <SunCompass rooms={roomTypes} venue={venue} date={roomSunDate} now={now} sky={skyNowView}
+                          forecast={forecast} range={dayModel?.range} selectedMinutes={todMinutes} onSelectMinutes={selectOutsideMinutes}
                           wind={liveWeather ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
                         {onOpenSunReport && canShowHotelSunReport(venue) ? (
                           <button

@@ -93,12 +93,14 @@ test('sun report puts best sides first and keeps year and season details accessi
     ['South side', 'No direct sun on a clear day'],
   ];
   await expect(sides).toHaveCount(expectedSides.length);
-  await expect(report.locator('[data-side-ticks]')).toHaveCount(1);
+  const plan = report.locator('[data-building-sun]');
+  const time = report.getByRole('slider', { name: 'Time of day' });
+  await expect(plan).toHaveAccessibleName(/^Building from above at 11am/);
+  await time.fill('14');
+  await expect(plan).toHaveAccessibleName(/^Building from above at 2pm/);
+  await expect(sides.nth(2)).toHaveAttribute('data-lit', 'true');
   for (const [index, [name, times]] of expectedSides.entries()) {
     const toggle = sides.nth(index);
-    const lane = toggle.locator('[data-side-lane]');
-    await expect(lane).toHaveAttribute('aria-hidden', 'true');
-    await expect(lane.locator('[data-side-now]')).toHaveCount(0);
     await expect(toggle.locator('.ss-sun-report__side-times')).toHaveText(times);
     await expect(toggle).toHaveAccessibleName(new RegExp(`^${name} `));
   }
@@ -145,6 +147,8 @@ test('sun report puts best sides first and keeps year and season details accessi
   await page.emulateMedia({ media: 'print' });
   for (const panel of await panels.all()) await expect(panel).toBeVisible();
   await expect(report.locator('.ss-sun-report__toolbar')).toBeHidden();
+  await expect(time).toBeHidden();
+  await expect(plan).toHaveAccessibleName(/^Building from above at 2pm/);
   await page.emulateMedia({ media: 'screen' });
 
   await back.focus();
@@ -160,7 +164,7 @@ test.describe('sun report at 320×568', () => {
 
   test('report text is readable and the layout fits with a side open', async ({ page, baseURL }) => {
     const { report, errors } = await openReport(page, baseURL);
-    await expect(report.locator('.ss-sun-report__side-toggle [data-side-lane]')).toHaveCount(4);
+    await expect(report.locator('[data-building-sun]')).toBeVisible();
     await expect(report.locator('.ss-year-chart__now-label').first()).toBeVisible();
     await expectReportPhoneReady(page, report);
     expect(errors, 'Unhandled browser errors').toEqual([]);

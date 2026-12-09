@@ -17,6 +17,10 @@ function coordinate(value) {
   return Number(value);
 }
 
+export function hotelSunLocation(venue) {
+  return { lat: coordinate(venue?.lat), lng: coordinate(venue?.lng), timeZone: venue?.timeZone ?? venue?.timezone ?? DEFAULT_TIME_ZONE };
+}
+
 function momentsFor(daily, timeZone) {
   return sunMomentsFromDay({ daily, timeZone }).moments.map(({ key, title, icon, available, windows }) => ({
     key, title, icon, available, windows,
@@ -24,7 +28,7 @@ function momentsFor(daily, timeZone) {
   }));
 }
 
-function roomOptions(room, location) {
+export function hotelRoomSunOptions(room, location) {
   // The engine deliberately supports facing:null for open rooftops. A hotel
   // room without a bearing is unknown, so must never take that shortcut.
   if (!room || parseFacing(room.orientation) === null) throw new RangeError('Room orientation is missing or invalid.');
@@ -40,14 +44,14 @@ function roomOptions(room, location) {
  * A bad room stays in the report as unavailable, without hiding usable rooms.
  */
 export function buildHotelSunReport(venue, { now = new Date(), date } = {}) {
-  const timeZone = venue?.timeZone ?? venue?.timezone ?? DEFAULT_TIME_ZONE;
+  const location = hotelSunLocation(venue);
+  const { timeZone } = location;
   const requestedDate = date === undefined ? now : date;
   if (requestedDate == null || requestedDate === '') throw new RangeError('Invalid report date.');
   // Validate the date and timezone even if the venue has no rooms.
   const localDate = venueDayBounds(requestedDate, timeZone).date;
   const year = Number(localDate.slice(0, 4));
   if (year < 1900 || year > 2100) throw new RangeError('Report year must be between 1900 and 2100.');
-  const location = { lat: coordinate(venue?.lat), lng: coordinate(venue?.lng), timeZone };
   const inputRooms = Array.isArray(venue?.roomTypes) ? venue.roomTypes : [];
   const records = inputRooms.map((room, index) => {
     const result = {
@@ -55,10 +59,11 @@ export function buildHotelSunReport(venue, { now = new Date(), date } = {}) {
       name: typeof room?.name === 'string' && room.name.trim() ? room.name.trim() : `Room side ${index + 1}`,
       source: room?.source ?? null,
       floorLevel: room?.floorLevel ?? null,
+      bearing: parseFacing(room?.orientation),
       totalMinutes: null, durationText: 'Unavailable', windows: [], monthly: [], sunniestMonths: [], seasons: [], error: null,
     };
     try {
-      const options = roomOptions(room, location);
+      const options = hotelRoomSunOptions(room, location);
       const daily = calculateBalconySunDay({ ...options, date: localDate });
       return { index, room, result, options, daily, moments: momentsFor(daily, timeZone) };
     } catch (error) {

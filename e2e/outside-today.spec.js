@@ -362,19 +362,19 @@ async function expectStayPhoneReady(page, card) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
 
-async function attachStayLanesScreenshot(page, card, testInfo, weatherLabel) {
+async function attachStayPlanScreenshot(page, card, testInfo, weatherLabel) {
   await expect(card).toHaveCSS('transform', 'none');
   await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
-  const compass = card.locator('[data-sun-compass]');
+  const compass = card.locator('[data-building-sun]');
   await positionInVenueCard(compass, 0.41);
   await expect(compass).toBeInViewport({ ratio: 0.99 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const shot = testInfo.outputPath(`stay-lanes-${weatherLabel}-390.png`);
+  const shot = testInfo.outputPath(`stay-plan-${weatherLabel}-390.png`);
   await page.screenshot({ path: shot, animations: 'disabled' });
-  await testInfo.attach(`${STAY} lanes, ${weatherLabel}, 390×844`, { path: shot, contentType: 'image/png' });
+  await testInfo.attach(`${STAY} overhead plan, ${weatherLabel}, 390×844`, { path: shot, contentType: 'image/png' });
 }
 
-test('list rows carry the strip in miniature, and a stay shows a day lane for each side', async ({ page, baseURL }, testInfo) => {
+test('list rows carry the strip in miniature, and a stay shows the building and its sides', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11));
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   const rows = page.locator('.ss-mobile-sheet').getByRole('button', { name: /^Venue: / });
@@ -387,18 +387,19 @@ test('list rows carry the strip in miniature, and a stay shows a day lane for ea
 
   const card = await openStay(page);
   const compass = card.locator('[data-sun-compass]');
-  const sideRows = compass.locator('[data-side-row]');
+  const sideRows = compass.locator('[data-building-side]');
   await expect(sideRows).toHaveCount(4);
-  for (const row of await sideRows.all()) {
-    const lane = row.locator('[data-side-lane]');
-    await expect(lane).toHaveAttribute('aria-hidden', 'true');
-    await expect(lane.locator('[data-side-now]')).toHaveCount(1);
-  }
-  await expect(compass.locator('[data-tone="sun"]').first()).toBeVisible();
-  await expect(compass.locator('[data-side-now-pill]')).toHaveText('Now');
+  const plan = compass.getByRole('img', { name: /^Building from above at 11am/ });
+  await expect(plan).toBeVisible();
+  await expect(sideRows.filter({ hasText: 'East side' })).toHaveAttribute('data-lit', 'true');
+  await expect(compass.locator('.ss-building-sun__time-pill')).toHaveText('Now');
   await expect(compass.getByText(/Going by the way each side faces/)).toBeVisible();
   await expectStayPhoneReady(page, card);
-  await attachStayLanesScreenshot(page, card, testInfo, 'clear');
+  await attachStayPlanScreenshot(page, card, testInfo, 'clear');
+  await compass.getByRole('slider', { name: 'Time of day' }).fill('14');
+  await expect(compass.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
+  await expect(sideRows.filter({ hasText: 'West side' })).toHaveAttribute('data-lit', 'true');
+  await expect(sideRows.filter({ hasText: 'East side' })).not.toHaveAttribute('data-lit', 'true');
   // Only the sunniest side is open in full until the guest asks for the rest.
   const more = card.getByRole('button', { name: /^Show all 4 sides in full$/ });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -410,26 +411,26 @@ test('list rows carry the strip in miniature, and a stay shows a day lane for ea
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('stay lanes show clear-sky sun in the rain', async ({ page, baseURL }, testInfo) => {
+test('the stay plan shows clear-sky sun in the rain', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   const card = await openStay(page);
   const compass = card.locator('[data-sun-compass]');
-  await expect(compass.locator('[data-side-now-pill]')).toHaveText('Now · raining');
-  await expect(compass.locator('[data-tone="clear-sky"]').first()).toBeVisible();
-  await expect(compass.locator('[data-tone="sun"]')).toHaveCount(0);
-  await attachStayLanesScreenshot(page, card, testInfo, 'rain');
+  await expect(compass.locator('.ss-building-sun__time-pill')).toHaveText('Now · raining');
+  await expect(compass.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'pale');
+  await expect(compass.getByText('Clear-sky sun at this time').first()).toBeVisible();
+  await attachStayPlanScreenshot(page, card, testInfo, 'rain');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test.describe('stay lanes at 320×568', () => {
+test.describe('stay plan at 320×568', () => {
   test.use({ viewport: { width: 320, height: 568 } });
 
   test('stay card text is readable and the layout fits', async ({ page, baseURL }) => {
     const { errors } = await boot(page, baseURL, melbourne(11));
     await page.getByRole('button', { name: /Show venue list$/ }).click();
     const card = await openStay(page);
-    await expect(card.locator('[data-side-lane]')).toHaveCount(4);
+    await expect(card.locator('[data-building-side]')).toHaveCount(4);
     await expectStayPhoneReady(page, card);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
@@ -443,7 +444,7 @@ test.describe('stay lanes at 320×568', () => {
     await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
     const wind = card.locator('[data-wind-today]');
     await expect(wind).toBeVisible();
-    // No sun strip on a stay: its rooms' sun has its own lanes.
+    // No sun strip on a stay: its rooms' sun is on the overhead plan.
     await expect(wind.locator('[data-wind-sun]')).toHaveCount(0);
     await expect(wind.locator('[data-wind-when]')).toHaveText('Now · 11am');
     const windHour = wind.getByRole('slider', { name: 'Wind hour', exact: true });
@@ -451,6 +452,8 @@ test.describe('stay lanes at 320×568', () => {
     await windHour.fill('15');
     await expect(wind.locator('[data-wind-when]')).toHaveText('3pm');
     await expect(windHour).toHaveAttribute('aria-valuetext', /^3pm: \d+ km\/h here/);
+    await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveValue('15');
+    await expect(card.locator('[data-building-sun]')).toHaveAccessibleName(/^Building from above at 3pm/);
     await expectStayPhoneReady(page, card);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
