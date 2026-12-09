@@ -137,6 +137,44 @@ test('future room sun uses the selected date and marks geometry as potential sun
     expect(errors).toEqual([]);
 });
 
+test('stay comparison distinguishes unavailable sunlight from a modelled zero without a winner', async ({ page, baseURL }, testInfo) => {
+    const fixtures = [
+        { id: 'unknown-a', venueName: 'Unknown Hotel A' },
+        { id: 'unknown-b', venueName: 'Unknown Hotel B' },
+        { id: 'blocked', venueName: 'Modelled Hotel', roomTypes: [{ id: 'east', name: 'East room', orientation: 'E',
+            obstructions: [{ start: 0, end: 360, minAltitude: 90 }] }] },
+    ].map(venue => ({ ...PROPERTY_FIXTURES[1], ...venue }));
+    const { errors } = await boot(page, baseURL, { venues: fixtures });
+    await expect(page.locator('#home-list-context')).toContainText('Venue listings');
+    await page.getByRole('button', { name: 'Morning stays Explore room sun', exact: true }).tap();
+    await expect(rows(page).filter({ hasText: 'Unknown Hotel A' })).toHaveAccessibleName(/Sun estimate unavailable/);
+    await expect(rows(page).filter({ hasText: 'Modelled Hotel' })).toHaveAccessibleName(/No morning sun this day/);
+
+    for (const name of ['Unknown Hotel A', 'Unknown Hotel B']) {
+        await cards(page).filter({ hasText: name }).getByRole('button', { name: 'Compare', exact: true }).tap();
+    }
+    const compare = count => list(page).getByRole('button', { name: `Compare (${count}/3)`, exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Compare · Morning coffee', exact: true });
+    await compare(2).tap();
+    await expect(dialog.getByRole('columnheader').filter({ hasText: 'Sun estimate unavailable' })).toHaveCount(2);
+    await expect(dialog.getByText('Best stay', { exact: true })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close comparison', exact: true }).tap();
+
+    await cards(page).filter({ hasText: 'Modelled Hotel' }).getByRole('button', { name: 'Compare', exact: true }).tap();
+    await compare(3).tap();
+    const zero = dialog.getByRole('cell', { name: '0m', exact: true });
+    await expect(zero).toBeVisible();
+    const headers = (await zero.getAttribute('headers')).split(' ');
+    await expect(dialog.locator(`[id="${headers[0]}"]`)).toContainText('Modelled Hotel');
+    await expect(dialog.locator(`[id="${headers[1]}"]`)).toHaveText('Total sun');
+    await expect(dialog.getByText('No qualifying sun', { exact: true })).toHaveCount(1);
+    await expect(dialog.getByText('Best stay', { exact: true })).toHaveCount(0);
+    const shot = testInfo.outputPath('stay-comparison-evidence-390.png');
+    await page.screenshot({ path: shot, animations: 'disabled' });
+    await testInfo.attach('Modelled zero and unavailable sunlight', { path: shot, contentType: 'image/png' });
+    expect(errors).toEqual([]);
+});
+
 test('a stay without sunset sun keeps the selected date in the card, report and shared link', async ({ page, baseURL }, testInfo) => {
     const { errors } = await boot(page, baseURL);
     await list(page).getByRole('button', { name: 'Stays', exact: true }).tap();

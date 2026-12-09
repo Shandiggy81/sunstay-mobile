@@ -85,6 +85,7 @@ test('sun report puts best sides first and keeps year and season details accessi
   await expect(report.locator('.ss-sun-report__footer')).toContainText('less than half of that time of day');
 
   const sides = report.locator('.ss-sun-report__side-toggle');
+  await expect(report.getByText(/^Direct sun today, modelled at level 8\./)).toBeVisible();
   const expectedSides = [
     ['North side', '9:52am to 5:19pm and 6:34 to 7:11pm'],
     ['East side', '8:35am to 1:48pm'],

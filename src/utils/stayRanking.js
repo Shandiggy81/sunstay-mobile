@@ -18,7 +18,7 @@ const compare = (a, b) => b.minutes - a.minutes || b.totalMinutes - a.totalMinut
 /** Calendar strings are venue-local; absolute instants are resolved by the sun engine per venue. */
 export function rankStays(venues, { moment = 'coffee', date = new Date() } = {}) {
   if (!Object.hasOwn(SUN_MOMENTS, moment)) throw new RangeError('Unknown sun moment');
-  // Validate date even when no rooms exist. Geometry failures remain honest zero-sun results.
+  // Validate the date even when no rooms exist. A daily estimate can contain zero sun.
   if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     if (!Number.isFinite(Date.parse(`${date}T12:00:00Z`)) || new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) !== date) throw new RangeError('Invalid calendar date');
   } else venueLocalDate(date);
@@ -36,7 +36,7 @@ export function rankStays(venues, { moment = 'coffee', date = new Date() } = {})
     }).sort(compare);
     const best = rooms[0];
     return { ...venue, bestRoom: best?.minutes > 0 ? best.bestRoom : null, minutes: best?.minutes ?? 0,
-      totalMinutes: best?.totalMinutes ?? 0, daily: best?.minutes > 0 ? best.daily : null,
+      totalMinutes: best?.totalMinutes ?? 0, daily: best?.daily ?? null, modelledRoom: best?.bestRoom ?? null,
       windowsText: best?.minutes > 0 ? best.windowsText : '' };
   }).sort(compareStayRank);
 }
@@ -50,12 +50,25 @@ export function quickStayDate(option, now = new Date(), timeZone = DEFAULT_TIME_
   calendar.setUTCDate(calendar.getUTCDate() + offset);
   return calendar.toISOString().slice(0, 10);
 }
+export const UNAVAILABLE_STAY_SUN = 'Sun estimate unavailable';
+
 export function stayMomentBadge(venue, moment) {
   const label = moment === 'sunset' ? 'Sunset' : moment === 'coffee' ? 'Morning' : 'Sun';
-  if (!venue.bestRoom) return `No ${moment === 'sunset' ? 'sunset' : moment === 'coffee' ? 'morning' : 'direct'} sun this day`;
+  if (!venue.bestRoom) return venue.daily
+    ? `No ${moment === 'sunset' ? 'sunset' : moment === 'coffee' ? 'morning' : 'direct'} sun this day`
+    : UNAVAILABLE_STAY_SUN;
   const room = venue.bestRoom;
   // "West side", not "West-facing rooms": today's entries are modelled sides of the building.
   return `${moment === 'sunset' ? '🥂' : moment === 'coffee' ? '☕' : '☀️'} ${label} ${venue.windowsText} · ${stayRoomDisplay(venue, room).title}${room.floorLevel != null && room.floorLevel !== '' ? `, Level ${room.floorLevel}` : ''}${isEstimatedRoom(room) ? ' · Estimated' : ''}`;
 }
 
 export function compareStayRank(a, b) { return compare({ ...a, name: a.venueName ?? '' }, { ...b, name: b.venueName ?? '' }); }
+
+/** Award a badge only for a positive, untied result among stays modelled for the same date. */
+export function bestStayForComparison(venues) {
+  const modelled = venues.filter(venue => venue.daily).sort(compareStayRank);
+  const [best, next] = modelled;
+  if (!next || best.minutes <= 0 || modelled.some(venue => venue.daily.date !== best.daily.date)) return null;
+  if (best.minutes === next.minutes && best.totalMinutes === next.totalMinutes) return null;
+  return best;
+}
