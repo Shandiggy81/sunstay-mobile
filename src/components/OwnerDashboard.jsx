@@ -177,7 +177,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         : partnerStayTasks({ profile, venue, date: stayDate, rooms: rooms ?? [], pool: stayDraft?.pool ?? null, garden: stayDraft?.garden ?? null, guestChecked });
     const listingRows = partnerListingRows({ profile, tools, serviceHours, tags: activeTags, clock });
 
-    // The Sun tab's day is the guest card's "Today outside" hill: the same
+    // The Sun tab's day is the guest card's "Today outside" scene: the same
     // forecast, venue reading and time of day, so the two move together.
     const { weather, error: weatherError, unavailable: weatherUnavailable, setScorePreviewMinutes } = useWeather();
     const { todMinutes, byId } = useMicroclimateState();
@@ -430,7 +430,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         </div></div>
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
                         {/* Plain blocks, not landmarks: the guest card beside this tab has the same two sections. */}
-                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} sky={day.sky} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
+                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} scene={day.scene} sentence={day.sentence} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
                             : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
                         {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>

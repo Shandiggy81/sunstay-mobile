@@ -206,6 +206,24 @@ describe('outdoorSunSummary against the forecast (sky-now verdict)', () => {
         assert.equal(venueStatTiles({ venue: {}, forecast, sunNow: s })[0].value, 'Rain likely · 80%');
     });
 
+    it("sun now with cloud later in the window: the forecast's sun, not the clear-sky end the card's title would contradict", () => {
+        const now = at(12, 30);
+        // Noon is clear; overcast from 1pm keeps none of the window's last 38 minutes.
+        const s = outdoorSunSummary({ daily: DAY, forecast: forecastWith(h => (h === 13 ? { cloud: 100, code: 3 } : {}), now), now, timeZone: TZ });
+        assert.equal(s.state, 'sun-now');
+        assert.equal(s.kind, 'sun');
+        assert.equal(s.sentence, 'About 30m of sun is forecast here later today.');
+    });
+
+    it("shaded now with cloud in the window: the forecast's sun, not the clear-sky start", () => {
+        const now = at(11);
+        // Overcast at noon keeps none of the window's first 50 minutes; 1pm gives its 38.
+        const s = outdoorSunSummary({ daily: DAY, forecast: forecastWith(h => (h === 12 ? { cloud: 100, code: 3 } : {}), now), now, timeZone: TZ });
+        assert.equal(s.state, 'shaded-now');
+        assert.equal(s.statText, 'Sun from 12:10pm');
+        assert.equal(s.sentence, 'Shaded by nearby buildings right now. About 38m of sun is forecast here later today.');
+    });
+
     it("cloud while shaded keeps the buildings' answer", () => {
         const now = at(11);
         const s = outdoorSunSummary({ daily: DAY, forecast: forecastWith(h => (h === 11 ? { cloud: 100, code: 3 } : {}), now), now, timeZone: TZ });

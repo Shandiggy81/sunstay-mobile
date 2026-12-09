@@ -77,15 +77,16 @@ export function VenueSunNow({ tile }) {
 }
 
 // `at` is a clock label ("2pm") when the row describes an hour the guest picked.
-export function VenueWeatherNow({ tiles, rainChance, at = null }) {
+export function VenueWeatherNow({ tiles, rainChance, at = null, windPoint = null }) {
   const wind = tiles[1];
+  const windLabel = wind.note ? `Wind · ${wind.note}${windPoint ? ` ${windPoint}` : ''}` : 'Wind';
   return (
     <dl aria-label={at ? `Weather at ${at}` : 'Weather now'} className="ss-venue-weather-now">
       {[
-        { icon: 'windsock', label: `Wind${wind.note ? ` · ${wind.note}` : ''}`, value: wind.value },
+        { icon: 'windsock', label: windLabel, value: wind.value, from: windPoint },
         { icon: 'thermometer', label: 'Feels like', value: tiles[2].value },
         { icon: 'rain', label: at ? `Rain at ${at}` : 'Rain now', value: rainChance != null ? `${Math.round(rainChance)}%` : '–' },
-      ].map(item => <div key={item.label}>
+      ].map(item => <div key={item.icon} data-wind-from={item.from ?? undefined}>
         <ClayIcon name={item.icon} size={28} /><dt>{item.label}</dt><dd>{item.value}</dd>
       </div>)}
     </dl>

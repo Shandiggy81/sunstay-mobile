@@ -20,7 +20,8 @@ import { cardSunWindows, forecastForSunWindows, rainDuringSun, roundedSunDay } f
 import { outdoorSunDay, roomsBySunToday, sunMomentsFromDay } from '../utils/sunMoments.js';
 import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
-import { outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
+import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
+import { clayScene, sceneInputs } from '../utils/clayScene.js';
 import { localTimeToSliderMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
 import { windTodayInputs } from '../utils/windToday.js';
@@ -648,13 +649,13 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     model: dayModel, ...windInputs, showSun: !showStay, onSelectMinutes: selectOutsideMinutes,
   } : null;
   const outside = showStay ? null : dayModel;
+  const scene = useMemo(() => outside ? clayScene(outside, sceneInputs({
+    venue, lat, lng, daily: outdoorDay, forecast, dayKey: todayKey, timeZone: venueTimeZone,
+  })) : null, [outside, venue, lat, lng, outdoorDay, forecast, todayKey, venueTimeZone]);
   // The wind word beside the sun score: the chosen hour's, or now's.
   const scoreWindWord = outside ? outside.readout.windWord : windNow?.text ?? null;
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
-  const outsideSentence = !outside ? sunNowSentence
-    : outside.isNow ? [sunNowSentence, outside.verdict?.feelsSentence].filter(Boolean).join(' ')
-    : outside.verdict ? [outside.verdict.sunSentence, outside.verdict.feelsSentence].filter(Boolean).join(' ')
-    : 'The forecast does not cover this hour yet.';
+  const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
   // The weather row follows the chosen hour.
   const outsideTiles = outside && !outside.isNow ? [
     statTiles[0],
@@ -787,15 +788,17 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
 
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
                     <OutsideVerdict model={outside} />
-                    {/* The to-the-minute sun line describes this moment, so it steps aside for another hour. */}
-                    {!outside || outside.isNow ? <VenueSunNow tile={statTiles[0]} /> : null}
-                    <p className="ss-venue-sun-sentence">{outsideSentence}</p>
+                    {!outside && <>
+                      <VenueSunNow tile={statTiles[0]} />
+                      <p className="ss-venue-sun-sentence">{outsideSentence}</p>
+                    </>}
                     {weatherUnavailable && !weatherLoading ? <p className="ss-venue-sun-caption" role="status">Live weather is unavailable right now, so the forecast below is limited.</p> : null}
 
                     {outside ? (
                       <ForecastErrorBoundary>
-                        <OutsideToday model={outside} sky={skyNowView} onSelectMinutes={selectOutsideMinutes}>
-                          <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance} at={outside.isNow ? null : outside.timeLabel} />
+                        <OutsideToday model={outside} scene={scene} sentence={outsideSentence} onSelectMinutes={selectOutsideMinutes}>
+                          <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance}
+                            at={outside.isNow ? null : outside.timeLabel} windPoint={outside.readout.windPoint} />
                         </OutsideToday>
                       </ForecastErrorBoundary>
                     ) : null}

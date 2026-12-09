@@ -5,10 +5,8 @@
 .ss-venue-sun-block.has-verdict .ss-venue-sun-now dd { font-size: var(--text-body); font-weight: 700; color: #475569; }
 .ss-venue-sun-block.has-verdict .ss-venue-sun-now dd img { width: 24px; height: 24px; }
 
-.ss-outside { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--color-warm-rule); color: #0f172a; }
-.ss-outside__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ss-outside { display: flex; flex-direction: column; gap: 8px; width: min(100%, 640px); color: #0f172a; }
 .ss-outside h3 { font-size: var(--text-section); font-weight: 800; letter-spacing: 0; line-height: 1.3; color: #0f172a; }
-.ss-outside__head > span { font-size: var(--text-secondary); font-weight: 700; color: var(--color-gold-text); white-space: nowrap; }
 
 .ss-outside__icons, .ss-outside__pill-row, .ss-outside__hill, .ss-outside__axis { position: relative; }
 .ss-outside__icons { height: 24px; }
@@ -58,3 +56,76 @@
 /* The wind word that pairs with the sun score in the card header. */
 .ss-venue-score-pair { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; }
 .ss-venue-score-pair > small { font-size: var(--text-caption); font-weight: 700; line-height: 1.3; color: #475569; white-space: nowrap; }
+
+/* The illustrated forecast has its own slider skin. Wind hour keeps the shared defaults. */
+.ss-outside__scene-description {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.ss-outside__scene-pill {
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: #0f172a;
+    color: #fff;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.ss-outside__scene-title {
+    color: #0f172a;
+    font-size: var(--text-section);
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.ss-outside__scene-sentence {
+    flex-basis: 100%;
+    color: #475569;
+    font-size: var(--text-body);
+    line-height: 1.5;
+}
+
+.ss-outside__scene-time .ss-outside__slider::-webkit-slider-runnable-track {
+    height: 8px;
+    background: var(--ss-outside-scene-track);
+}
+
+.ss-outside__scene-time .ss-outside__slider::-moz-range-track {
+    height: 8px;
+    background: var(--ss-outside-scene-track);
+}
+
+.ss-outside__scene-time .ss-outside__slider::-webkit-slider-thumb {
+    width: 30px;
+    height: 30px;
+    margin-top: -11px;
+}
+
+.ss-outside__scene-time .ss-outside__slider::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+}
+
+.ss-outside__scene-ticks {
+    position: relative;
+    height: 18px;
+    margin-top: -3px;
+    color: #475569;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.ss-outside__scene-ticks span { position: absolute; transform: translateX(-50%); }
+.ss-outside__scene-key { display: grid; gap: 4px; }
+.ss-outside__scene-key [data-key-row='clear'] i {
+    background: repeating-linear-gradient(135deg, #bfae94 0 1px, #fbefd7 1px 4px);
+}
+.ss-outside__scene-key [data-key-row='forecast'] i,
+.ss-outside__scene-key [data-key-row='direct'] i { background: #f59e0b; }

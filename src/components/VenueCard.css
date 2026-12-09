@@ -43,10 +43,9 @@
 .ss-venue-moment-list .ss-venue-moment-title { grid-area: title; }
 .ss-venue-moment-list .ss-venue-moment-times { grid-area: times; }
 .ss-venue-moment-list .ss-venue-moment-forecast { grid-area: forecast; align-self: center; justify-self: end; }
-.ss-venue-weather-now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 16px 16px; }
-.ss-venue-weather-now > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0 5px; text-align: center; }
-.ss-venue-weather-now > div + div { border-left: 1px solid var(--color-warm-rule); }
-.ss-venue-weather-now dt { font-size: var(--text-caption); font-weight: 600; color: #64748b; }
+.ss-venue-weather-now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px 16px 16px; }
+.ss-venue-weather-now > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 5px; border-radius: var(--radius-control); background: #fbf6ec; text-align: center; }
+.ss-venue-weather-now dt { font-size: var(--text-caption); font-weight: 600; color: #475569; }
 .ss-venue-weather-now dd { font-size: var(--text-body); font-weight: 700; }
 .ss-venue-rain-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin: 0 16px 16px; border-radius: var(--radius-card); background: #f1f5f9; }
 .ss-venue-rain-row p:first-child { font-size: var(--text-body); font-weight: 700; }
