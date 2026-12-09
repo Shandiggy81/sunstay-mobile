@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingSunAt, buildingSunTime, reportBuildingSunDay, stayBuildingSunDay } from './buildingSunPlan.js';
+import { buildingSunAt, buildingSunTime, compassPointAt, reportBuildingSunDay, stayBuildingSunDay } from './buildingSunPlan.js';
 import { buildStaySunReport, stayRoomTypesDisplay } from './stayRoomTypes.js';
 import { sideRows } from './sunReportLayout.js';
 
@@ -44,4 +44,10 @@ test('unknown geometry produces no diagram and a selected night hour does not li
     assert.equal(dark.sun, null);
     assert.equal(dark.title, 'The sun is down');
     assert.equal(dark.sides.some(side => side.lit), false);
+});
+
+test('cardinal bearings put north at the top of the building drawing', () => {
+    assert.deepEqual(compassPointAt(0, 50), { x: 0, y: -50 });
+    assert.deepEqual(compassPointAt(90, 50), { x: 50, y: 0 });
+    assert.deepEqual(compassPointAt(180, 50), { x: 0, y: 50 });
 });

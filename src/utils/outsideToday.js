@@ -215,7 +215,7 @@ export function outsideToday(input = {}) {
             hour,
             label: formatHour(hour),
             sun: entry.isDaylight && !entry.skyKnown ? 'unknown' : sunStates[hour] ?? 'unknown',
-            // The sky alone, before any shade: the day graph's weather icons and pale hours (outsideHill.js).
+            // The sky alone, before any shade, for the clay scene and the wind chart's night hours.
             sky: !entry.isDaylight ? 'night' : !entry.skyKnown ? 'unknown' : entry.rain ? 'rain' : sky[hour]?.kind === 'cloud' ? 'cloud' : 'sun',
             // How much of the hour this spot is in direct sun on a clear day, 0 to 1: the same reading as `sun`.
             share: entry.isDaylight ? clamp01(entry.sunFraction) : 0,

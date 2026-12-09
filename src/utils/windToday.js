@@ -111,7 +111,7 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
             : null,
     }));
 
-    const { ticks } = dayTicks(axis);
+    const ticks = dayTicks(axis);
     const chosenAt = hours.findIndex(hour => hour.lane.hour === model.selectedHour);
     const chosen = chosenAt === -1 ? null : columns[chosenAt];
     const chosenDirection = chosenAt === -1 ? null : hours[chosenAt].direction;

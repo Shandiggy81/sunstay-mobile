@@ -2,7 +2,7 @@ import { DEFAULT_TIME_ZONE } from './balconySunEngine.js';
 import { formatHour } from './sunForecastState.js';
 import { venueHour } from './venueTime.js';
 
-// Time labels on every third hour, as on the venue card's hill (outsideHill.js).
+// Time labels on every third hour of the lane.
 const LABEL_EVERY = 3;
 // Without sunrise and sunset, the lane shows a plain 6am to 9pm.
 const FALLBACK_AXIS = Object.freeze({ start: 6, end: 21 });

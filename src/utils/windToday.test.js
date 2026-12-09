@@ -1,13 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { outsideHill } from './outsideHill.js';
 import { outsideToday, rowsForLocalDay, shadeByHour, venueDayWind } from './outsideToday.js';
-import { skyNow } from './skyNow.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { goodTimes, windTodayChart, windTodayInputs, windTodayLine } from './windToday.js';
 import { generateHourlyForecast, measuredWindOptions } from '../data/windIntelligence.js';
 
-// The same Melbourne summer-time day as outsideHill.test.js (UTC+11).
+// Melbourne daylight-saving time (UTC+11).
 const OFFSET = 39600;
 const DAY = '2026-11-12';
 const TZ = 'Australia/Melbourne';
@@ -32,7 +30,7 @@ function dayFor({ hour = 11, hourly = hourlyBlock(), selectedMinutes = null, sha
     const forecast = deriveSunForecast({ hourly, utcOffsetSeconds: OFFSET, timeZone: TZ, now: at(hour), sunrise: at(6, 2), sunset: at(20, 5) });
     const rows = rowsForLocalDay(generateHourlyForecast(20, 20 / 3.6, 50, VENUE, 225, 32 / 3.6, { hourly, utcOffsetSeconds: OFFSET, now: at(0) }), DAY, TZ);
     const model = outsideToday({ forecast, shade, windRows: rows, selectedMinutes });
-    return { model, rows, sky: skyNow(forecast) };
+    return { model, rows };
 }
 
 describe('windTodayChart', () => {
@@ -156,10 +154,15 @@ describe('windTodayChart', () => {
         assert.ok(column(14).sun.clear > 0);
     });
 
-    it('labels the same hours as the hill', () => {
-        const { model, rows, sky } = dayFor();
+    it('labels every third hour over its column', () => {
+        const { model, rows } = dayFor();
         const chart = windTodayChart(model, { rows });
-        assert.deepEqual(chart.ticks.map(t => [t.hour, t.label]), outsideHill(model, { sky }).ticks.map(t => [t.hour, t.label]));
+        assert.deepEqual(chart.ticks.map(t => [t.hour, t.label]),
+            model.lanes.filter(lane => lane.hour % 3 === 0).map(lane => [lane.hour, lane.label]));
+        for (const tick of chart.ticks) {
+            const index = chart.columns.findIndex(column => column.hour === tick.hour);
+            assert.ok(Math.abs(tick.at - (index + 0.5) / chart.columns.length) < 0.001);
+        }
     });
 
     it('returns null without a model or any wind', () => {

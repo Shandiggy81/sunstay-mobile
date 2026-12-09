@@ -339,7 +339,7 @@ async function openStay(page) {
   await search.press('Enter');
   await list.getByRole('button', { name: /^Venue: / }).filter({ hasText: STAY }).first().tap();
   const card = page.getByRole('article', { name: STAY, exact: true });
-  await expect(card.locator('[data-sun-compass]')).toBeVisible();
+  await expect(card.locator('[data-stay-building-sun]')).toBeVisible();
   return card;
 }
 
@@ -365,9 +365,9 @@ async function expectStayPhoneReady(page, card) {
 async function attachStayPlanScreenshot(page, card, testInfo, weatherLabel) {
   await expect(card).toHaveCSS('transform', 'none');
   await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
-  const compass = card.locator('[data-building-sun]');
-  await positionInVenueCard(compass, 0.41);
-  await expect(compass).toBeInViewport({ ratio: 0.99 });
+  const building = card.locator('[data-building-sun]');
+  await positionInVenueCard(building, 0.41);
+  await expect(building).toBeInViewport({ ratio: 0.99 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const shot = testInfo.outputPath(`stay-plan-${weatherLabel}-390.png`);
   await page.screenshot({ path: shot, animations: 'disabled' });
@@ -386,18 +386,18 @@ test('list rows carry the strip in miniature, and a stay shows the building and 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   const card = await openStay(page);
-  const compass = card.locator('[data-sun-compass]');
-  const sideRows = compass.locator('[data-building-side]');
+  const building = card.locator('[data-stay-building-sun]');
+  const sideRows = building.locator('[data-building-side]');
   await expect(sideRows).toHaveCount(4);
-  const plan = compass.getByRole('img', { name: /^Building from above at 11am/ });
+  const plan = building.getByRole('img', { name: /^Building from above at 11am/ });
   await expect(plan).toBeVisible();
   await expect(sideRows.filter({ hasText: 'East side' })).toHaveAttribute('data-lit', 'true');
-  await expect(compass.locator('.ss-building-sun__time-pill')).toHaveText('Now');
-  await expect(compass.getByText(/Going by the way each side faces/)).toBeVisible();
+  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('Now');
+  await expect(building.getByText(/Going by the way each side faces/)).toBeVisible();
   await expectStayPhoneReady(page, card);
   await attachStayPlanScreenshot(page, card, testInfo, 'clear');
-  await compass.getByRole('slider', { name: 'Time of day' }).fill('14');
-  await expect(compass.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
+  await building.getByRole('slider', { name: 'Time of day' }).fill('14');
+  await expect(building.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
   await expect(sideRows.filter({ hasText: 'West side' })).toHaveAttribute('data-lit', 'true');
   await expect(sideRows.filter({ hasText: 'East side' })).not.toHaveAttribute('data-lit', 'true');
   // Only the sunniest side is open in full until the guest asks for the rest.
@@ -415,10 +415,10 @@ test('the stay plan shows clear-sky sun in the rain', async ({ page, baseURL }, 
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   const card = await openStay(page);
-  const compass = card.locator('[data-sun-compass]');
-  await expect(compass.locator('.ss-building-sun__time-pill')).toHaveText('Now · raining');
-  await expect(compass.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'pale');
-  await expect(compass.getByText('Clear-sky sun at this time').first()).toBeVisible();
+  const building = card.locator('[data-stay-building-sun]');
+  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('Now · raining');
+  await expect(building.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'pale');
+  await expect(building.getByText('Clear-sky sun at this time').first()).toBeVisible();
   await attachStayPlanScreenshot(page, card, testInfo, 'rain');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });

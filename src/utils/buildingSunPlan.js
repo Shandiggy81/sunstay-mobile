@@ -16,6 +16,14 @@ function position(at, lat, lng) {
     return { bearing: clockwise(degrees(sun.azimuth) + 180), altitude: degrees(sun.altitude) };
 }
 
+const roundCoordinate = value => Math.round(value * 100) / 100 + 0; // + 0 turns -0 into 0
+
+/** A point on the dial: bearing clockwise from north, y pointing down as in SVG. */
+export function compassPointAt(bearing, radius) {
+    const radians = bearing * (Math.PI / 180);
+    return { x: roundCoordinate(radius * Math.sin(radians)), y: roundCoordinate(-radius * Math.cos(radians)) };
+}
+
 export function stayBuildingSunDay({ venue, rooms, date, display }) {
     const location = hotelSunLocation(venue);
     let sunrise = null, sunset = null;

@@ -393,7 +393,7 @@ test.describe('wide window', () => {
     const sun = panel.getByRole('tabpanel', { name: 'Sun' });
     await expect(sun.locator('[data-outside-today]')).toBeVisible();
     await expect(sun.locator('[data-wind-today]')).toBeVisible();
-    // The guest card beside the tab has its own hill and wind sections (axe's landmark-unique).
+    // The guest card beside the tab has its own clay scene and wind sections (axe's landmark-unique).
     const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
     await expect(guest.locator('[data-outside-today]')).toBeVisible();
     await expect(guest.locator('[data-wind-today]')).toBeVisible();
