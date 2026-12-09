@@ -141,3 +141,9 @@
     .ss-sun-report .ss-sun-report__side-panel[hidden] { display: block !important; }
   }
 }
+
+.ss-sun-report__side-toggle[data-lit] {
+  border-block-end: 1px solid #e7a32b;
+  background: #fff9e8;
+}
+.ss-sun-report__side-toggle .ss-building-sun__status { display: block; }

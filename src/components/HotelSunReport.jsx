@@ -2,9 +2,10 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Printer, Share2, ChevronDown } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
-import SunSideLane, { SunLaneTicks } from './SunSideLane.jsx';
+import BuildingSunPlan from './BuildingSunPlan.jsx';
 import { DEFAULT_TIME_ZONE, formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
 import { buildStaySunReport } from '../utils/stayRoomTypes.js';
+import { reportBuildingSunDay } from '../utils/buildingSunPlan.js';
 import { hotelSunReportUrl } from '../utils/hotelSunReportRoute.js';
 import { bestSideRows, sideRows, sidesSubtitle, defaultOpenSideId, sunniestMonthsText, seasonTable, sharedEvidence, reportTrustText, reportWords } from '../utils/sunReportLayout.js';
 import { formatHours, yearSunChart } from '../utils/yearSunChart.js';
@@ -63,22 +64,23 @@ function YearSunChart({ monthly, year, sharedMax, showCurrentMonth }) {
 /** The sunniest month across every room, so all of a report's year charts share one axis. */
 const reportMaxHours = rooms => Math.max(0, ...rooms.flatMap(room => (room.monthly ?? []).map(m => m.hours)).filter(Number.isFinite));
 
-function RoomReport({ room, side, year, sharedMax, initiallyOpen, showEvidence, showCurrentMonth }) {
+function RoomReport({ room, side, selected, year, sharedMax, initiallyOpen, showEvidence, showCurrentMonth }) {
   const titleId = useId();
   const panelId = `${titleId}-panel`;
   const [open, setOpen] = useState(initiallyOpen);
   const table = seasonTable(room.seasons);
   return (
     <article className="ss-sun-report__side" aria-labelledby={titleId}>
-      <button id={titleId} type="button" className="ss-sun-report__side-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+      <button id={titleId} type="button" className="ss-sun-report__side-toggle" data-lit={selected?.lit || undefined}
+        aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
         <span className="ss-sun-report__side-label">
           <span id={`${titleId}-name`}>{side.name}</span>
           {side.times && <>{' '}<span className="ss-sun-report__side-times">{side.times}</span></>}
           {showEvidence && room.display && <>{' '}<span className="ss-sun-report__side-evidence">{room.display.chip ?? room.display.evidenceLabel}</span></>}
+          {selected?.status && <>{' '}<span className="ss-building-sun__status">{selected.status}</span></>}
         </span>{' '}
         <span className="ss-sun-report__side-duration">{side.durationText}</span>
         <ChevronDown size={18} aria-hidden="true" />
-        {side.lane && <span className="ss-sun-report__side-lane"><SunSideLane lane={side.lane} /></span>}
       </button>
       <div id={panelId} className="ss-sun-report__side-panel" hidden={!open}>
         {room.error ? <p className="ss-sun-report__notice">Sun estimates are unavailable for this {room.display?.kind === 'facade_side' ? 'side of the building' : 'room'}. Its location or bearing needs to be checked.</p> : <>
@@ -205,8 +207,7 @@ export default function HotelSunReport({ venue, date = null, onClose, loading = 
   const venueName = venue?.venueName || venue?.name || 'Hotel';
   const venueAddress = venue?.address || venue?.full_street_address;
   const firstOpenSide = defaultOpenSideId(report?.rooms);
-  const sides = report ? sideRows(report.rooms, report) : [];
-  const laneTicks = sides.find(side => side.lane)?.lane.ticks;
+  const sides = report ? sideRows(report.rooms, { timeZone: report.timeZone }) : [];
   const sharedMax = report ? reportMaxHours(report.rooms) : 0;
   const evidence = sharedEvidence(report?.rooms);
   const trustText = reportTrustText(report);
@@ -284,9 +285,11 @@ export default function HotelSunReport({ venue, date = null, onClose, loading = 
             {report.rooms.length ? <section className="ss-sun-report__sides" aria-labelledby={`${titleId}-sides`}>
               <h2 id={`${titleId}-sides`}>{words.list}</h2>
               <p className="ss-sun-report__section-subtitle">{sidesSubtitle(report, isToday ? null : dateLabel)}</p>
-              {laneTicks && <SunLaneTicks ticks={laneTicks} />}
-              {sides.map((side, index) => <RoomReport key={side.id} side={side} room={report.rooms[index]} year={report.year}
-                sharedMax={sharedMax} initiallyOpen={side.id === firstOpenSide} showEvidence={evidence === null} showCurrentMonth={isToday} />)}
+              <BuildingSunPlan key={report.date} day={reportBuildingSunDay(venue, report, sides)} now={now}>
+                {view => sides.map((side, index) => <RoomReport key={side.id} side={side} selected={view?.sides[index]}
+                  room={report.rooms[index]} year={report.year} sharedMax={sharedMax} initiallyOpen={side.id === firstOpenSide}
+                  showEvidence={evidence === null} showCurrentMonth={isToday} />)}
+              </BuildingSunPlan>
             </section> : <p className="ss-sun-report__notice">Sun by side of the building is not available for this hotel yet.</p>}
             <footer className="ss-sun-report__footer">Estimates from the sun&apos;s path and nearby buildings, not a weather forecast. Cloud, curtains and unrecorded obstructions can change the sun you get. &ldquo;Only&rdquo; and &ldquo;Some sun&rdquo; mean direct sun for less than half of that time of day. The year uses the 15th of each month in {report.year}; summer and winter use 15 January and 15 July in the hotel&apos;s local time.</footer>
           </>}

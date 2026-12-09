@@ -1,0 +1,104 @@
+.ss-building-sun { display: grid; gap: 10px; min-width: 0; }
+.ss-building-sun__picture {
+    --ss-building-ground: #f6ead8;
+    --ss-building-ring: #bbae9c;
+    --ss-building-light: #f59e0b;
+    position: relative;
+    width: min(100%, 480px);
+    aspect-ratio: 358 / 300;
+    overflow: hidden;
+    border-radius: 22px;
+    background: radial-gradient(ellipse at 50% 41%, #fffaf0, var(--ss-building-ground) 73%, #e5cfb6);
+}
+.ss-building-sun__picture[data-sky="pale"] { --ss-building-light: #e8c888; }
+.ss-building-sun__picture[data-sky="night"] {
+    --ss-building-ground: #263954;
+    --ss-building-ring: #a9b3c0;
+    background: radial-gradient(ellipse at 50% 41%, #54617b, var(--ss-building-ground) 74%, #182840);
+}
+.ss-building-sun__art, .ss-building-sun__art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ss-building-sun__ring, .ss-building-sun__arc { fill: none; stroke: var(--ss-building-ring); }
+.ss-building-sun__ring { stroke-width: 1; stroke-dasharray: 2 5; opacity: .82; }
+.ss-building-sun__arc { stroke-width: 2; stroke-linecap: round; }
+.ss-building-sun__wall { fill: none; stroke: #c6ac94; }
+.ss-building-sun__wall[data-lit] { stroke: var(--ss-building-light); }
+.ss-building-sun__north, .ss-building-sun__side-pill, .ss-building-sun__sun { position: absolute; }
+.ss-building-sun__north {
+    top: 6%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: var(--text-caption);
+    font-weight: 800;
+    color: #475569;
+}
+.ss-building-sun__picture[data-sky="night"] .ss-building-sun__north { color: #f8fafc; }
+.ss-building-sun__schematic {
+    position: absolute;
+    bottom: 4%;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #475569;
+    font-size: var(--text-caption);
+}
+.ss-building-sun__picture[data-sky="night"] .ss-building-sun__schematic { color: #f8fafc; }
+.ss-building-sun__side-pill {
+    transform: translate(-50%, -50%);
+    min-width: 26px;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: #fff;
+    color: #0f172a;
+    text-align: center;
+    font-size: var(--text-caption);
+    font-weight: 800;
+}
+.ss-building-sun__side-pill[data-lit] { background: var(--ss-building-light); }
+.ss-building-sun__sun { transform: translate(-50%, -50%); }
+.ss-building-sun__reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: #0f172a; }
+.ss-building-sun__reading > strong { font-weight: 800; }
+.ss-building-sun__reading > p { flex-basis: 100%; color: #475569; font-size: var(--text-body); }
+.ss-building-sun__time-pill {
+    border-radius: 999px;
+    background: #0f172a;
+    color: #fff;
+    padding: 3px 9px;
+    font-size: var(--text-caption);
+    font-weight: 700;
+}
+.ss-building-sun__time { display: grid; grid-template-columns: 1fr 1fr; color: #475569; font-size: var(--text-caption); }
+.ss-building-sun__time > input { grid-column: 1 / -1; }
+.ss-building-sun__time span:last-child { text-align: right; }
+.ss-building-sun__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ss-building-sun__sides li {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    border: 1px solid #e3dbcd;
+    border-radius: 14px;
+    padding: 10px;
+    background: #fbf6ec;
+    color: #475569;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    font-size: var(--text-caption);
+}
+.ss-building-sun__sides li[data-lit] { border-color: #e7a32b; background: #fff9e8; }
+.ss-building-sun__sides strong { color: #0f172a; font-size: var(--text-body); font-weight: 800; }
+.ss-building-sun__duration { color: #0f172a; font-size: var(--text-title); font-weight: 800; line-height: 1.2; }
+.ss-building-sun__most { font-weight: 700; }
+.ss-building-sun__status { font-size: var(--text-caption); color: #334155; font-weight: 700; }
+.ss-building-sun__sides li[data-lit] .ss-building-sun__status,
+.ss-sun-report__side-toggle[data-lit] .ss-building-sun__status {
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 999px;
+    padding: 2px 7px;
+    background: #fef3c7;
+    color: #85420d;
+}
+.ss-building-sun__empty, .ss-building-sun__note { color: #475569; font-size: var(--text-body); }
+.ss-building-sun__wind { display: flex; align-items: flex-start; gap: 6px; }
+@media print {
+    .ss-building-sun__time { display: none; }
+    .ss-building-sun__picture { print-color-adjust: exact; break-inside: avoid; }
+}
