@@ -242,11 +242,12 @@ export function reportWords(mode) {
  * Tap a side for its year and seasons." The level appears only when every
  * side shares it (their names then leave it out).
  */
-export function sidesSubtitle(report) {
+export function sidesSubtitle(report, dateLabel = null) {
     const { unit } = reportWords(report?.display?.mode);
     const level = sharedSideLevel(report?.rooms);
-    const today = level ? `Direct sun today, measured at ${level.replace(/^Level\b/, 'level')}.` : 'Direct sun today.';
-    return `${today} Tap a ${unit} for its year and seasons.`;
+    const day = dateLabel ? `on ${dateLabel}` : 'today';
+    const levelText = level ? `, measured at ${level.replace(/^Level\b/, 'level')}` : '';
+    return `Direct sun ${day}${levelText}. Tap a ${unit} for its year and seasons.`;
 }
 
 const MODELLED_PREFIX = 'Modelled · ';

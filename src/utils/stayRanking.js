@@ -43,6 +43,7 @@ export function rankStays(venues, { moment = 'coffee', date = new Date() } = {})
 
 /** Add calendar days, never 24 hours to an instant (DST days can have 23 hours). */
 export function quickStayDate(option, now = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  if (typeof option === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(option)) return option;
   const today = venueLocalDate(now, timeZone);
   const calendar = new Date(`${today}T12:00:00Z`);
   const offset = option === 'tomorrow' ? 1 : option === 'saturday' ? (6 - calendar.getUTCDay() + 7) % 7 : 0;
