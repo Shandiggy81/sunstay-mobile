@@ -587,7 +587,9 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const stayDisplay = roomTypes.length > 0 ? stayRoomTypesDisplay(venue) : null;
   // Bars, cafes and other outdoor venues: today's sun from the buildings
   // around them (stored horizon) plus today's forecast sky.
-  const { horizon: sunHorizon, geometryConfidence } = useVenueSunProfile(showStay ? null : venue?.id);
+  const { horizon: storedHorizon, geometryConfidence } = useVenueSunProfile(showStay ? null : venue?.id);
+  const skylinePilot = microclimateEntry?.skylinePilot;
+  const sunHorizon = skylinePilot?.horizon ?? storedHorizon;
   // Cafés get the café sun card, whose windows are rounded to whole minutes
   // so the stat row, the sentence and the headline all show the same total.
   const isCafe = !showStay && isCafeVenue(venue);
@@ -600,9 +602,10 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const roomSunDate = selectedStayDate ?? todayKey;
   // Recomputed when the venue's day changes, not every minute.
   const outdoorDay = useMemo(() => {
+    if (skylinePilot?.date === todayKey) return skylinePilot.daily;
     const day = sunHorizon && todayKey ? outdoorSunDay({ lat, lng, horizon: sunHorizon, date: todayKey, timeZone: venueTimeZone }) : null;
     return day && isCafe ? roundedSunDay(day) : day;
-  }, [sunHorizon, lat, lng, todayKey, venueTimeZone, isCafe]);
+  }, [skylinePilot, sunHorizon, lat, lng, todayKey, venueTimeZone, isCafe]);
   const outdoorMoments = useMemo(
     () => (outdoorDay ? sunMomentsFromDay({ daily: outdoorDay, forecast, timeZone: venueTimeZone }) : null),
     [outdoorDay, forecast, venueTimeZone],

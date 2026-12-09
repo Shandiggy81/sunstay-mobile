@@ -4,6 +4,10 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  VITE_SKYLINE_PILOT = "0"
+
+[context.deploy-preview.environment]
+  VITE_SKYLINE_PILOT = "1"
 
 # Retired: mascots used to live at this unhashed public/ path. First-match
 # wins, so this must sit above the SPA splat — otherwise a miss is rewritten

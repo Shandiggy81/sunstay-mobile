@@ -4,7 +4,7 @@ import { homeSheetClause, mapHomeSummary } from './utils/mapHomeSummary.js';
 import { comfortSortLabel, homeConditions, rankForConditions, rowComfortReason } from './utils/homeConditions.js';
 import React, { useState, useRef, useCallback, useMemo, useEffect, Suspense, lazy, memo } from 'react';
 import { WeatherProvider, useWeather } from './context/WeatherContext';
-import { MicroclimateProvider, useVenueMicroclimate, useMicroclimateActions, useMicroclimateState } from './context/MicroclimateContext';
+import { MicroclimateProvider, MicroclimateReadingsProvider, useVenueMicroclimate, useMicroclimateActions, useMicroclimateState } from './context/MicroclimateContext';
 import { lookupMicroclimateEntry, markerScoreFromMicroclimate, readMicroclimate } from './utils/microclimate';
 import { forecastKindAt, isVenueInDirectSun, matchesTagFilters, rainAt } from './utils/venueFilters';
 import { scoreDisplayState } from './utils/scoreDisplay.js';
@@ -23,6 +23,7 @@ import OutsideMiniStrip from './components/OutsideMiniStrip.jsx';
 import { activeSunMoments, createSunMomentsJob, isSunMomentFilter, sameSunMomentInputs, SUN_MOMENT_FILTERS, sunMomentEmptyState, sunMomentsByVenue, venueMatchesSunMoments } from './utils/sunMomentFilters';
 import { runWhenIdle } from './utils/idleJob';
 import { useSunHorizons } from './hooks/useSunHorizons';
+import { withSkylinePilot } from './utils/skylinePilot.js';
 import AfterDarkPanel from './components/AfterDarkPanel.jsx';
 import ScoreRing from './components/common/ScoreRing.jsx';
 import HomeSheetMode from './components/HomeSheetMode.jsx';
@@ -768,7 +769,7 @@ const AppContent = () => {
     // The Sunny filter reads each venue's own sun at the slider time, plus the
     // Melbourne hourly forecast for that hour (the same one the Sun Forecast
     // tab uses). UV is safety info only.
-    const { byId: microById, todMinutes: listTodMinutes, viewportBbox } = useMicroclimateState();
+    const { byId: rawMicroById, todMinutes: listTodMinutes, viewportBbox } = useMicroclimateState();
     // Rain radar on the map, shared by the header switch and the map's layers menu.
     const [radarOn, setRadarOn] = useState(false);
     const [homeModeChoice, setHomeModeChoice] = useState(() => {
@@ -816,6 +817,9 @@ const AppContent = () => {
     // each moment, from their stored building horizon and today's Melbourne
     // forecast. Computed only while a chip is on or the chat is open.
     const sunHorizons = useSunHorizons(venues);
+    const microById = useMemo(() => import.meta.env.VITE_SKYLINE_PILOT === '1'
+        ? withSkylinePilot(rawMicroById, { venues, horizons: sunHorizons, weather, now: new Date(homeNow) })
+        : rawMicroById, [rawMicroById, venues, sunHorizons, weather, homeNow]);
     const wantedSunMoments = useMemo(() => activeSunMoments(activeFilters), [activeFilters]);
     const needSunMoments = wantedSunMoments.length > 0 || isChatOpen;
     // Turning the last chip off drops the result; keep it so switching a chip
@@ -1375,7 +1379,7 @@ const AppContent = () => {
         onLocate={handleLocateMe} locating={isLocating} locateHint={locateHint} />;
 
     return (
-        <>
+        <MicroclimateReadingsProvider byId={microById}>
             {!splashDone && (
                 <SplashScreen
                     isReady={appReady}
@@ -1793,7 +1797,7 @@ const AppContent = () => {
                         loading={!reportVenue && (!venueLookupStarted || venuesLoading)} onClose={closeSunReport} />
                 </Suspense>
             )}
-        </>
+        </MicroclimateReadingsProvider>
     );
 };
 
