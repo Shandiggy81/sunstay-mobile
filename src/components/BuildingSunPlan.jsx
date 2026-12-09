@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
-import { buildingSunAt, buildingSunTime } from '../utils/buildingSunPlan.js';
+import { buildingSunAt, buildingSunTime, compassPointAt } from '../utils/buildingSunPlan.js';
 import { formatHour } from '../utils/sunForecastState.js';
-import { compassPointAt, sidesWindLine } from '../utils/sunCompass.js';
+import { sidesWindLine } from '../utils/buildingSideWind.js';
 import { forecastKindAt } from '../utils/venueFilters.js';
 import { skyPillWord } from '../utils/skyNow.js';
 import { angularDifference } from '../utils/balconySunEngine.js';

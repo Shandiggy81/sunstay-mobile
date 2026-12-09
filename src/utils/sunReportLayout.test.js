@@ -58,7 +58,7 @@ test('best side rows keep the summary order, say when the sun comes and when no 
     assert.deepEqual(bestSideRows(null), []);
 });
 
-test('side rows compare each side with the sunniest; a failed side has no bar', () => {
+test('side rows preserve their totals and distinguish unavailable from zero', () => {
     const rooms = [
         { id: 'nw', name: 'North-west side', durationText: '8h 41m', totalMinutes: 521 },
         { id: 'ne', name: 'North-east side', durationText: '7h 50m', totalMinutes: 470 },
@@ -66,9 +66,9 @@ test('side rows compare each side with the sunniest; a failed side has no bar', 
         { id: 'x', name: 'Unknown side', durationText: 'Unavailable', totalMinutes: null, error: 'Room orientation is missing or invalid.' },
     ];
     const rows = sideRows(rooms);
-    assert.deepEqual(rows.map(row => row.share === null ? null : Math.round(row.share * 100)), [100, 90, 57, null]);
-    assert.equal(rows[3].error, 'Room orientation is missing or invalid.');
-    assert.deepEqual(sideRows([{ id: 'a', name: 'A', durationText: '0m', totalMinutes: 0 }]).map(row => row.share), [0]);
+    assert.deepEqual(rows.map(row => row.totalMinutes), [521, 470, 297, null]);
+    assert.equal(rows[3].durationText, 'Unavailable');
+    assert.equal(sideRows([{ id: 'a', name: 'A', durationText: '0m', totalMinutes: 0 }])[0].totalMinutes, 0);
     assert.deepEqual(sideRows(undefined), []);
 });
 
@@ -218,8 +218,7 @@ test('works on a real report: sunniest side first, sunset window from today', ()
     assert.equal(best[1].sun, 'Sun 12 to 2:30pm');
     for (const row of best) assert.match(row.sun, /^Sun \d{1,2}(:\d{2})?(am|pm)? to \d{1,2}(:\d{2})?(am|pm)$/);
     const sides = sideRows(report.rooms);
-    assert.equal(sides[0].share, 1);
-    assert.ok(sides.every(side => side.share >= 0 && side.share <= 1));
+    assert.equal(sides[0].totalMinutes, Math.max(...sides.map(side => side.totalMinutes)));
     assert.equal(defaultOpenSideId(report.rooms), report.rooms[0].id);
     assert.deepEqual(seasonTable(report.rooms[0].seasons).columns.map(column => column.label), ['Summer · 15 Jan', 'Winter · 15 Jul']);
 });
@@ -252,7 +251,7 @@ test('a few minutes of sun is the best side but never a sunny pick (real engine)
     }
 });
 
-test('side rows carry their sun times and day lanes on one shared axis', () => {
+test('side rows describe clear-sky windows and all-day shade', () => {
     const venue = { lat: -37.8136, lng: 144.9631, roomTypes: [
         { id: 'n', name: 'North side', orientation: 0 },
         { id: 's', name: 'South side', orientation: 180, obstructions: [{ start: 0, end: 360, minAltitude: 89 }] },
@@ -260,15 +259,8 @@ test('side rows carry their sun times and day lanes on one shared axis', () => {
     const report = buildHotelSunReport(venue, { date: '2026-10-19' });
     const [north, south] = sideRows(report.rooms, report);
     assert.match(north.times, /^\d{1,2}(:\d{2})?(am|pm)? to \d{1,2}(:\d{2})?(am|pm)$/);
-    assert.equal(north.lane.segments.length, 1);
-    assert.equal(north.lane.segments[0].tone, 'sun');
-    assert.deepEqual(north.lane.axis, south.lane.axis);
     assert.equal(south.times, 'No direct sun on a clear day');
-    assert.deepEqual(south.lane.segments, []);
-    assert.deepEqual(north.lane.ticks.map(tick => tick.label), ['6am', '9am', '12pm', '3pm', '6pm', '9pm']);
-    // Without the day's sun times there is no lane, and an uncalculated side has neither.
-    assert.equal(sideRows(report.rooms)[0].lane, null);
-    assert.ok(sideRows(report.rooms)[0].times);
+    assert.equal(south.totalMinutes, 0);
     const broken = sideRows([{ id: 'x', name: 'X', durationText: 'Unavailable', totalMinutes: null, error: 'bad' }], report)[0];
-    assert.deepEqual([broken.times, broken.lane], [null, null]);
+    assert.deepEqual([broken.times, broken.totalMinutes], [null, null]);
 });

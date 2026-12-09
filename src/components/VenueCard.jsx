@@ -9,7 +9,7 @@ import WindComfortPanel from './WindComfortPanel';
 import OutsideToday, { OutsideVerdict } from './OutsideToday.jsx';
 import WindToday from './WindToday.jsx';
 import RoomSunCard from './RoomSunCard';
-import SunCompass from './SunCompass.jsx';
+import StayBuildingSun from './StayBuildingSun.jsx';
 import { stayRoomTypesDisplay } from '../utils/stayRoomTypes.js';
 import SunMomentsPanel from './SunMomentsPanel.jsx';
 import CafeSunSection, { CafeSunMonths, CafeSunFacts } from './CafeSunSection.jsx';
@@ -627,8 +627,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const statTiles = venueStatTiles({ venue, microclimate: microclimateEntry, weather: liveWeather, forecast, score, scoreLoading: overviewScore.loading, feelsLike, sunNow: outdoorSummary, isNight: nightAtScoreTime, skyKindAtScore: skyAtScoreTime });
   // Sun and wind together: the sky from this card's forecast, the venue's own
   // shade and the day's wind rows, lined up by local hour (utils/outsideToday.js).
-  // Every card gets the day model, because the wind section draws on its axis;
-  // stays show their rooms' sun instead of the hill.
+  // The wind section uses the day model on every card, including stays.
   const dayWind = useMemo(
     () => venueDayWind({ weather: liveWeather, venue, microclimate: microclimateEntry, dayKey: todayKey, timeZone: venueTimeZone }),
     [liveWeather, todayKey, venueTimeZone, venue, microclimateEntry],
@@ -816,7 +815,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           <h3 id={headingIds.stay} className={SECTION_TITLE}>{stayDisplay?.headline ?? (venue.typeCategory === 'Residential' ? 'Your property' : 'Your stay')}</h3>
                           {stayDisplay?.trustLine ? <p className="mt-1 text-caption font-semibold text-slate-500">{stayDisplay.trustLine}</p> : null}
                         </div>
-                        <SunCompass rooms={roomTypes} venue={venue} date={roomSunDate} now={now} sky={skyNowView}
+                        <StayBuildingSun rooms={roomTypes} venue={venue} date={roomSunDate} now={now} sky={skyNowView}
                           forecast={forecast} range={dayModel?.range} selectedMinutes={todMinutes} onSelectMinutes={selectOutsideMinutes}
                           wind={liveWeather ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
                         {onOpenSunReport && canShowHotelSunReport(venue) ? (
@@ -830,19 +829,19 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           </button>
                         ) : null}
                         <RoomIntelligencePanel roomIntelligence={roomIntelligence} />
-                        {/* The lanes summarise each side. The sunniest opens in full first. */}
+                        {/* The building view summarises each side. The sunniest opens in full first. */}
                         {roomsBySunToday(roomTypes, venue, roomSunDate, stayMatch?.bestRoom).map((room, i) => (i === 0 || allSidesOpen
                           ? <RoomSunCard key={room?.id ?? i} room={room} venue={venue} date={roomSunDate} highlighted={stayMatch?.bestRoom === room} forecast={roomSunDate === todayKey ? forecast : null} />
                           : null))}
                         {roomTypes.length > 1 ? (
-                          <button type="button" className="ss-stay-more-sides" aria-expanded={allSidesOpen} onClick={() => setAllSidesOpen(open => !open)}>
+                          <button type="button" aria-expanded={allSidesOpen} onClick={() => setAllSidesOpen(open => !open)}>
                             {allSidesOpen ? 'Show the sunniest only' : `Show all ${roomTypes.length} ${stayDisplay ? 'sides' : 'rooms'} in full`}
                           </button>
                         ) : null}
                       </section>
                     ) : null}
 
-                    {/* The bar is the fallback when the hourly forecast cannot draw today's hill. */}
+                    {/* The bar is the fallback when the hourly forecast is unavailable. */}
                     {sunSection === 'today' && !outside ? (
                       <ForecastErrorBoundary>
                         <TodaysSun forecast={forecast} />

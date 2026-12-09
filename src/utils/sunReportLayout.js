@@ -3,7 +3,6 @@ import { venueHour, venueTimeParts } from './venueTime.js';
 import { FACADE_TRUST_LINE, STAY_SUN_MODES } from './stayRoomTypes.js';
 import { BEST_FOR_MIN_SHARE } from './bestForMoment.js';
 import { DEFAULT_TIME_ZONE } from './balconySunEngine.js';
-import { laneAxis, sunLane } from './sunLane.js';
 
 /**
  * Layout data for the decluttered sun report: the best side for each moment
@@ -137,36 +136,23 @@ export function bestSideRows(report) {
 }
 
 /**
- * One row per side, in the report's order (sunniest today first). `share` is
- * today's sun as a fraction of the sunniest side's; null for a side whose sun
- * couldn't be calculated. With the report's `sunrise`, `sunset` and `timeZone`,
- * each calculated side also gets `times` ("9:52am to 5:19pm and 6:34 to
- * 7:11pm", or "No direct sun on a clear day") and its day `lane` (sunLane.js),
- * every lane on one shared axis so the sides line up hour by hour.
- *
- * @param {object[]} rooms the report's rooms
- * @param {{ sunrise?: Date|null, sunset?: Date|null, timeZone?: string }} [day] the report itself works
+ * One row per side in the report's order (sunniest today first), with its
+ * total and sun windows in the venue's time zone. Unavailable estimates have
+ * a null total and no window text.
  */
-export function sideRows(rooms, { sunrise = null, sunset = null, timeZone = undefined } = {}) {
+export function sideRows(rooms, { timeZone } = {}) {
     const list = Array.isArray(rooms) ? rooms : [];
     const short = shortNames(list);
-    const minutesOf = room => (!room?.error && Number.isFinite(room?.totalMinutes) ? room.totalMinutes : null);
-    const max = Math.max(0, ...list.map(room => minutesOf(room) ?? 0));
     const zone = timeZone ?? DEFAULT_TIME_ZONE;
-    const hourOrNull = value => (value instanceof Date && !Number.isNaN(value.getTime()) ? localHour(value, zone) : null);
-    const axis = sunrise && sunset ? laneAxis(hourOrNull(sunrise), hourOrNull(sunset)) : null;
     return list.map(room => {
-        const minutes = minutesOf(room);
+        const minutes = !room?.error && Number.isFinite(room?.totalMinutes) ? room.totalMinutes : null;
         const calculated = minutes != null && Array.isArray(room?.windows);
         return {
             id: room?.id ?? null,
             name: short.get(room?.name) ?? room?.name ?? '',
             durationText: room?.durationText ?? 'Unavailable',
             totalMinutes: minutes,
-            share: minutes == null ? null : max > 0 ? minutes / max : 0,
             times: !calculated ? null : windowRanges(room.windows, zone) ?? 'No direct sun on a clear day',
-            lane: calculated && axis ? sunLane({ windows: room.windows, sunrise, sunset, timeZone: zone, axis }) : null,
-            error: room?.error ?? null,
         };
     });
 }
