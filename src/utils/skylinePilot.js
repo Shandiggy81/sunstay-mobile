@@ -11,6 +11,8 @@ import { venueTimeParts } from './venueTime.js';
 
 export const SKYLINE_PILOT_VENUE_IDS = Object.freeze(['clue-2024-105929-383', 'dv-20', 'dv-22']);
 export const SKYLINE_PILOT_REFRESH_MS = 5 * 60_000;
+export const SKYLINE_PILOT_FETCH_TIMEOUT_MS = 8_000;
+export const SKYLINE_PILOT_GRACE_MS = 30_000;
 
 /** Shared clear-sky windows and forecast scores for the venue's Melbourne day. */
 export function calculateSkylinePilot({ venue, confidence, horizon, weather, now }) {
@@ -51,10 +53,14 @@ function readDay(day, date) {
         sunrise: asDate(day.sunrise), sunset: asDate(day.sunset) };
 }
 
-/** Decode and bound the short-lived server payload before it reaches any score surface. */
-export function readServerSkylinePilot(payload) {
+/** Decode the server payload and return expiresAt on the client's clock, using receivedAt and the server's lifetime. */
+export function readServerSkylinePilot(payload, receivedAt) {
     if (!payload || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date) || !Number.isFinite(payload.expiresAt)
+        || !Number.isFinite(payload.generatedAt) || !Number.isFinite(receivedAt)
         || !payload.venues || typeof payload.venues !== 'object') return null;
+    const lifetime = payload.expiresAt - payload.generatedAt;
+    if (lifetime <= 0 || lifetime > SKYLINE_PILOT_REFRESH_MS) return null;
+
     const venues = {};
     for (const id of SKYLINE_PILOT_VENUE_IDS) {
         const reading = payload.venues[id];
@@ -66,12 +72,18 @@ export function readServerSkylinePilot(payload) {
         if (!daily || !horizon) continue;
         venues[id] = { ...reading, daily, horizon };
     }
-    return { date: payload.date, expiresAt: payload.expiresAt, venues };
+    return { date: payload.date, expiresAt: receivedAt + lifetime, venues };
 }
 
-/** Use the server result only while the current venue and weather readings are in date. */
+export function skylinePilotRefreshDelay(result, nowMs) {
+    if (!result) return SKYLINE_PILOT_REFRESH_MS;
+    return Math.max(5_000, Math.min(SKYLINE_PILOT_REFRESH_MS, result.expiresAt - nowMs));
+}
+
+/** Keep the current day's reading briefly while its replacement is loading. */
 export function withServerSkylinePilot(byId, result, now) {
-    if (!result || result.expiresAt <= +now || result.date !== venueTimeParts(now, DEFAULT_TIME_ZONE).date) return byId;
+    if (!result || result.expiresAt + SKYLINE_PILOT_GRACE_MS <= +now
+        || result.date !== venueTimeParts(now, DEFAULT_TIME_ZONE).date) return byId;
     const adjusted = {};
     for (const id of SKYLINE_PILOT_VENUE_IDS) {
         const skylinePilot = result.venues[id];

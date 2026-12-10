@@ -818,7 +818,7 @@ const AppContent = () => {
     // each moment, from their stored building horizon and today's Melbourne
     // forecast. Computed only while a chip is on or the chat is open.
     const sunHorizons = useSunHorizons(venues);
-    const serverSkyline = useServerSkylinePilot(homeNow);
+    const serverSkyline = useServerSkylinePilot();
     const microById = useMemo(() => withServerSkylinePilot(rawMicroById, serverSkyline, new Date(homeNow)),
         [rawMicroById, serverSkyline, homeNow]);
     const wantedSunMoments = useMemo(() => activeSunMoments(activeFilters), [activeFilters]);

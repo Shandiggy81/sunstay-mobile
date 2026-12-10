@@ -58,7 +58,7 @@ export async function skylinePilotResponse(request, { context, env, now = () => 
                 horizon: row.sun_horizon_deg, weather, now: at });
             if (reading) venues[row.venue_id] = serialiseReading(reading);
         }
-        return reply({ date, expiresAt, venues }, 200);
+        return reply({ date, generatedAt: +at, expiresAt, venues }, 200);
     } catch {
         return reply({ status: 'unavailable' }, 503);
     }
