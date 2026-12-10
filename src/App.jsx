@@ -23,7 +23,8 @@ import OutsideMiniStrip from './components/OutsideMiniStrip.jsx';
 import { activeSunMoments, createSunMomentsJob, isSunMomentFilter, sameSunMomentInputs, SUN_MOMENT_FILTERS, sunMomentEmptyState, sunMomentsByVenue, venueMatchesSunMoments } from './utils/sunMomentFilters';
 import { runWhenIdle } from './utils/idleJob';
 import { useSunHorizons } from './hooks/useSunHorizons';
-import { withSkylinePilot } from './utils/skylinePilot.js';
+import { withServerSkylinePilot } from './utils/skylinePilot.js';
+import { useServerSkylinePilot } from './hooks/useServerSkylinePilot.js';
 import AfterDarkPanel from './components/AfterDarkPanel.jsx';
 import ScoreRing from './components/common/ScoreRing.jsx';
 import HomeSheetMode from './components/HomeSheetMode.jsx';
@@ -817,9 +818,9 @@ const AppContent = () => {
     // each moment, from their stored building horizon and today's Melbourne
     // forecast. Computed only while a chip is on or the chat is open.
     const sunHorizons = useSunHorizons(venues);
-    const microById = useMemo(() => import.meta.env.VITE_SKYLINE_PILOT === '1'
-        ? withSkylinePilot(rawMicroById, { venues, horizons: sunHorizons, weather, now: new Date(homeNow) })
-        : rawMicroById, [rawMicroById, venues, sunHorizons, weather, homeNow]);
+    const serverSkyline = useServerSkylinePilot();
+    const microById = useMemo(() => withServerSkylinePilot(rawMicroById, serverSkyline, new Date(homeNow)),
+        [rawMicroById, serverSkyline, homeNow]);
     const wantedSunMoments = useMemo(() => activeSunMoments(activeFilters), [activeFilters]);
     const needSunMoments = wantedSunMoments.length > 0 || isChatOpen;
     // Turning the last chip off drops the result; keep it so switching a chip
