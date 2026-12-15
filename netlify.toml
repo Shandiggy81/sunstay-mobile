@@ -6,6 +6,9 @@
   NODE_VERSION = "22"
   VITE_SKYLINE_PILOT = "0"
 
+[context.production.environment]
+  VITE_SKYLINE_PILOT = "1"
+
 [context.deploy-preview.environment]
   VITE_SKYLINE_PILOT = "1"
 

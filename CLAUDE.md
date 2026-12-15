@@ -109,6 +109,10 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
 - `VITE_MAPBOX_TOKEN` — Mapbox (required for the map)
 - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — optional; demo data is used without them
 - `VITE_SENTRY_DSN` — optional
+- `VITE_SKYLINE_PILOT` — set at build time per Netlify context in `netlify.toml`. A value of `1`
+  tells phones to fetch `/api/skyline-pilot`. At runtime, `src/utils/skylinePilotEndpoint.js` reads
+  `SUNSTAY_SKYLINE_PILOT` (Netlify Functions scope). Production serves the pilot only when the value
+  is `"on"`. Deploy previews serve it unless the value is `"off"`.
 - `VITE_XWEATHER_KEY` — Xweather radar via `@xweather/mapsgl`, loaded with dynamic `import()` in VenueMap.
   Holds `CLIENTID_CLIENTSECRET` (or `ID:SECRET`); `VITE_XWEATHER_ID` + `VITE_XWEATHER_SECRET` may be set
   instead. Parsed by `src/utils/xweatherKey.js`; the radar is skipped when no id/secret pair is found.
