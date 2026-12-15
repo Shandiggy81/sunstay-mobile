@@ -539,16 +539,20 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   });
   const score = overviewScore.score;
   const venueTimeZone = venue?.timeZone ?? venue?.timezone ?? DEFAULT_TIME_ZONE;
+  let todayKey = null;
+  try { todayKey = venueLocalDate(now, venueTimeZone); } catch { /* bad time zone: no section */ }
+  const candidateSkyline = microclimateEntry?.skylinePilot;
+  const skylinePilot = candidateSkyline?.date === todayKey ? candidateSkyline : null;
 
   // One sun forecast for the stat row, "Today's sun", its bar, the hourly
   // strip and the sunset tile.
   const forecast = useMemo(
-    () => venueSunForecast({
+    () => skylinePilot?.forecast ?? venueSunForecast({
       venue: { lat: finite(lat), lng: finite(lng), timeZone: venueTimeZone, obstacle_height: venue?.obstacle_height, obstacle_distance: venue?.obstacle_distance },
       weather: liveWeather,
       now,
     }),
-    [lat, lng, venueTimeZone, venue?.obstacle_height, venue?.obstacle_distance, liveWeather, now],
+    [lat, lng, venueTimeZone, venue?.obstacle_height, venue?.obstacle_distance, liveWeather, now, skylinePilot],
   );
   const hours = useMemo(() => hourlyStrip(liveWeather, { now, forecast, timeZone: venueTimeZone }), [liveWeather, now, forecast, venueTimeZone]);
   const tonight = useMemo(() => tonightFeel({ venue, weather: liveWeather, now }), [venue, liveWeather, now]);
@@ -588,7 +592,6 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   // Bars, cafes and other outdoor venues: today's sun from the buildings
   // around them (stored horizon) plus today's forecast sky.
   const { horizon: storedHorizon, geometryConfidence } = useVenueSunProfile(showStay ? null : venue?.id);
-  const skylinePilot = microclimateEntry?.skylinePilot;
   const sunHorizon = skylinePilot?.horizon ?? storedHorizon;
   // Cafés get the café sun card, whose windows are rounded to whole minutes
   // so the stat row, the sentence and the headline all show the same total.
@@ -596,13 +599,11 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   // Rooftops, beer gardens and courtyards named in the venue's own label keep the
   // sun moments, under their own headline, best-for copy and tiles (brief stage 5).
   const outdoorCardType = showStay || isCafe ? null : venueSunCardType(venue);
-  let todayKey = null;
-  try { todayKey = venueLocalDate(now, venueTimeZone); } catch { /* bad time zone: no section */ }
   const selectedStayDate = stayDate ?? stayMatch?.daily?.date ?? null;
   const roomSunDate = selectedStayDate ?? todayKey;
   // Recomputed when the venue's day changes, not every minute.
   const outdoorDay = useMemo(() => {
-    if (skylinePilot?.date === todayKey) return skylinePilot.daily;
+    if (skylinePilot) return skylinePilot.daily;
     const day = sunHorizon && todayKey ? outdoorSunDay({ lat, lng, horizon: sunHorizon, date: todayKey, timeZone: venueTimeZone }) : null;
     return day && isCafe ? roundedSunDay(day) : day;
   }, [skylinePilot, sunHorizon, lat, lng, todayKey, venueTimeZone, isCafe]);
