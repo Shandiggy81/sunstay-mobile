@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { readServerSkylinePilot, skylinePilotRefreshDelay, SKYLINE_PILOT_FETCH_TIMEOUT_MS } from '../utils/skylinePilot.js';
+import {
+    readServerSkylinePilot, skylinePilotAgeMs, skylinePilotRefreshDelay, SKYLINE_PILOT_FETCH_TIMEOUT_MS,
+} from '../utils/skylinePilot.js';
 import { openMeteoAbortSignal } from '../utils/weatherService.js';
 
 export function useServerSkylinePilot() {
@@ -20,8 +22,13 @@ export function useServerSkylinePilot() {
         };
 
         fetch('/api/skyline-pilot', { signal })
-            .then(response => response.ok ? response.json() : null)
-            .then(body => finish(readServerSkylinePilot(body, Date.now())))
+            .then(async response => {
+                if (!response.ok) return null;
+                const ageMs = skylinePilotAgeMs(response.headers.get('age'));
+                const body = await response.json();
+                return readServerSkylinePilot(body, Date.now(), ageMs);
+            })
+            .then(finish)
             .catch(() => finish(null));
 
         return () => {

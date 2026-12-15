@@ -53,8 +53,12 @@ function readDay(day, date) {
         sunrise: asDate(day.sunrise), sunset: asDate(day.sunset) };
 }
 
-/** Decode the server payload and return expiresAt on the client's clock, using receivedAt and the server's lifetime. */
-export function readServerSkylinePilot(payload, receivedAt) {
+export function skylinePilotAgeMs(headerValue) {
+    return typeof headerValue === 'string' && /^\d+$/.test(headerValue) ? Number(headerValue) * 1000 : 0;
+}
+
+/** Apply the lifetime remaining after CDN caching to receivedAt on the client's clock. */
+export function readServerSkylinePilot(payload, receivedAt, ageMs = 0) {
     if (!payload || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date) || !Number.isFinite(payload.expiresAt)
         || !Number.isFinite(payload.generatedAt) || !Number.isFinite(receivedAt)
         || !payload.venues || typeof payload.venues !== 'object') return null;
@@ -72,7 +76,7 @@ export function readServerSkylinePilot(payload, receivedAt) {
         if (!daily || !horizon) continue;
         venues[id] = { ...reading, daily, horizon };
     }
-    return { date: payload.date, expiresAt: receivedAt + lifetime, venues };
+    return { date: payload.date, expiresAt: receivedAt + Math.max(0, lifetime - ageMs), venues };
 }
 
 export function skylinePilotRefreshDelay(result, nowMs) {

@@ -5,7 +5,19 @@ import { fetchOpenMeteoWeatherLive } from './weatherService.js';
 
 const MELBOURNE = { lat: -37.8136, lng: 144.9631 };
 const HOUR_MS = 60 * 60_000;
-const reply = (body, status) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
+export function skylinePilotCacheHeaders(lifetimeMs) {
+    const headers = { 'Cache-Control': 'no-store' };
+    const seconds = Math.min(60, Math.floor(lifetimeMs / 1000));
+    if (seconds >= 1) {
+        headers['Netlify-CDN-Cache-Control'] = `public, s-maxage=${seconds}, must-revalidate`;
+    }
+    return headers;
+}
+
+function reply(body, status, lifetimeMs = 0) {
+    return Response.json(body, { status, headers: skylinePilotCacheHeaders(lifetimeMs) });
+}
 
 async function loadProfiles({ supabaseUrl, anonKey, signal, fetchImpl }) {
     const url = new URL('/rest/v1/microclimate_profiles', supabaseUrl);
@@ -58,7 +70,7 @@ export async function skylinePilotResponse(request, { context, env, now = () => 
                 horizon: row.sun_horizon_deg, weather, now: at });
             if (reading) venues[row.venue_id] = serialiseReading(reading);
         }
-        return reply({ date, generatedAt: +at, expiresAt, venues }, 200);
+        return reply({ date, generatedAt: +at, expiresAt, venues }, 200, expiresAt - at);
     } catch {
         return reply({ status: 'unavailable' }, 503);
     }

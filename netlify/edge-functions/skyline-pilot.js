@@ -5,4 +5,4 @@ export default (request, context) => skylinePilotResponse(request, {
     env: key => Netlify.env.get(key),
 });
 
-export const config = { path: '/api/skyline-pilot' };
+export const config = { path: '/api/skyline-pilot', cache: 'manual' };
