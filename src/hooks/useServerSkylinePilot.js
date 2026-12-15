@@ -1,40 +1,56 @@
 import { useEffect, useState } from 'react';
 import {
-    readServerSkylinePilot, skylinePilotAgeMs, skylinePilotRefreshDelay, SKYLINE_PILOT_FETCH_TIMEOUT_MS,
+    nextSkylinePilot, readServerSkylinePilot, shouldRefreshSkylinePilot, skylinePilotAgeMs,
+    SKYLINE_PILOT_FETCH_TIMEOUT_MS,
 } from '../utils/skylinePilot.js';
 import { openMeteoAbortSignal } from '../utils/weatherService.js';
 
 export function useServerSkylinePilot() {
     const [data, setData] = useState(null);
-    const [refresh, setRefresh] = useState(0);
     useEffect(() => {
         if (import.meta.env.VITE_SKYLINE_PILOT !== '1') return undefined;
         const controller = new AbortController();
-        const signal = openMeteoAbortSignal(controller.signal, SKYLINE_PILOT_FETCH_TIMEOUT_MS);
+        let current = null;
+        let inFlight = false;
         let refreshTimer;
 
-        const finish = result => {
+        async function refresh() {
+            if (inFlight || controller.signal.aborted) return;
+            inFlight = true;
+            clearTimeout(refreshTimer);
+            const signal = openMeteoAbortSignal(controller.signal, SKYLINE_PILOT_FETCH_TIMEOUT_MS);
+            let status;
+            let reading = null;
+            try {
+                const response = await fetch('/api/skyline-pilot', { signal });
+                status = response.status;
+                if (response.ok) {
+                    const ageMs = skylinePilotAgeMs(response.headers.get('age'));
+                    const body = await response.json();
+                    reading = readServerSkylinePilot(body, Date.now(), ageMs);
+                }
+            } catch {
+                // A timeout or unreadable response keeps the last geometry, which holds until Melbourne midnight.
+            }
+            inFlight = false;
             if (controller.signal.aborted) return;
-            setData(result);
-            refreshTimer = setTimeout(() => {
-                if (!controller.signal.aborted) setRefresh(value => value + 1);
-            }, skylinePilotRefreshDelay(result, Date.now()));
-        };
+            const next = nextSkylinePilot(current, { status, reading }, Date.now());
+            current = next.result;
+            setData(current);
+            refreshTimer = setTimeout(refresh, next.delay);
+        }
 
-        fetch('/api/skyline-pilot', { signal })
-            .then(async response => {
-                if (!response.ok) return null;
-                const ageMs = skylinePilotAgeMs(response.headers.get('age'));
-                const body = await response.json();
-                return readServerSkylinePilot(body, Date.now(), ageMs);
-            })
-            .then(finish)
-            .catch(() => finish(null));
+        function onVisibilityChange() {
+            if (document.visibilityState === 'visible' && shouldRefreshSkylinePilot(current, Date.now())) refresh();
+        }
 
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        refresh();
         return () => {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
             controller.abort();
             clearTimeout(refreshTimer);
         };
-    }, [refresh]);
+    }, []);
     return data;
 }

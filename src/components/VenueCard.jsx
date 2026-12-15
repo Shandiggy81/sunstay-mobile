@@ -547,12 +547,12 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   // One sun forecast for the stat row, "Today's sun", its bar, the hourly
   // strip and the sunset tile.
   const forecast = useMemo(
-    () => skylinePilot?.forecast ?? venueSunForecast({
+    () => venueSunForecast({
       venue: { lat: finite(lat), lng: finite(lng), timeZone: venueTimeZone, obstacle_height: venue?.obstacle_height, obstacle_distance: venue?.obstacle_distance },
       weather: liveWeather,
       now,
     }),
-    [lat, lng, venueTimeZone, venue?.obstacle_height, venue?.obstacle_distance, liveWeather, now, skylinePilot],
+    [lat, lng, venueTimeZone, venue?.obstacle_height, venue?.obstacle_distance, liveWeather, now],
   );
   const hours = useMemo(() => hourlyStrip(liveWeather, { now, forecast, timeZone: venueTimeZone }), [liveWeather, now, forecast, venueTimeZone]);
   const tonight = useMemo(() => tonightFeel({ venue, weather: liveWeather, now }), [venue, liveWeather, now]);

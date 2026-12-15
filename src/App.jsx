@@ -584,7 +584,8 @@ VenueChip.displayName = 'VenueChip';
 // ═══════════════════════════════════════════════════════════════════════
 const AppContent = () => {
     const [splashDone, setSplashDone] = useState(() => readHotelSunReportId(window.location.search) !== null || readVenueLinkId(window.location.search) !== null || hasSeenSplash());
-    const { weather, loading: weatherLoading, calculateSunScore, previewMinutes, dataKind, fetchedAt } = useWeather();
+    const { weather, loading: weatherLoading, unavailable: weatherUnavailable, error: weatherError,
+        calculateSunScore, previewMinutes, dataKind, fetchedAt } = useWeather();
     const { venues, refetch, isRefreshing, isLoading: venuesLoading, source: venueSource, error: venueError } = useVenues();
     // Let useVenues start its live lookup before declaring a shared ID missing.
     const [venueLookupStarted, setVenueLookupStarted] = useState(false);
@@ -819,8 +820,11 @@ const AppContent = () => {
     // forecast. Computed only while a chip is on or the chat is open.
     const sunHorizons = useSunHorizons(venues);
     const serverSkyline = useServerSkylinePilot();
-    const microById = useMemo(() => withServerSkylinePilot(rawMicroById, serverSkyline, new Date(homeNow)),
-        [rawMicroById, serverSkyline, homeNow]);
+    const venuesById = useMemo(() => Object.fromEntries(venues.map(venue => [venue.id, venue])), [venues]);
+    const liveWeather = weatherUnavailable || weatherError || weather?.unavailable || weather?.source === 'demo'
+        ? null : weather;
+    const microById = useMemo(() => withServerSkylinePilot(rawMicroById, serverSkyline, new Date(homeNow),
+        { weather: liveWeather, venuesById }), [rawMicroById, serverSkyline, homeNow, liveWeather, venuesById]);
     const wantedSunMoments = useMemo(() => activeSunMoments(activeFilters), [activeFilters]);
     const needSunMoments = wantedSunMoments.length > 0 || isChatOpen;
     // Turning the last chip off drops the result; keep it so switching a chip
