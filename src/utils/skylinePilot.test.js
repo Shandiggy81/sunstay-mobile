@@ -6,8 +6,8 @@ import { markerScoreFromMicroclimate, readMicroclimate, resolveSunFraction } fro
 import { shadeByHour } from './outsideToday.js';
 import { resolveOverviewScore } from './resolveOverviewScore.js';
 import {
-    applySkylineWeather, calculateSkylineGeometry, readServerSkylinePilot, shouldRefreshSkylinePilot,
-    skylinePilotAgeMs, skylinePilotRefreshDelay, withServerSkylinePilot,
+    applySkylineWeather, calculateSkylineGeometry, nextSkylinePilot, readServerSkylinePilot,
+    shouldRefreshSkylinePilot, skylinePilotAgeMs, skylinePilotRefreshDelay, withServerSkylinePilot,
 } from './skylinePilot.js';
 import { skylinePilotResponse } from './skylinePilotEndpoint.js';
 
@@ -237,8 +237,22 @@ test('a return to the page refreshes missing or expired geometry', () => {
     assert.equal(shouldRefreshSkylinePilot(result, +now + 1), true);
 });
 
-test('refresh delay retries after an hour and clamps short and long lifetimes', () => {
-    assert.equal(skylinePilotRefreshDelay(null, +now), 3_600_000);
+test('a failed refresh keeps the last geometry and retries after five minutes', () => {
+    const current = { date: day, expiresAt: +now - 1, venues: {} };
+    for (const status of [undefined, 200, 500, 503]) {
+        assert.deepEqual(nextSkylinePilot(current, { status, reading: null }, +now), { result: current, delay: 300_000 });
+    }
+    assert.deepEqual(nextSkylinePilot(null, {}, +now), { result: null, delay: 300_000 });
+});
+
+test('a new reading replaces the last one, and a switched-off pilot clears it', () => {
+    const current = { date: day, expiresAt: +now, venues: {} };
+    const reading = { date: day, expiresAt: +now + 600_000, venues: {} };
+    assert.deepEqual(nextSkylinePilot(current, { status: 200, reading }, +now), { result: reading, delay: 600_000 });
+    assert.deepEqual(nextSkylinePilot(current, { status: 404, reading: null }, +now), { result: null, delay: 3_600_000 });
+});
+
+test('refresh delay clamps short and long lifetimes', () => {
     assert.equal(skylinePilotRefreshDelay({ expiresAt: +now + 1_000 }, +now), 5_000);
     assert.equal(skylinePilotRefreshDelay({ expiresAt: +now + 7_200_000 }, +now), 3_600_000);
 });

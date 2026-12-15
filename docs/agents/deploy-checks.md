@@ -55,7 +55,8 @@ Both replies should be 200 with `Cache-Control: no-store`. Netlify should strip
 second reply and note whether `Age` is present. If you see a miss, repeat the
 requests away from Melbourne midnight. Requests can reach different edge caches.
 The CDN caches geometry for up to 60 seconds. Phones refresh it after an hour
-or at Melbourne midnight, whichever comes first.
+or at Melbourne midnight, whichever comes first. After a failed refresh they keep
+the day's geometry and retry in five minutes; a 404 drops it.
 
 Production should return 404 with `Cache-Control: no-store` and `{"status":"disabled"}`.
 

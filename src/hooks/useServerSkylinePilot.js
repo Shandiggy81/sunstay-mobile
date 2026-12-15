@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-    readServerSkylinePilot, shouldRefreshSkylinePilot, skylinePilotAgeMs, skylinePilotRefreshDelay,
+    nextSkylinePilot, readServerSkylinePilot, shouldRefreshSkylinePilot, skylinePilotAgeMs,
     SKYLINE_PILOT_FETCH_TIMEOUT_MS,
 } from '../utils/skylinePilot.js';
 import { openMeteoAbortSignal } from '../utils/weatherService.js';
@@ -19,22 +19,25 @@ export function useServerSkylinePilot() {
             inFlight = true;
             clearTimeout(refreshTimer);
             const signal = openMeteoAbortSignal(controller.signal, SKYLINE_PILOT_FETCH_TIMEOUT_MS);
-            let result = null;
+            let status;
+            let reading = null;
             try {
                 const response = await fetch('/api/skyline-pilot', { signal });
+                status = response.status;
                 if (response.ok) {
                     const ageMs = skylinePilotAgeMs(response.headers.get('age'));
                     const body = await response.json();
-                    result = readServerSkylinePilot(body, Date.now(), ageMs);
+                    reading = readServerSkylinePilot(body, Date.now(), ageMs);
                 }
             } catch {
-                // A timeout or unreadable response falls back to the year-round curve.
+                // A timeout or unreadable response keeps the last geometry, which holds until Melbourne midnight.
             }
             inFlight = false;
             if (controller.signal.aborted) return;
-            current = result;
-            setData(result);
-            refreshTimer = setTimeout(refresh, skylinePilotRefreshDelay(result, Date.now()));
+            const next = nextSkylinePilot(current, { status, reading }, Date.now());
+            current = next.result;
+            setData(current);
+            refreshTimer = setTimeout(refresh, next.delay);
         }
 
         function onVisibilityChange() {

@@ -11,6 +11,7 @@ import { venueTimeParts } from './venueTime.js';
 
 export const SKYLINE_PILOT_VENUE_IDS = Object.freeze(['clue-2024-105929-383', 'dv-20', 'dv-22']);
 export const SKYLINE_PILOT_REFRESH_MS = 60 * 60_000;
+export const SKYLINE_PILOT_RETRY_MS = 5 * 60_000;
 export const SKYLINE_PILOT_FETCH_TIMEOUT_MS = 8_000;
 
 /** Clear-sky windows shared by all phones for the venue's Melbourne day. */
@@ -86,8 +87,14 @@ export function shouldRefreshSkylinePilot(result, nowMs) {
 }
 
 export function skylinePilotRefreshDelay(result, nowMs) {
-    if (!result) return SKYLINE_PILOT_REFRESH_MS;
     return Math.max(5_000, Math.min(SKYLINE_PILOT_REFRESH_MS, result.expiresAt - nowMs));
+}
+
+/** The reading to hold and when to ask again. A failed refresh keeps the last geometry; a 404 means the pilot is off. */
+export function nextSkylinePilot(current, { status, reading }, nowMs) {
+    if (reading) return { result: reading, delay: skylinePilotRefreshDelay(reading, nowMs) };
+    if (status === 404) return { result: null, delay: SKYLINE_PILOT_REFRESH_MS };
+    return { result: current, delay: SKYLINE_PILOT_RETRY_MS };
 }
 
 /** Expiry schedules a refresh. The geometry remains valid until Melbourne midnight. */
