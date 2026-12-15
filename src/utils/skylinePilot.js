@@ -10,35 +10,38 @@ import { venueSunForecast } from './venueSun.js';
 import { venueTimeParts } from './venueTime.js';
 
 export const SKYLINE_PILOT_VENUE_IDS = Object.freeze(['clue-2024-105929-383', 'dv-20', 'dv-22']);
-export const SKYLINE_PILOT_REFRESH_MS = 5 * 60_000;
+export const SKYLINE_PILOT_REFRESH_MS = 60 * 60_000;
 export const SKYLINE_PILOT_FETCH_TIMEOUT_MS = 8_000;
-export const SKYLINE_PILOT_GRACE_MS = 30_000;
 
-/** Shared clear-sky windows and forecast scores for the venue's Melbourne day. */
-export function calculateSkylinePilot({ venue, confidence, horizon, weather, now }) {
-    if (!SKYLINE_PILOT_VENUE_IDS.includes(venue?.id) || !weather
-        || weather.source === 'demo' || weather.unavailable || weather.error) return null;
+/** Clear-sky windows shared by all phones for the venue's Melbourne day. */
+export function calculateSkylineGeometry({ venue, confidence, horizon, now }) {
+    if (!SKYLINE_PILOT_VENUE_IDS.includes(venue?.id)) return null;
     const zone = venue.timeZone ?? venue.timezone ?? DEFAULT_TIME_ZONE;
     if (zone !== DEFAULT_TIME_ZONE || venue.lat == null || venue.lng == null
         || !Number.isFinite(confidence) || confidence < SUN_CONFIDENCE_THRESHOLDS.calculated || confidence > 1) return null;
-    const { date, hour: nowHour } = venueTimeParts(now, zone);
+    const { date } = venueTimeParts(now, zone);
     const parsed = parseSunHorizon(horizon);
     const original = outdoorSunDay({ lat: venue.lat, lng: venue.lng, horizon: parsed, date, timeZone: zone });
     const daily = isCafeVenue(venue) ? roundedSunDay(original) : original;
     if (!daily) return null;
+    const clearHours = shadeByHour({ windows: daily.windows, timeZone: zone }).hours;
+    return { date, daily, horizon: parsed, clearHours };
+}
 
+export function applySkylineWeather(geometry, { venue, weather, now }) {
+    if (!geometry || !weather || weather.source === 'demo' || weather.unavailable || weather.error) return null;
     const forecast = venueSunForecast({ venue, weather, now });
     if (!forecast.hasHourly) return null;
-    const clearHours = shadeByHour({ windows: daily.windows, timeZone: zone }).hours;
-    const hours = clearHours.map((fraction, hour) => {
+    const { hour: nowHour } = venueTimeParts(now, DEFAULT_TIME_ZONE);
+    const hours = geometry.clearHours.map((fraction, hour) => {
         if (fraction === 0 || (hour === nowHour && forecast.now.rain === 'raining')) return 0;
         const share = slotForecastShare(forecast.hours[hour]);
         return share == null ? null : fraction * share;
     });
-    return { date, daily, horizon: parsed, hours, forecast };
+    return { ...geometry, hours };
 }
 
-const isScore = value => value === null || Number.isFinite(value) && value >= 0 && value <= 1;
+const isFraction = value => Number.isFinite(value) && value >= 0 && value <= 1;
 const asDate = value => typeof value === 'number' && Math.abs(value) <= 8.64e15 ? new Date(value) : null;
 
 function readDay(day, date) {
@@ -68,15 +71,18 @@ export function readServerSkylinePilot(payload, receivedAt, ageMs = 0) {
     const venues = {};
     for (const id of SKYLINE_PILOT_VENUE_IDS) {
         const reading = payload.venues[id];
-        if (reading?.date !== payload.date || !Array.isArray(reading.hours) || reading.hours.length !== 24
-            || !reading.hours.every(isScore) || !Array.isArray(reading.forecast?.hours)
-            || reading.forecast.hours.length !== 24) continue;
+        if (reading?.date !== payload.date || !Array.isArray(reading.clearHours)
+            || reading.clearHours.length !== 24 || !reading.clearHours.every(isFraction)) continue;
         const daily = readDay(reading.daily, payload.date);
         const horizon = parseSunHorizon(reading.horizon);
         if (!daily || !horizon) continue;
-        venues[id] = { ...reading, daily, horizon };
+        venues[id] = { date: reading.date, daily, horizon, clearHours: reading.clearHours };
     }
     return { date: payload.date, expiresAt: receivedAt + Math.max(0, lifetime - ageMs), venues };
+}
+
+export function shouldRefreshSkylinePilot(result, nowMs) {
+    return !result || nowMs >= result.expiresAt;
 }
 
 export function skylinePilotRefreshDelay(result, nowMs) {
@@ -84,16 +90,18 @@ export function skylinePilotRefreshDelay(result, nowMs) {
     return Math.max(5_000, Math.min(SKYLINE_PILOT_REFRESH_MS, result.expiresAt - nowMs));
 }
 
-/** Keep the current day's reading briefly while its replacement is loading. */
-export function withServerSkylinePilot(byId, result, now) {
-    if (!result || result.expiresAt + SKYLINE_PILOT_GRACE_MS <= +now
-        || result.date !== venueTimeParts(now, DEFAULT_TIME_ZONE).date) return byId;
+/** Expiry schedules a refresh. The geometry remains valid until Melbourne midnight. */
+export function withServerSkylinePilot(byId, result, now, { weather, venuesById }) {
+    if (!result || result.date !== venueTimeParts(now, DEFAULT_TIME_ZONE).date) return byId;
     const adjusted = {};
     for (const id of SKYLINE_PILOT_VENUE_IDS) {
-        const skylinePilot = result.venues[id];
-        if (!skylinePilot) continue;
+        const geometry = result.venues[id];
+        const venue = venuesById[id];
+        if (!geometry || !venue) continue;
         const entry = freshMicroclimateEntry(byId, id, now);
-        if (entry) adjusted[id] = { ...entry, skylinePilot };
+        if (!entry) continue;
+        const skylinePilot = applySkylineWeather(geometry, { venue, weather, now });
+        if (skylinePilot) adjusted[id] = { ...entry, skylinePilot };
     }
     return Object.keys(adjusted).length ? { ...byId, ...adjusted } : byId;
 }

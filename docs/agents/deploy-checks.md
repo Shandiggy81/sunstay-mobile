@@ -53,7 +53,9 @@ curl -s -D - -o /dev/null "$pilot_url"
 Both replies should be 200 with `Cache-Control: no-store`. Netlify should strip
 `Netlify-CDN-Cache-Control`. Look for `Cache-Status: "Netlify Edge"; hit` on the
 second reply and note whether `Age` is present. If you see a miss, repeat the
-requests away from the hour boundary. Requests can reach different edge caches.
+requests away from Melbourne midnight. Requests can reach different edge caches.
+The CDN caches geometry for up to 60 seconds. Phones refresh it after an hour
+or at Melbourne midnight, whichever comes first.
 
 Production should return 404 with `Cache-Control: no-store` and `{"status":"disabled"}`.
 
