@@ -38,3 +38,25 @@ header says what happened: `venue`, `not-found`, `unavailable` or `unconfigured`
 curl -s -A 'facebookexternalhit/1.1' -D - 'https://sunstayglobal30.netlify.app/?venue=dv-01' \
   | grep -iE 'x-sunstay-link-preview|og:title'
 ```
+
+## Skyline pilot cache
+
+Replace `<PR>` with the preview number and run these requests a few seconds apart.
+
+```bash
+pilot_url='https://deploy-preview-<PR>--sunstayglobal30.netlify.app/api/skyline-pilot'
+curl -s -D - -o /dev/null "$pilot_url"
+sleep 3
+curl -s -D - -o /dev/null "$pilot_url"
+```
+
+Both replies should be 200 with `Cache-Control: no-store`. Netlify should strip
+`Netlify-CDN-Cache-Control`. Look for `Cache-Status: "Netlify Edge"; hit` on the
+second reply and note whether `Age` is present. If you see a miss, repeat the
+requests away from the hour boundary. Requests can reach different edge caches.
+
+Production should return 404 with `Cache-Control: no-store` and `{"status":"disabled"}`.
+
+```bash
+curl -s -D - https://sunstayglobal30.netlify.app/api/skyline-pilot
+```

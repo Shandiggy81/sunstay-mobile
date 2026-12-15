@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { config as edgeConfig } from '../../netlify/edge-functions/skyline-pilot.js';
 import { markerScoreFromMicroclimate, readMicroclimate, resolveSunFraction } from './microclimate.js';
 import { shadeByHour } from './outsideToday.js';
 import { resolveOverviewScore } from './resolveOverviewScore.js';
 import {
-    readServerSkylinePilot, skylinePilotRefreshDelay, withServerSkylinePilot, SKYLINE_PILOT_GRACE_MS,
+    readServerSkylinePilot, skylinePilotAgeMs, skylinePilotRefreshDelay, withServerSkylinePilot, SKYLINE_PILOT_GRACE_MS,
 } from './skylinePilot.js';
 import { skylinePilotResponse } from './skylinePilotEndpoint.js';
 
@@ -186,4 +187,64 @@ test('the grace window cannot carry an earlier pilot reading into the next Melbo
     const beforeMidnight = withServerSkylinePilot(profiles, result, at);
     assert.equal(beforeMidnight[industryBeans.id].skylinePilot, result.venues[industryBeans.id]);
     assert.equal(withServerSkylinePilot(profiles, result, new Date(result.expiresAt)), profiles);
+});
+
+test('the skyline pilot route opts into manual edge caching', () => {
+    assert.equal(edgeConfig.path, '/api/skyline-pilot');
+    assert.equal(edgeConfig.cache, 'manual');
+});
+
+function assertCacheHeaders(response, seconds) {
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const expected = seconds ? `public, s-maxage=${seconds}, must-revalidate` : null;
+    assert.equal(response.headers.get('Netlify-CDN-Cache-Control'), expected);
+}
+
+for (const [time, seconds] of [
+    ['12:00:00', 60],
+    ['10:58:30', 60],
+    ['10:59:40', 20],
+    ['10:59:59.500', 0],
+]) {
+    test(`a reading at ${time} Melbourne time allows ${seconds} seconds of edge caching`, async () => {
+        const response = await run(weatherFor(), { now: () => new Date(`${day}T${time}+11:00`) });
+        assert.equal(response.status, 200);
+        assertCacheHeaders(response, seconds);
+    });
+}
+
+test('disabled, disallowed and unavailable responses bypass the edge cache', async () => {
+    const post = new Request(request.url, { method: 'POST' });
+    const cases = [
+        [await run(weatherFor(), { context: 'production' }), 404, 'disabled'],
+        [await skylinePilotResponse(post, {}), 405, 'method_not_allowed'],
+        [await run(weatherFor(), { env: () => undefined }), 503, 'unconfigured'],
+        [await run(weatherFor(), { fetchImpl: async () => new Response(null, { status: 503 }) }), 503, 'unavailable'],
+    ];
+    for (const [response, status, reason] of cases) {
+        assert.equal(response.status, status);
+        assert.deepEqual(await response.json(), { status: reason });
+        assertCacheHeaders(response, 0);
+    }
+});
+
+test('Age accepts only whole seconds and converts them to milliseconds', () => {
+    assert.equal(skylinePilotAgeMs('0'), 0);
+    assert.equal(skylinePilotAgeMs('42'), 42_000);
+    for (const invalid of [null, '', '-3', '1.5', 'abc', ' 1', '1e2']) {
+        assert.equal(skylinePilotAgeMs(invalid), 0);
+    }
+});
+
+test('cache age reduces the lifetime on the phone and an expired copy refreshes promptly', async () => {
+    const response = await run(weatherFor());
+    const payload = await response.json();
+    const receivedAt = +now + 6 * 60_000;
+    assert.equal(readServerSkylinePilot(payload, receivedAt).expiresAt, receivedAt + 300_000);
+    assert.equal(readServerSkylinePilot(payload, receivedAt, 120_000).expiresAt, receivedAt + 180_000);
+    for (const ageMs of [300_000, 400_000]) {
+        const result = readServerSkylinePilot(payload, receivedAt, ageMs);
+        assert.equal(result.expiresAt, receivedAt);
+        assert.equal(skylinePilotRefreshDelay(result, receivedAt), 5_000);
+    }
 });
