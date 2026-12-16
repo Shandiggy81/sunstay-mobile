@@ -137,6 +137,27 @@ test('venue card uses an ink directions button and opaque surfaces', async ({ pa
 });
 
 
+test('Elwood Bathers uses the original clay art for all six venue features', async ({ page }) => {
+  await page.goto('/?venue=dv-nat-04');
+  const card = page.getByRole('article', { name: 'Elwood Bathers', exact: true });
+  const facts = card.getByRole('region', { name: 'Good to know' });
+  for (const [label, asset] of [
+    ['Wheelchair accessible', 'wheelchair'],
+    ['Outdoor heaters', 'heater'],
+    ['Sunset spot', 'sunset'],
+    ['Beach', 'beach'],
+    ['Views', 'hotel-views'],
+    ['Pram friendly', 'pram'],
+  ]) {
+    const row = facts.getByRole('listitem').filter({ has: page.getByText(label, { exact: true }) });
+    const icon = row.locator('img');
+    await icon.scrollIntoViewIfNeeded();
+    await expect(icon).toHaveAttribute('src', new RegExp('/' + asset + '(?:-[^/]+)?\\.webp$'));
+    await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    await expect.poll(() => icon.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
 test('Food & drink rows share selection with Quick picks and summarize it when collapsed', async ({ page }) => {
   await openFilters(page);
   const food = sheet(page).getByRole('button', { name: /^Food & drink/ });
