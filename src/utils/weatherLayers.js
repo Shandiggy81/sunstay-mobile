@@ -61,24 +61,24 @@ const NIGHT_STOPS = [0, '#bae6fd', 3, '#7dd3fc', 8, '#38bdf8', 17, '#0ea5e9'];
 
 /**
  * What the library needs to draw a layer.
- * @returns {{ id: string, moving: boolean, options: object | undefined, live: Record<string, unknown> }}
+ * @returns {{ id: string, options: object | undefined, live: Record<string, unknown> }}
  *   `options` is used when the layer is added. `live` is the paint that can
  *   change on a layer already showing, by the library's own paint path.
  */
 export function weatherLayerSpec({ layer, night = false, still = false, windKmh = null, zoom, pixelRatio }) {
-    if (layer === 'rain') return { id: 'radar', moving: false, options: undefined, live: {} };
+    if (layer === 'rain') return { id: 'radar', options: undefined, live: {} };
     const stops = night ? NIGHT_STOPS : DAY_STOPS;
     const sample = { colorscale: { range: WIND_RANGE, stops } };
     const look = { opacity: windOpacity(zoom), 'sample.colorscale.stops': stops };
     if (still) {
         return {
-            id: 'wind-dir', moving: false, live: look,
+            id: 'wind-dir', live: look,
             options: { paint: { sample, grid: { spacing: 64 }, icon: { size: { width: 36, height: 18 } } } },
         };
     }
     const density = windDensity(zoom), speedFactor = windSpeedFactor(windKmh, pixelRatio);
     return {
-        id: 'wind-particles', moving: true,
+        id: 'wind-particles',
         live: { ...look, 'particle.density': density, 'particle.speedFactor': speedFactor },
         options: { paint: { sample, particle: { density, speedFactor, size: 2, trailsFadeFactor: 0.99, trails: true } } },
     };

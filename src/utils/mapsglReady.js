@@ -21,7 +21,7 @@ export function whenControllerReady(controller, { timeoutMs = 15000 } = {}) {
         };
         timer = setTimeout(() => {
             controller.off?.('load', onLoad);
-            reject(new Error('Rain radar took too long to load'));
+            reject(new Error('The weather map took too long to load'));
         }, timeoutMs);
         if (typeof controller.once === 'function') controller.once('load', onLoad);
         else controller.on?.('load', onLoad);

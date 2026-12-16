@@ -1,0 +1,421 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createWeatherLayerHost } from './weatherLayerHost.js';
+
+const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, START = Date.UTC(2026, 11, 16, 5);
+const pause = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
+const wind = { layer: 'wind', windKmh: 9 }, rain = { layer: 'rain', windKmh: 9 }, off = { layer: null };
+
+function emitter() {
+    const listeners = {};
+    return {
+        on(name, fn) { (listeners[name] ??= []).push(fn); },
+        off(name, fn) { listeners[name] = (listeners[name] ?? []).filter(f => f !== fn); },
+        emit(name) { for (const fn of listeners[name] ?? []) fn(); },
+        listening() { return Object.values(listeners).flat().length; },
+    };
+}
+
+/**
+ * A stand-in for the Xweather library that keeps what matters on the real one:
+ * layers stay put when hidden, and moving the clock while a streaks layer
+ * exists, shown or hidden, stops its streaks for good.
+ */
+function setup({ zoom = 10, ready = true, credentials = { id: 'id', secret: 'secret' }, ...options } = {}) {
+    const controllers = [], statuses = [], errors = [], clock = { now: START };
+    const library = { ready, downloads: 0, fails: false, refusesLayers: false };
+    const map = { ...emitter(), zoom, getZoom: () => map.zoom };
+
+    class Account { constructor(id, secret) { Object.assign(this, { id, secret }); } }
+    class MapboxMapController {
+        constructor(onMap, { account }) {
+            const events = emitter(), layers = new Map(), timeline = {
+                span: [new Date(START - DAY), new Date(START)], position: null,
+                get startDate() { return this.span[0]; }, set startDate(d) { this.span[0] = d; spoil(); },
+                get endDate() { return this.span[1]; }, set endDate(d) { this.span[1] = d; spoil(); },
+                goTo(position) { this.position = position; spoil(); },
+            };
+            const spoil = () => { for (const layer of layers.values()) if (layer.id === 'wind-particles') layer.spoiled = true; };
+            Object.assign(this, {
+                map: onMap, account, layers, timeline, isReady: library.ready, disposed: false, adds: [],
+                once: events.on, off: events.off,
+                becomeReady() { this.isReady = true; events.emit('load'); },
+            });
+            controllers.push(this);
+        }
+        addWeatherLayer(id, options) {
+            if (library.refusesLayers) throw new Error('Style is not done loading');
+            const layer = { id, options, visible: true, spoiled: false, paint: {}, source: emitter(), ...emitter(), setPaintProperty(path, value) { this.paint[path] = value; this.changes = (this.changes ?? 0) + 1; } };
+            this.layers.set(id, layer);
+            this.adds.push(id);
+            return layer;
+        }
+        removeWeatherLayer(id) { this.layers.delete(id); }
+        setWeatherLayerVisibility(id, visible) { this.layers.get(id).visible = visible; }
+        dispose() { this.disposed = true; this.layers.clear(); }
+    }
+
+    const host = createWeatherLayerHost({
+        map, credentials, pixelRatio: 2, now: () => clock.now, readyTimeoutMs: 25, loadTimeoutMs: 25, settleMs: 1,
+        loadLibrary: async () => {
+            library.downloads += 1;
+            await library.arrives;
+            if (library.fails) throw new Error('Failed to fetch dynamically imported module');
+            return { MapboxMapController, Account };
+        },
+        onStatus: (status, error) => { statuses.push(status); if (error) errors.push(error.message); },
+        ...options,
+    });
+    const controller = () => controllers.at(-1);
+    return {
+        host, map, library, controllers, controller, statuses, errors, clock,
+        layer: id => controller()?.layers.get(id),
+        onMap: () => [...(controller()?.layers.values() ?? [])].filter(l => l.visible && !l.spoiled).map(l => l.id),
+        zoomTo(z) { map.zoom = z; map.emit('zoom'); },
+        zoomSettles(z) { map.zoom = z; map.emit('zoom'); map.emit('zoomend'); return pause(5); },
+    };
+}
+
+test("the library isn't downloaded until a layer is asked for", async () => {
+    const t = setup();
+    await t.host.set(off);
+    assert.equal(t.library.downloads, 0);
+    assert.deepEqual(t.statuses, []);
+});
+
+test('turning rain on adds the radar and reports loading, then ready on its first tile', async () => {
+    const t = setup();
+    await t.host.set(rain);
+    assert.deepEqual(t.onMap(), ['radar']);
+    assert.deepEqual({ ...t.controller().account }, { id: 'id', secret: 'secret' });
+    assert.deepEqual(t.statuses, ['loading']);
+    t.layer('radar').emit('tile:load');
+    t.layer('radar').emit('tile:load');
+    await pause(40);
+    assert.deepEqual(t.statuses, ['loading', 'ready'], 'and the time limit no longer applies');
+});
+
+test('one at a time', async () => {
+    const t = setup();
+    await t.host.set(rain);
+    t.layer('radar').emit('tile:load');
+    await t.host.set(wind);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+    assert.equal(t.controllers.length, 1);
+    assert.equal(t.statuses.at(-1), 'loading', 'the status is about the wind now');
+    t.layer('radar').emit('tile:load');
+    assert.equal(t.statuses.at(-1), 'loading', "a late radar tile says nothing about the wind");
+});
+
+test("off hides and doesn't remove; on again shows the same layer without loading", async () => {
+    const t = setup();
+    await t.host.set(wind);
+    t.layer('wind-particles').emit('tile:load');
+    await t.host.set(off);
+    assert.deepEqual(t.onMap(), []);
+    assert.equal(t.statuses.at(-1), null);
+    await t.host.set(wind);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+    assert.deepEqual(t.controller().adds, ['wind-particles'], 'added once');
+    assert.deepEqual(t.statuses, ['loading', 'ready', null, 'ready']);
+});
+
+test('quick taps while the library downloads end on the last one, with one controller', async () => {
+    const t = setup({ ready: false });
+    let arrive;
+    t.library.arrives = new Promise(resolve => { arrive = resolve; });
+    const taps = [wind, rain, off, rain, wind].map(request => t.host.set(request));
+    arrive();
+    await pause(5);
+    t.controller().becomeReady();
+    await Promise.all(taps);
+    assert.equal(t.controllers.length, 1);
+    assert.deepEqual(t.controller().adds, ['wind-particles'], 'the rain was never added');
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+});
+
+test('switched off again before the library arrives, nothing is built', async () => {
+    const t = setup();
+    let arrive;
+    t.library.arrives = new Promise(resolve => { arrive = resolve; });
+    const taps = [wind, off].map(request => t.host.set(request));
+    arrive();
+    await Promise.all(taps);
+    assert.equal(t.controllers.length, 0);
+    assert.deepEqual(t.statuses, ['loading', null]);
+});
+
+test('a lost map gets nothing', async () => {
+    const early = setup();
+    let arrive;
+    early.library.arrives = new Promise(resolve => { arrive = resolve; });
+    const asked = early.host.set(rain);
+    early.host.dispose();
+    arrive();
+    await asked;
+    assert.equal(early.controllers.length, 0, 'lost while downloading');
+
+    const late = setup({ ready: false });
+    const waiting = late.host.set(wind);
+    await pause(5);
+    late.host.dispose();
+    late.controller().becomeReady();
+    await waiting;
+    assert.deepEqual(late.controller().adds, [], 'lost while the library was starting');
+    assert.equal(late.controller().disposed, true);
+    assert.equal(late.map.listening(), 0, 'no longer listening to the map');
+
+    const shown = setup();
+    await shown.host.set(wind);
+    const streaks = shown.layer('wind-particles');
+    shown.host.dispose();
+    streaks.emit('tile:load');
+    await shown.host.set(rain);
+    await pause(40);
+    for (const t of [early, late, shown]) assert.deepEqual(t.statuses, ['loading'], 'nothing is reported after it goes');
+});
+
+test('no key is unavailable and downloads nothing', async () => {
+    const t = setup({ credentials: null });
+    await t.host.set(wind);
+    assert.deepEqual(t.statuses, ['unavailable']);
+    assert.equal(t.library.downloads, 0);
+});
+
+test("a failed download is tried again next time it's turned on, not on a weather update", async () => {
+    const t = setup();
+    t.library.fails = true;
+    await t.host.set(wind);
+    assert.deepEqual(t.statuses, ['loading', 'failed']);
+    assert.match(t.errors[0], /Failed to fetch/);
+    await t.host.set({ ...wind, windKmh: 12 });
+    await t.zoomSettles(10.4);
+    assert.equal(t.library.downloads, 1, 'no retry on its own');
+    t.library.fails = false;
+    await t.host.set(off);
+    await t.host.set(wind);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+    assert.equal(t.statuses.at(-1), 'loading');
+});
+
+test('a controller that never gets ready is thrown away and replaced next time', async () => {
+    const t = setup({ ready: false });
+    await t.host.set(rain);
+    assert.equal(t.statuses.at(-1), 'failed');
+    assert.equal(t.controllers[0].disposed, true);
+    t.library.ready = true;
+    await t.host.set(off);
+    await t.host.set(rain);
+    assert.equal(t.controllers.length, 2);
+    assert.deepEqual(t.onMap(), ['radar']);
+});
+
+test('no tile in time, refused tiles and a refused layer list all report failed; a late tile makes it ready', async () => {
+    const trouble = {
+        'no tile in time': () => pause(40),
+        'tiles refused': layer => layer.emit('tile:error'),
+        'layer list refused': layer => layer.source.emit('metadata:error'),
+    };
+    for (const [name, happens] of Object.entries(trouble)) {
+        const t = setup();
+        await t.host.set(rain);
+        await happens(t.layer('radar'));
+        assert.deepEqual(t.statuses, ['loading', 'failed'], name);
+        t.layer('radar').emit('tile:load');
+        assert.equal(t.statuses.at(-1), 'ready', `${name}, then a tile`);
+    }
+});
+
+test('one refused tile after the map has loaded is not a failure', async () => {
+    const t = setup();
+    await t.host.set(rain);
+    t.layer('radar').emit('tile:load');
+    t.layer('radar').emit('tile:error');
+    assert.equal(t.statuses.at(-1), 'ready');
+});
+
+test('off and on after a failure takes the layer out and puts it back', async () => {
+    const t = setup();
+    await t.host.set(wind);
+    const first = t.layer('wind-particles');
+    first.emit('tile:error');
+    await t.host.set(off);
+    await t.host.set(wind);
+    assert.notEqual(t.layer('wind-particles'), first);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+    assert.equal(t.statuses.at(-1), 'loading');
+    first.emit('tile:load');
+    assert.equal(t.statuses.at(-1), 'loading', 'the old layer has no say');
+    t.layer('wind-particles').emit('tile:load');
+    assert.equal(t.statuses.at(-1), 'ready');
+});
+
+test('an old layer is brought up to date once', async () => {
+    for (const [request, id, minutes] of [[rain, 'radar', 11], [wind, 'wind-particles', 31]]) {
+        const t = setup();
+        await t.host.set(request);
+        t.layer(id).emit('tile:load');
+        t.clock.now += (minutes - 2) * MINUTE;
+        await t.host.refreshIfOld();
+        assert.deepEqual(t.controller().adds, [id], `${id} is still fresh`);
+        t.clock.now += 2 * MINUTE;
+        await t.host.refreshIfOld();
+        await t.host.refreshIfOld();
+        assert.deepEqual(t.controller().adds, [id, id], `${id} replaced once`);
+        assert.deepEqual(t.onMap(), [id], `${id} is still drawing`);
+        const { timeline } = t.controller();
+        assert.equal(timeline.endDate.getTime(), t.clock.now);
+        assert.equal(timeline.endDate - timeline.startDate, DAY, 'the same length of time as before');
+        assert.equal(timeline.position, 1, 'and the newest moment of it');
+    }
+});
+
+test('a layer turned on later uses the weather of that moment', async () => {
+    const t = setup();
+    await t.host.set(wind);
+    await t.host.set(rain);
+    await t.host.set(off);
+    t.clock.now += 40 * MINUTE;
+    await t.host.set(wind);
+    assert.equal(t.controller().timeline.endDate.getTime(), t.clock.now);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+});
+
+test('covered: streaks stop and rain stays, and neither is refreshed; uncovered: they come back, up to date', async () => {
+    const t = setup();
+    await t.host.set(wind);
+    t.layer('wind-particles').emit('tile:load');
+    await t.host.set({ ...wind, covered: true });
+    assert.deepEqual(t.onMap(), []);
+    t.clock.now += 31 * MINUTE;
+    await t.host.refreshIfOld();
+    assert.deepEqual(t.controller().adds, ['wind-particles']);
+    await t.host.set({ ...wind, covered: false });
+    assert.deepEqual(t.controller().adds, ['wind-particles', 'wind-particles']);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+
+    const r = setup();
+    await r.host.set(rain);
+    await r.host.set({ ...rain, covered: true });
+    r.clock.now += 11 * MINUTE;
+    await r.host.refreshIfOld();
+    await r.host.set({ ...rain, covered: true, windKmh: 12 });
+    assert.deepEqual(r.onMap(), ['radar']);
+    assert.deepEqual(r.controller().adds, ['radar']);
+    await r.host.set(rain);
+    assert.deepEqual(r.controller().adds, ['radar', 'radar']);
+});
+
+test("a layer covered before its first tile isn't called a failure", async () => {
+    const t = setup();
+    await t.host.set(wind);
+    await t.host.set({ ...wind, covered: true });
+    await pause(40);
+    assert.equal(t.statuses.at(-1), 'loading');
+    await t.host.set(wind);
+    await pause(40);
+    assert.equal(t.statuses.at(-1), 'failed', 'the time limit starts again once it can be seen');
+});
+
+test('zooming fades the streaks, and past 13 they stop until you zoom back out', async () => {
+    const t = setup();
+    await t.host.set(wind);
+    const streaks = t.layer('wind-particles');
+    t.zoomTo(12.25);
+    assert.equal(streaks.paint.opacity, 0.5);
+    await t.zoomSettles(13.4);
+    assert.equal(streaks.paint.opacity, 0);
+    assert.deepEqual(t.onMap(), []);
+    t.zoomTo(12.25);
+    await pause(5);
+    assert.deepEqual(t.onMap(), ['wind-particles'], 'back before the zoom has settled');
+    assert.equal(streaks.paint.opacity, 0.5);
+    assert.deepEqual(t.controller().adds, ['wind-particles']);
+});
+
+test('wind turned on while zoomed in waits, and never reports failed', async () => {
+    const t = setup({ zoom: 14 });
+    await t.host.set(wind);
+    await pause(40);
+    assert.deepEqual(t.onMap(), []);
+    assert.deepEqual(t.statuses, ['loading']);
+    await t.zoomSettles(11);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+});
+
+test('rain ignores the zoom', async () => {
+    const t = setup();
+    await t.host.set(rain);
+    await t.zoomSettles(15);
+    assert.deepEqual(t.onMap(), ['radar']);
+    assert.deepEqual(t.layer('radar').paint, {});
+});
+
+test('density changes only when the zoom settles on a new value', async () => {
+    const t = setup({ zoom: 10 });
+    await t.host.set(wind);
+    const streaks = t.layer('wind-particles');
+    assert.equal(streaks.options.paint.particle.density, 16);
+    assert.equal(streaks.changes, undefined, 'added as it should look, so nothing to correct');
+    t.zoomTo(10.98);
+    assert.equal('particle.density' in streaks.paint, false, 'not mid-zoom: a change restarts the streaks');
+    await t.zoomSettles(10.98);
+    assert.equal(streaks.paint['particle.density'], 32);
+    const before = streaks.changes;
+    await t.zoomSettles(10.97);
+    assert.equal(streaks.changes, before, 'same density, nothing sent');
+});
+
+test('After Dark and a new wind speed change a live layer without adding it again', async () => {
+    const t = setup();
+    await t.host.set(wind);
+    const streaks = t.layer('wind-particles');
+    await t.host.set({ ...wind, night: true });
+    assert.equal(streaks.paint['sample.colorscale.stops'][1], '#bae6fd');
+    await t.host.set({ ...wind, night: true, windKmh: 40 });
+    assert.equal(streaks.paint['particle.speedFactor'], 2.5);
+    assert.deepEqual(t.controller().adds, ['wind-particles']);
+});
+
+test('reduced motion swaps streaks for arrows', async () => {
+    const t = setup();
+    await t.host.set(wind);
+    await t.host.set({ ...wind, still: true });
+    assert.deepEqual(t.onMap(), ['wind-dir']);
+});
+
+test('a library error is reported as failed, never thrown', async () => {
+    const t = setup();
+    t.library.refusesLayers = true;
+    await t.host.set(rain);
+    assert.deepEqual(t.statuses, ['loading', 'failed']);
+    assert.match(t.errors[0], /Style is not done loading/);
+    t.library.refusesLayers = false;
+    await t.host.set(off);
+    await t.host.set(rain);
+    assert.deepEqual(t.onMap(), ['radar']);
+});
+
+test("a layer that can't be brought up to date says so, and turning it on again starts afresh", async () => {
+    const t = setup();
+    await t.host.set(rain);
+    t.layer('radar').emit('tile:load');
+    t.controller().timeline = null;
+    t.clock.now += 11 * MINUTE;
+    await t.host.refreshIfOld();
+    assert.equal(t.statuses.at(-1), 'failed');
+    assert.equal(t.controllers[0].disposed, true);
+    await t.host.set(off);
+    await t.host.set(rain);
+    assert.equal(t.controllers.length, 2);
+    assert.deepEqual(t.onMap(), ['radar']);
+});
+
+test("zooming about doesn't put off the time limit", async () => {
+    const t = setup({ loadTimeoutMs: 200 });
+    await t.host.set(wind);
+    await pause(140);
+    await t.zoomSettles(10.5);
+    await pause(140);
+    assert.equal(t.statuses.at(-1), 'failed');
+});

@@ -59,13 +59,11 @@ test("a sharper screen doesn't run faster", () => {
 test('wind is moving streaks, or still arrows for reduced motion', () => {
     const streaks = wind(), arrows = wind({ still: true });
     assert.equal(streaks.id, 'wind-particles');
-    assert.equal(streaks.moving, true);
     assert.equal(streaks.options.paint.particle.density, 16);
     assert.equal(streaks.options.paint.particle.speedFactor, 5);
     assert.equal(streaks.live['particle.density'], 16);
     assert.equal(streaks.live['particle.speedFactor'], 5);
     assert.equal(arrows.id, 'wind-dir');
-    assert.equal(arrows.moving, false);
     assert.deepEqual(Object.keys(arrows.live).filter(path => path.startsWith('particle')), []);
 });
 
@@ -82,7 +80,7 @@ test('After Dark changes only the colours', () => {
 
 test("rain is the library's own radar", () => {
     assert.deepEqual(weatherLayerSpec({ layer: 'rain', night: true, still: true, windKmh: 9, zoom: 14, pixelRatio: 3 }),
-        { id: 'radar', moving: false, options: undefined, live: {} });
+        { id: 'radar', options: undefined, live: {} });
 });
 
 test('rain is old after 10 minutes, wind after 30', () => {

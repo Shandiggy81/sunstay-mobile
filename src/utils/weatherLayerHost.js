@@ -1,0 +1,246 @@
+/**
+ * The only code that talks to the Xweather library (MapsGL) on the map.
+ *
+ * Callers say what should be on the map now, as often as they like. The host
+ * works towards the latest request one step at a time, so quick taps can't
+ * build two controllers or leave two layers on. It retries nothing by itself:
+ * a failure is tried again when a layer is turned on again, or when the layer
+ * next falls due for an update.
+ */
+import { whenControllerReady } from './mapsglReady.js';
+import { layerIsOld, weatherLayerSpec, windOpacity } from './weatherLayers.js';
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const attempt = act => { try { act(); } catch { /* The map may already be gone. */ } };
+
+/**
+ * @param {object} options
+ * @param {object} options.map the Mapbox map
+ * @param {{ id: string, secret: string } | null} options.credentials
+ * @param {() => Promise<{ MapboxMapController: Function, Account: Function }>} options.loadLibrary
+ * @param {(status: 'loading' | 'ready' | 'failed' | 'unavailable' | null, error?: Error) => void} [options.onStatus]
+ */
+export function createWeatherLayerHost({
+    map, credentials, loadLibrary, onStatus = () => {}, pixelRatio = 2, now = Date.now,
+    readyTimeoutMs = 15_000, loadTimeoutMs = 12_000, settleMs = 400,
+}) {
+    const layers = new Map(); // library id → { state, shown, retry, painted, parts, timer }
+    let wanted = { layer: null };
+    let controller = null;
+    let clockAt = 0; // the moment whose weather the layers show
+    let setupFailed = false;
+    let working = null;
+    let reported = null;
+    let disposed = false;
+
+    const zoom = () => map.getZoom();
+    const specFor = want => weatherLayerSpec({ ...want, zoom: zoom(), pixelRatio });
+    // Wind nobody can see isn't drawn: it would still redraw the map 60 times a second.
+    const inSight = want => want.layer === 'rain' || (want.layer === 'wind' && !want.covered && windOpacity(zoom()) > 0);
+
+    function report(error) {
+        let status = null;
+        if (wanted.layer) {
+            if (!credentials) status = 'unavailable';
+            else if (setupFailed) status = 'failed';
+            else status = layers.get(specFor(wanted).id)?.state ?? 'loading';
+        }
+        if (disposed || status === reported) return;
+        reported = status;
+        onStatus(status, error);
+    }
+
+    function stopWaiting(layer) {
+        clearTimeout(layer.timer);
+        layer.timer = null;
+    }
+
+    function fail(layer, error) {
+        stopWaiting(layer);
+        layer.state = 'failed';
+        report(error);
+    }
+
+    /** The one controller, built on first use and ready to take layers. */
+    async function getReady() {
+        if (!controller) {
+            const { MapboxMapController, Account } = await loadLibrary();
+            if (disposed || !wanted.layer) return;
+            controller = new MapboxMapController(map, { account: new Account(credentials.id, credentials.secret) });
+            clockAt = now();
+        }
+        await whenControllerReady(controller, { timeoutMs: readyTimeoutMs });
+    }
+
+    function forgetLayers() {
+        layers.forEach(stopWaiting);
+        layers.clear();
+    }
+
+    function forgetController() {
+        const old = controller;
+        controller = null;
+        forgetLayers();
+        attempt(() => old?.dispose());
+    }
+
+    /**
+     * Moving the library's clock while a streaks layer exists, shown or hidden,
+     * stops its streaks for good. So every layer comes out first, and the one
+     * that's wanted goes back in afterwards.
+     */
+    async function bringUpToDate() {
+        for (const id of layers.keys()) attempt(() => controller.removeWeatherLayer(id));
+        forgetLayers();
+        report();
+        const { timeline } = controller;
+        const end = new Date(now()), span = timeline.endDate - timeline.startDate;
+        timeline.startDate = new Date(end - span);
+        timeline.endDate = end;
+        timeline.goTo(1);
+        clockAt = now();
+        await pause(settleMs);
+    }
+
+    function hide(id, layer) {
+        if (!layer.shown) return;
+        layer.shown = false;
+        stopWaiting(layer);
+        attempt(() => controller.setWeatherLayerVisibility(id, false));
+    }
+
+    function paint(layer, look) {
+        for (const [path, value] of Object.entries(look)) {
+            if (layer.painted[path] === value) continue;
+            layer.painted[path] = value;
+            for (const part of layer.parts) part.setPaintProperty(path, value);
+        }
+    }
+
+    function add({ id, options, live }) {
+        // `options` already carries the live paint, all but the fade.
+        const layer = { state: 'loading', shown: true, retry: false, painted: { ...live, opacity: 1 }, parts: [], timer: null };
+        layers.set(id, layer);
+        const mine = act => () => { if (!disposed && layers.get(id) === layer) act(); };
+        const trouble = reason => mine(() => { if (layer.state === 'loading') fail(layer, new Error(reason)); });
+        layer.parts = [].concat(controller.addWeatherLayer(id, options) ?? []);
+        for (const part of layer.parts) {
+            // The first tile means it works, even over a dry city with nothing to draw.
+            part.on('tile:load', mine(() => {
+                stopWaiting(layer);
+                layer.state = 'ready';
+                report();
+            }));
+            part.on('tile:error', trouble(`${id}: the map data was refused`));
+            part.source?.on?.('metadata:error', trouble(`${id}: the list of map times was refused`));
+        }
+        return layer;
+    }
+
+    function show(spec) {
+        let layer = layers.get(spec.id);
+        try {
+            layer ??= add(spec);
+            paint(layer, spec.live);
+            if (!layer.shown) {
+                layer.shown = true;
+                controller.setWeatherLayerVisibility(spec.id, true);
+            }
+        } catch (error) {
+            fail(layers.get(spec.id), error);
+            return;
+        }
+        // A refused or unreachable sign-in sends no event at all, so loading gets a time limit.
+        if (layer.state === 'loading') {
+            layer.timer ??= setTimeout(() => fail(layer, new Error(`${spec.id}: nothing arrived in time`)), loadTimeoutMs);
+        }
+        report();
+    }
+
+    async function apply(want) {
+        const visible = Boolean(credentials) && inSight(want);
+        const id = visible ? specFor(want).id : null;
+        for (const [other, layer] of layers) if (other !== id) hide(other, layer);
+        report();
+        if (!visible || setupFailed) return;
+        const overtaken = () => disposed || want !== wanted;
+        try {
+            await getReady();
+            if (overtaken()) return;
+            if (layers.get(id)?.retry || (!want.covered && layerIsOld(want.layer, clockAt, now()))) await bringUpToDate();
+            if (overtaken()) return;
+        } catch (error) {
+            if (disposed) return;
+            forgetController();
+            setupFailed = true;
+            report(error);
+            return;
+        }
+        show(specFor(want));
+    }
+
+    function work() {
+        working ??= (async () => {
+            let done = null;
+            try {
+                while (done !== wanted && !disposed) {
+                    done = wanted;
+                    await apply(done);
+                }
+            } finally {
+                working = null;
+            }
+        })();
+        return working;
+    }
+
+    function again() {
+        wanted = { ...wanted };
+        return work();
+    }
+
+    function onZoom() {
+        if (wanted.layer !== 'wind') return;
+        const spec = specFor(wanted), layer = layers.get(spec.id);
+        if (layer?.shown) attempt(() => paint(layer, { opacity: spec.live.opacity }));
+        else if (inSight(wanted)) again();
+    }
+
+    function onZoomEnd() {
+        if (wanted.layer === 'wind') again();
+    }
+
+    map.on('zoom', onZoom);
+    map.on('zoomend', onZoomEnd);
+
+    return {
+        /** What should be on the map now: { layer, night, still, windKmh, covered }. Resolves once it is. */
+        async set(request) {
+            if (disposed) return;
+            const turnedOn = request.layer && request.layer !== wanted.layer;
+            wanted = { ...request };
+            if (turnedOn) {
+                setupFailed = false;
+                const layer = layers.get(specFor(wanted).id);
+                if (layer?.state === 'failed') Object.assign(layer, { state: 'loading', retry: true });
+            }
+            report();
+            await work();
+        },
+
+        /** Call now and then, and when someone comes back to the page. Does nothing unless the layer is old. */
+        async refreshIfOld() {
+            if (disposed || !controller || !wanted.layer || wanted.covered) return;
+            if (layerIsOld(wanted.layer, clockAt, now())) await again();
+        },
+
+        /** The map is going away. */
+        dispose() {
+            if (disposed) return;
+            disposed = true;
+            attempt(() => map.off('zoom', onZoom));
+            attempt(() => map.off('zoomend', onZoomEnd));
+            forgetController();
+        },
+    };
+}
