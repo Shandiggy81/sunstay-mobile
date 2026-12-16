@@ -1,9 +1,11 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWeatherLayerHost } from './weatherLayerHost.js';
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, START = Date.UTC(2026, 11, 16, 5);
 const pause = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
+// A limit short enough to run out in a test. Only for tests about running out: a busy computer can use it up at any pause.
+const SOON = 25;
 const wind = { layer: 'wind', windKmh: 9 }, rain = { layer: 'rain', windKmh: 9 }, off = { layer: null };
 
 function emitter() {
@@ -54,13 +56,17 @@ class MapboxMapController {
     dispose() { this.disposed = true; this.layers.clear(); }
 }
 
+// The limits are long here, so each test ends by putting its hosts away. Left running, they would hold up the whole file.
+const hosts = [];
+afterEach(() => { for (const host of hosts.splice(0)) host.dispose(); });
+
 /** One map and its host. Pass `module` to give a second map the library a first one used. */
 function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id', secret: 'secret' }, module = { MapboxMapController, Account }, ...options } = {}) {
     const controllers = [], statuses = [], errors = [], clock = { now: START };
     const library = { ready, downloads: 0, fails: false, refusesLayers: false };
     const map = { ...emitter(), zoom, loaded, getZoom: () => map.zoom, isStyleLoaded: () => map.loaded, fake: { library, controllers } };
     const host = createWeatherLayerHost({
-        map, credentials, pixelRatio: 2, now: () => clock.now, readyTimeoutMs: 25, loadTimeoutMs: 25, settleMs: 1,
+        map, credentials, pixelRatio: 2, now: () => clock.now, readyTimeoutMs: 10_000, loadTimeoutMs: 10_000, settleMs: 1,
         loadLibrary: async () => {
             library.downloads += 1;
             await library.arrives;
@@ -70,6 +76,7 @@ function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id
         onStatus: (status, error) => { statuses.push(status); if (error) errors.push(error.message); },
         ...options,
     });
+    hosts.push(host);
     const controller = () => controllers.at(-1);
     return {
         host, map, module, library, controllers, controller, statuses, errors, clock,
@@ -88,7 +95,7 @@ test("the library isn't downloaded until a layer is asked for", async () => {
 });
 
 test('turning rain on adds the radar and reports loading, then ready on its first tile', async () => {
-    const t = setup();
+    const t = setup({ loadTimeoutMs: SOON });
     await t.host.set(rain);
     assert.deepEqual(t.onMap(), ['radar']);
     assert.deepEqual({ ...t.controller().account }, { id: 'id', secret: 'secret' });
@@ -169,7 +176,7 @@ test('a lost map gets nothing', async () => {
     assert.equal(late.controller().disposed, true);
     assert.equal(late.map.listening(), 0, 'no longer listening to the map');
 
-    const shown = setup();
+    const shown = setup({ loadTimeoutMs: SOON });
     await shown.host.set(wind);
     const streaks = shown.layer('wind-particles');
     shown.host.dispose();
@@ -203,7 +210,7 @@ test("a failed download is tried again next time it's turned on, not on a weathe
 });
 
 test('a controller that never gets ready is thrown away and replaced next time', async () => {
-    const t = setup({ ready: false });
+    const t = setup({ ready: false, readyTimeoutMs: SOON });
     await t.host.set(rain);
     assert.equal(t.statuses.at(-1), 'failed');
     assert.equal(t.controllers[0].disposed, true);
@@ -221,7 +228,7 @@ test('no tile in time, refused tiles and a refused layer list all report failed;
         'layer list refused': layer => layer.source.emit('metadata:error'),
     };
     for (const [name, happens] of Object.entries(trouble)) {
-        const t = setup();
+        const t = setup({ loadTimeoutMs: SOON });
         await t.host.set(rain);
         await happens(t.layer('radar'));
         assert.deepEqual(t.statuses, ['loading', 'failed'], name);
@@ -311,7 +318,7 @@ test('covered: streaks stop and rain stays, and neither is refreshed; uncovered:
 });
 
 test("a layer covered before its first tile isn't called a failure", async () => {
-    const t = setup();
+    const t = setup({ loadTimeoutMs: SOON });
     await t.host.set(wind);
     await t.host.set({ ...wind, covered: true });
     await pause(40);
@@ -338,7 +345,7 @@ test('zooming fades the streaks, and past 13 they stop until you zoom back out',
 });
 
 test('wind turned on while zoomed in waits, and never reports failed', async () => {
-    const t = setup({ zoom: 14 });
+    const t = setup({ zoom: 14, loadTimeoutMs: SOON });
     await t.host.set(wind);
     await pause(40);
     assert.deepEqual(t.onMap(), []);
@@ -461,7 +468,7 @@ test('switched off, or the map lost, while the map is still loading: nothing is 
 });
 
 test('a map that never finishes loading reports failed, and turning it on again tries again', async () => {
-    const t = setup({ loaded: false });
+    const t = setup({ loaded: false, readyTimeoutMs: SOON });
     await t.host.set(wind);
     assert.deepEqual(t.statuses, ['loading', 'failed']);
     assert.equal(t.controllers.length, 0);
