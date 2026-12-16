@@ -478,6 +478,8 @@ function loadMapsGl() {
     });
     return mapsGlModulePromise;
 }
+// Where the layers menu has to scroll, it opens at its end: Rain and Wind, at the top, are in the header too.
+const showMenuEnd = menu => menu?.scrollTo({ top: menu.scrollHeight, behavior: 'instant' });
 const CLOUD_SOURCE_ID = 'openweathermap-cloud';
 const CLOUD_LAYER_ID  = 'openweathermap-cloud-layer';
 
@@ -2267,6 +2269,7 @@ const VenueMap = forwardRef(({
                     </button>
                     {layersOpen ? (
                         <div
+                            ref={showMenuEnd}
                             id="map-layers-menu"
                             role="group"
                             aria-label="Map layers"

@@ -45,7 +45,8 @@ the spot itself.
 
 1. **Two switches in the header.** "Rain radar" becomes **Rain** and **Wind**, side by side, 44 px tall. When on,
    both turn the same pale blue, because gold means sun. The map's layers menu gets "Wind map" under "Rain radar".
-   The two places share one setting, so they always agree. Both start off.
+   The two places share one setting, so they always agree. Both start off. The extra row pushed the top of that menu
+   behind the header on a 13 mini, so on short phones it opens lower, and where it still doesn't fit it scrolls.
 2. **One at a time.** Turning Wind on turns Rain off, and the other way round.
 3. **Streaks.** Long, thin and sparse, with fading tails. Short dashes looked like rain. They use the wind blues
    from the venue card, darker where it's stronger, and paler blues on the After Dark map.
@@ -64,7 +65,7 @@ the spot itself.
    - Where there isn't room between the header and the sheet, such as an iPhone SE in Safari with a venue card open,
      the key steps aside first, then Ask Sunny, until there is. Today Ask Sunny sits on the search box and Filters
      there and takes their taps. The header's menus open over both. On a phone on its side, both keep to the right of
-     the header.
+     the header, and "Search this area" moves to the top so the key doesn't cover it.
    - While the map is paused after a crash there's no key. The map's own message says what happened, and on a 320 px
      phone the key would sit on its "Resume map" button.
 7. **Always the wind now.** The time control doesn't change it.
@@ -114,7 +115,7 @@ The look Shannon approved is the same. Checked on the live app with 1.11.0 and t
 
 1. Library update, with the radar checked on the preview.
 2. Claude: small tested functions for which layer is on, the fade, the speed limit and the key's words.
-3. Claude connects the layer to the map, because Codex has no weather key and couldn't see it. Codex builds the
-   switches and the key, from Claude's prompt.
+3. Claude connects the layer to the map, because Codex has no weather key and couldn't see it. Codex was going to
+   build the switches and the key. Claude had already built a version to test the checks with, and Shannon chose that.
 4. Claude checks the preview at 320 and 390 px, by day and After Dark. Shannon checks an iPhone: smooth, not hot, and
    fine after switching apps.
