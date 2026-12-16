@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { homePreviewLabel, showHomeSunny } from './homeChrome.js';
+import { homeMapCovered, homePreviewLabel, showHomeSunny } from './homeChrome.js';
 const now = new Date('2026-10-19T00:00:00Z'); // 11am Melbourne
 
 test('home time button follows existing presets and arbitrary preview minutes', () => {
@@ -17,4 +17,14 @@ test('Sunny appears only on unobscured home', () => {
     assert.equal(showHomeSunny({}), true);
     assert.equal(showHomeSunny({ sheetExpanded: true, isMobile: false }), true);
     for (const flag of ['chatOpen', 'venueOpen', 'sheetExpanded', 'filtersOpen']) assert.equal(showHomeSunny({ [flag]: true }), false);
+});
+
+test('on a phone anything over the map covers it; on a laptop only a sun report does', () => {
+    assert.equal(homeMapCovered({}), false);
+    for (const flag of ['chatOpen', 'venueOpen', 'sheetExpanded', 'filtersOpen']) {
+        assert.equal(homeMapCovered({ [flag]: true }), true, flag);
+        assert.equal(homeMapCovered({ [flag]: true, isMobile: false }), false, `${flag} beside the map`);
+    }
+    assert.equal(homeMapCovered({ reportOpen: true }), true);
+    assert.equal(homeMapCovered({ reportOpen: true, isMobile: false }), true);
 });
