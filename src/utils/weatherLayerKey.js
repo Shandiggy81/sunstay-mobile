@@ -18,11 +18,13 @@ const BARELY_VISIBLE = 0.1;
 
 function windView(weather, zoom) {
     const { speedKmh, speedLabel } = presentWind(weather);
+    const word = describeWind(speedKmh);
     const from = weather?.windDirection ?? weather?.wind?.deg;
-    const known = speedKmh > 0 && Number.isFinite(from);
+    // Weather services often disagree about which way a calm wind blows, so an arrow could point against the streaks.
+    const known = word != null && word !== 'Calm' && Number.isFinite(from);
     const words = known ? `${speedLabel} from the ${directionName(from).toLowerCase()}` : speedLabel;
     return {
-        title: speedKmh == null ? 'Wind now' : `${describeWind(speedKmh)} now`,
+        title: word ? `${word} now` : 'Wind now',
         detail: windOpacity(zoom) <= BARELY_VISIBLE ? 'Zoom out to see it.' : words,
         arrow: known ? (from + 180) % 360 : null,
     };

@@ -57,7 +57,9 @@ the spot itself.
    The wind data describes the city, not the gap between two buildings.
 6. **A small key beside Ask Sunny.**
    - Wind: "Light breeze now", "9 km/h from the south" and an arrow. The words and number are the header's own, so
-     the two can't disagree. Zoomed in close, the second line becomes "Zoom out to see it."
+     the two can't disagree. Zoomed in close, the second line becomes "Zoom out to see it." While the header says
+     "Calm" (under 6 km/h) there's no direction or arrow: the header and the streaks use different weather services,
+     and on the first evening with the real key one had 3 km/h from the west and the other a drift from the south-east.
    - Rain: a light-to-heavy colour bar and "No colour means no rain." That explains an empty map without claiming
      it's dry, which could be wrong because the radar and the header use different weather sources.
    - If a layer can't load, the key says so. Today the radar just stays blank.

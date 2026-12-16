@@ -15,11 +15,20 @@ test('wind says what the header says', () => {
     assert.deepEqual(key(), {
         layer: 'wind', state: 'info', title: 'Light breeze now', detail: '9 km/h from the south', arrow: 0, scale: false,
     });
-    for (const windKmh of [3, 9, 25, 35, 60]) {
+    for (const windKmh of [6, 9, 25, 35, 60]) {
         const weather = { windKmh, windDirection: 225 }, header = presentWind(weather), view = key({ weather });
         assert.equal(view.title, `${describeWind(header.speedKmh)} now`);
         assert.equal(view.detail, `${header.speedLabel} from the south-west`);
         assert.equal(view.arrow, 45, 'the arrow points where the wind is going');
+    }
+});
+
+test("a calm wind gets no direction, so the arrow can't point against the streaks", () => {
+    for (const windKmh of [1, 3, 5]) for (const zoom of [10, 14]) {
+        const view = key({ weather: { windKmh, windDirection: 270 }, zoom });
+        assert.equal(view.title, 'Calm now');
+        assert.equal(view.detail, zoom === 10 ? `${windKmh} km/h` : 'Zoom out to see it.');
+        assert.equal(view.arrow, null);
     }
 });
 
