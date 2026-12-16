@@ -1,6 +1,6 @@
 import { DEFAULT_TIME_ZONE } from './balconySunEngine.js';
 import { isCafeVenue } from './cafeCardTiles.js';
-import { freshMicroclimateEntry } from './microclimateProvenance.js';
+import { lookupMicroclimateEntry } from './microclimate.js';
 import { shadeByHour } from './outsideToday.js';
 import { slotForecastShare } from './sunForecastState.js';
 import { outdoorSunDay, parseSunHorizon } from './sunMoments.js';
@@ -97,7 +97,12 @@ export function nextSkylinePilot(current, { status, reading }, nowMs) {
     return { result: current, delay: SKYLINE_PILOT_RETRY_MS };
 }
 
-/** Expiry schedules a refresh. The geometry remains valid until Melbourne midnight. */
+/**
+ * Expiry schedules a refresh. The geometry remains valid until Melbourne midnight.
+ * A row's age isn't judged here: `byId` comes from useVenuesInBbox, which drops
+ * stale rows for every surface at once. A second check dropped the pilot score
+ * first on a return, so it dipped until the new readings arrived.
+ */
 export function withServerSkylinePilot(byId, result, now, { weather, venuesById }) {
     if (!result || result.date !== venueTimeParts(now, DEFAULT_TIME_ZONE).date) return byId;
     const adjusted = {};
@@ -105,7 +110,7 @@ export function withServerSkylinePilot(byId, result, now, { weather, venuesById 
         const geometry = result.venues[id];
         const venue = venuesById[id];
         if (!geometry || !venue) continue;
-        const entry = freshMicroclimateEntry(byId, id, now);
+        const entry = lookupMicroclimateEntry(byId, id);
         if (!entry) continue;
         const skylinePilot = applySkylineWeather(geometry, { venue, weather, now });
         if (skylinePilot) adjusted[id] = { ...entry, skylinePilot };
