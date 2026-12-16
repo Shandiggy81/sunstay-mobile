@@ -9,27 +9,29 @@ const sunny = page => page.getByRole('button', { name: 'Ask Sunny', exact: true 
 const key = page => page.locator('.ss-weather-key');
 const ON = 'rgb(224, 242, 254)';
 
+const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
 async function expectOnly(page, layer) {
   await expect(rain(page)).toHaveAttribute('aria-checked', String(layer === 'rain'));
   await expect(wind(page)).toHaveAttribute('aria-checked', String(layer === 'wind'));
 }
 
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.context().routeWebSocket('**', socket => socket.close());
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') return route.fulfill({ json: weather });
+    return route.abort('blockedbyclient');
+  });
+  await page.goto('/');
+  await expect(page.locator('.ss-home-weather-card')).toBeEnabled();
+});
+
 for (const [width, height] of [[320, 568], [390, 844]]) {
   test.describe(`Rain and Wind at ${width}px`, () => {
     test.use({ viewport: { width, height } });
-
-    test.beforeEach(async ({ page, baseURL }) => {
-      await page.clock.setFixedTime(NOW);
-      await page.context().routeWebSocket('**', socket => socket.close());
-      await page.route('**/*', route => {
-        const url = new URL(route.request().url());
-        if (url.origin === baseURL) return route.continue();
-        if (url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') return route.fulfill({ json: weather });
-        return route.abort('blockedbyclient');
-      });
-      await page.goto('/');
-      await expect(page.locator('.ss-home-weather-card')).toBeEnabled();
-    });
 
     test('both start off, and only one is ever on', async ({ page }) => {
       await expect(rain(page)).toHaveText('Rain');
@@ -61,7 +63,6 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
           expect(box.width, `${name} width`).toBeGreaterThanOrEqual(44);
         }
       }
-      const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
       expect(overlap(boxes.rain, boxes.wind), 'Rain over Wind').toBe(false);
       expect(overlap(boxes.key, boxes.sunny), 'key over Ask Sunny').toBe(false);
       // Nothing inside either switch is cut off.
@@ -92,3 +93,29 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     });
   });
 }
+
+// A browser's own bars take height: Safari leaves an iPhone SE about 375 by 553 and a 13 mini 375 by 629.
+test('on short screens Ask Sunny and the key step aside rather than cover the header', async ({ page }) => {
+  await wind(page).tap();
+  for (const { size: [width, height], card, shows } of [
+    { size: [320, 454], card: false, shows: { sunny: true, key: false } },
+    { size: [320, 568], card: true, shows: { sunny: false, key: false } },
+    { size: [375, 553], card: true, shows: { sunny: false, key: false } },
+    { size: [375, 553], card: false, shows: { sunny: true, key: true } },
+    { size: [375, 629], card: true, shows: { sunny: true, key: true } },
+    { size: [390, 664], card: true, shows: { sunny: true, key: true } },
+  ]) {
+    const where = `${width}x${height}${card ? ' with a venue card open' : ''}`;
+    await page.setViewportSize({ width, height });
+    // With no map there's no pin to tap, so this adds the class App sets while a venue card is open.
+    await page.evaluate(open => document.querySelector('.ss-map-first-home').classList.toggle('ss-map-first-home--preview', open), card);
+    for (const [name, control] of Object.entries({ sunny, key })) {
+      await expect(control(page), `${name} at ${where}`).toBeVisible({ visible: shows[name] });
+      if (!shows[name]) continue;
+      const box = await control(page).boundingBox();
+      for (const part of ['.ss-home-weather-card', '.ss-home-layers', '.ss-map-first-search-pill', '.ss-map-first-filters']) {
+        expect(overlap(box, await page.locator(part).boundingBox()), `${name} over ${part} at ${where}`).toBe(false);
+      }
+    }
+  }
+});

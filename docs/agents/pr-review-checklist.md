@@ -29,8 +29,9 @@ Tomorrow.io hooks, `supabase/functions/weather`.
 - Checked at 390×844 and 320×568: no horizontal page overflow, no ellipsis hiding facts.
 - No text under 12px; sizes come from 22/17/14/13/12.
 - Touch targets are at least 44×44.
-- Gold is the only accent, except sky blue for wind (the wind section and the list rows' wind chips); dividers rather
-  than bordered tiles, one chip style, no new `backdrop-filter`.
+- Gold is the only accent, except sky blue for weather that isn't sun (the wind section, the list rows' wind chips, and
+  the map's Rain and Wind switches with their key); dividers rather than bordered tiles, one chip style, no new
+  `backdrop-filter`.
 - Mascot images stay in `src/assets/mascots/` as imports, not in `public/`.
 
 ## Accessibility

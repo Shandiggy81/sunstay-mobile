@@ -59,6 +59,11 @@ the spot itself.
    - Rain: a light-to-heavy colour bar and "No colour means no rain." That explains an empty map without claiming
      it's dry, which could be wrong because the radar and the header use different weather sources.
    - If a layer can't load, the key says so. Today the radar just stays blank.
+   - It sits to the left of Ask Sunny, or above it at 320 px. The second line is 12 px, because "18 km/h from the
+     south-west" doesn't fit beside Ask Sunny on a 390 px phone at 13.
+   - Where there isn't room between the header and the sheet, such as an iPhone SE in Safari with a venue card open,
+     the key steps aside first, then Ask Sunny, until there is. Today Ask Sunny sits on the search box and Filters
+     there and takes their taps. The header's menus open over both.
 7. **Always the wind now.** The time control doesn't change it.
 8. **Reduced motion.** Phones set to reduce motion get still arrows instead.
 9. **It stops when the map is covered** by the list, a venue card or Filters, and starts again afterwards.
