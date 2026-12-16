@@ -1,0 +1,94 @@
+# Wind map: short design
+
+16 Dec 2026 · waiting for Shannon's OK · nothing is built until then
+
+## Why
+
+Shannon, 16 Dec 2026: "what about my rain radar [...] also need a seperate wind map". Shown two options as
+pictures of the live app, they picked **moving wind**.
+
+My reading of why, to correct if it's wrong: someone choosing where to sit outside wants to see at a glance which
+way the wind is blowing and how strong it is, the way the radar shows rain.
+
+## What people see
+
+```
+┌───────────────────────────────┐
+│ SunStay    22°  Clear sky     │
+│            Light breeze 9 km/h│
+│            [ Rain ] [ Wind ]  │  Wind is on
+│ Find a sunny spot...          │
+│                               │
+│   ╱   ╱    ╱     ╱    ╱       │  long blue streaks drift across
+│     ╱    ╱   (1082)  ╱   ╱    │  the city the way the wind blows
+│                               │
+│ ╭──────────────────────╮      │
+│ │ ↗ Light breeze now   │ Ask  │  a small key
+│ │ 9 km/h from the south│ Sunny│
+│ ╰──────────────────────╯      │
+└───────────────────────────────┘
+```
+
+## Approaches
+
+| | A. Moving wind | B. Wind at each venue |
+|---|---|---|
+| Shows | Streaks moving with the wind across the city | One dot per venue: sheltered, breezy or exposed |
+| Good at | Direction and strength at a glance | Comparing two venues |
+| Costs | Uses the Xweather allowance, and redraws the map all the time it's on | No Xweather use |
+| Weak at | Says nothing about one street or courtyard | At the opening zoom 1,082 of 1,087 venues share one circle, so there's nothing to compare |
+
+**Picked: A, by Shannon.** It looks like a wind map straight away. Each venue's card already has a wind section for
+the spot itself.
+
+## Design
+
+1. **Two switches in the header.** "Rain radar" becomes **Rain** and **Wind**, side by side, 44 px tall. When on,
+   both turn the same pale blue, because gold means sun. The map's layers menu gets "Wind map" under "Rain radar".
+   The two places share one setting, so they always agree. Both start off.
+2. **One at a time.** Turning Wind on turns Rain off, and the other way round.
+3. **Streaks.** Long, thin and sparse, with fading tails. Short dashes looked like rain. They use the wind blues
+   from the venue card, darker where it's stronger, and paler blues on the After Dark map.
+4. **Windy days.** Streaks move faster with the wind up to about 20 km/h, then hold that speed and only get darker.
+   Any faster and the lines break into dots.
+5. **Up close they fade out,** from zoom 11.5 and gone by 13, which is about when the city centre fills the screen.
+   The wind data describes the city, not the gap between two buildings.
+6. **A small key beside Ask Sunny.**
+   - Wind: "Light breeze now", "9 km/h from the south" and an arrow. The words and number are the header's own, so
+     the two can't disagree. Zoomed in close, the second line becomes "Zoom out to see it."
+   - Rain: a light-to-heavy colour bar and "No colour means no rain." That explains an empty map without claiming
+     it's dry, which could be wrong because the radar and the header use different weather sources.
+   - If a layer can't load, the key says so. Today the radar just stays blank.
+7. **Always the wind now.** The time control doesn't change it.
+8. **Reduced motion.** Phones set to reduce motion get still arrows instead.
+9. **It stops when the map is covered** by the list, a venue card or Filters, and starts again afterwards.
+10. **After "Resume map", Wind comes back off.** The app allows one resume per visit, and a second failure locks the
+    map. Wind is the only layer that draws non-stop, so leaving it off makes a second failure less likely.
+
+## Not included
+
+Wind dots on venues, wind later today, and gusts (both are on the venue card). No change to scores, pins or the list.
+
+## Limits
+
+- **Xweather allowance.** Five minutes with Rain or Wind on uses 150 map accesses. The free plan has 15,000 a month,
+  about 100 uses across everyone, and then the maps pause. Fine for testing, not for launch.
+- **iPhone.** Not tested on one yet. On a laptop with basic built-in graphics the map ran at 60 frames a second with
+  the wind on, and zooming never paused for more than 50 ms, the same as without it. The library also draws fewer
+  streaks when a phone falls behind.
+
+## Left to the builder
+
+- Update `@xweather/mapsgl` from 1.9.4 to 1.11.0 first, then check the radar still works. Its release notes list fixes
+  for crashes and memory growth when animated layers are removed. Hide the layer when it's off; don't remove it.
+- Reuse the radar's controller. "Resume map" stays manual, with no automatic retries.
+- Starting values that looked right: density 32, size 2, speed factor 5, trail fade 0.99. The speed factor times the
+  wind should not exceed what 20 km/h gives.
+
+## Order of work
+
+1. Library update, with the radar checked on the preview.
+2. Claude: small tested functions for which layer is on, the fade, the speed limit and the key's words.
+3. Codex: the switches, the key and the map layer, from Claude's prompt.
+4. Claude checks the preview at 320 and 390 px, by day and After Dark. Shannon checks an iPhone: smooth, not hot, and
+   fine after switching apps.
