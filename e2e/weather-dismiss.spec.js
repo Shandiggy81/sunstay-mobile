@@ -84,6 +84,8 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     test('keyboard focus alone keeps it open; search suggestions close it permanently', async ({ page }) => {
       await tile(page).tap();
       await page.keyboard.press('Tab'); // Rain radar
+      await page.keyboard.press('Tab'); // Wind map
+      await expect(page.getByRole('switch', { name: 'Wind map', exact: true })).toBeFocused();
       await page.keyboard.press('Tab'); // Search
       await expect(search(page)).toBeFocused();
       await expectOpen(page, true);
