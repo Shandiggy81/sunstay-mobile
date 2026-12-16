@@ -18,6 +18,7 @@ import VenueIcon from './common/VenueIcon';
 import { resolveChatAvatarKind } from '../utils/resolveChatAvatar';
 import { readChatWeather } from '../utils/chatWeather';
 import { useWeather } from '../context/WeatherContext';
+import { useScoreNow } from '../hooks/useCafeRowSun.js';
 import { melbourneHourNow } from '../utils/microclimate';
 import { venueDisplayScore } from '../utils/venueDisplayScore';
 import { venueIcon } from '../utils/clayIcons';
@@ -150,12 +151,13 @@ const ChatWidget = ({
   const { byId, todMinutes } = useMicroclimateState();
   const { setTodMinutes } = useMicroclimateActions();
   const { calculateSunScore } = useWeather();
+  const scoreNow = useScoreNow();
   // Demo or failed weather must not be presented as a forecast.
   const forecastWeather = liveWeather.available && weather?.source !== 'demo' ? weather : null;
   // Same ranking score and status line as the venue list.
   const scoreFor = useCallback(
-    (venue) => venueDisplayScore(venue, { byId, todMinutes, calculateSunScore }),
-    [byId, todMinutes, calculateSunScore],
+    (venue) => venueDisplayScore(venue, { byId, todMinutes, calculateSunScore, now: new Date(scoreNow) }),
+    [byId, todMinutes, calculateSunScore, scoreNow],
   );
 
   const [messages, setMessages] = useState([]);

@@ -28,11 +28,12 @@ import { useWeather } from '../../context/WeatherContext';
 import { useMicroclimateActions, useMicroclimateState } from '../../context/MicroclimateContext';
 import { melbourneDate } from '../../utils/sunPosition';
 import {
+    lookupMicroclimateEntry,
     readMicroclimate,
     pinStateFromMicroclimate,
     markerScoreFromMicroclimate,
 } from '../../utils/microclimate';
-import { freshMicroclimateEntry } from '../../utils/microclimateProvenance.js';
+import { useScoreNow } from '../../hooks/useCafeRowSun.js';
 import {
     TOD_DAY_START_MIN as DAY_START_MIN,
     TOD_DAY_END_MIN as DAY_END_MIN,
@@ -169,11 +170,11 @@ function getPinStateKey(venue, weather, liveVenueFeatures, weatherColorFn, cozyF
     return 'default';
 }
 
-function readingForVenue(microById, venueId, todMinutes) {
-    // Stale rows (see isMicroclimateEntryStale) count as no profile: weather/neutral rules apply.
-    const entry = freshMicroclimateEntry(microById, venueId);
+function readingForVenue(microById, venueId, todMinutes, scoreNow) {
+    // Stale rows never reach microById (useVenuesInBbox), so a venue without one has no profile: weather/neutral rules apply.
+    const entry = lookupMicroclimateEntry(microById, venueId);
     if (!entry) return null;
-    return readMicroclimate(entry, todMinutes);
+    return readMicroclimate(entry, todMinutes, new Date(scoreNow));
 }
 
 function markerScoreForVenue(reading, venue, calculateSunScore) {
@@ -929,6 +930,7 @@ const VenueMap = forwardRef(({
     // rather than recomputing sun from client weather when a profile exists.
     const { byId: microById, todMinutes } = useMicroclimateState();
     const clusterTodMinutes = todMinutes;
+    const scoreNow = useScoreNow();
 
     const safeVenues = useMemo(
         () => (Array.isArray(venues) ? venues.filter(isRenderableVenue) : []),
@@ -1580,7 +1582,7 @@ const VenueMap = forwardRef(({
         // heatmap or a microclimate refresh never re-clusters every venue.
         const geojsonFeatures = clusterSourceFeatures(visibleVenues, (id) => pointMomentMatches(id, sunMomentsById));
         const heatmapData = () => heatmapSourceData(visibleVenues, (venue) => {
-            const reading = readingForVenue(microById, venue.id, clusterTodMinutes);
+            const reading = readingForVenue(microById, venue.id, clusterTodMinutes, scoreNow);
             const profileScore = reading?.windSpeedMs != null ? markerScoreFromMicroclimate(reading) : null;
             return profileScore ?? calculateSunstayScore?.(venue);
         });
@@ -1655,7 +1657,7 @@ const VenueMap = forwardRef(({
         } else if (map.current.getLayer(HEATMAP_LAYER_ID)) {
             map.current.setLayoutProperty(HEATMAP_LAYER_ID, 'visibility', 'none');
         }
-    }, [mapLoaded, safeVenues, filteredIdSet, comfortMapOn, weather, calculateSunstayScore, microById, clusterTodMinutes, sunMomentsById]);
+    }, [mapLoaded, safeVenues, filteredIdSet, comfortMapOn, weather, calculateSunstayScore, microById, clusterTodMinutes, scoreNow, sunMomentsById]);
 
     // ── fitBounds once ──────────────────────────────────────────────
     useEffect(() => {
@@ -1868,7 +1870,7 @@ const VenueMap = forwardRef(({
                     const venueLng = venuePlan.longitude;
                     const venueLat = venuePlan.latitude;
 
-                    const microReading = readingForVenue(microById, venue.id, clusterTodMinutes);
+                    const microReading = readingForVenue(microById, venue.id, clusterTodMinutes, scoreNow);
                     const pinKey = getPinStateKey(
                         venue,
                         weather,
@@ -2003,7 +2005,7 @@ const VenueMap = forwardRef(({
                 markersRef.current = {};
             }
         };
-    }, [mapLoaded, recovery.generation, weather, weatherUnavailable, liveKey, cozyFilterActive, isNight, nightMode, weatherColorFn, calculateSunScore, microById, clusterTodMinutes, activeSunMoment, sunMomentsById]);
+    }, [mapLoaded, recovery.generation, weather, weatherUnavailable, liveKey, cozyFilterActive, isNight, nightMode, weatherColorFn, calculateSunScore, microById, clusterTodMinutes, scoreNow, activeSunMoment, sunMomentsById]);
 
     // ── viewport bbox → microclimate fetch ──────────────────────────
     // Reported on settle rather than on every move frame; the hook debounces

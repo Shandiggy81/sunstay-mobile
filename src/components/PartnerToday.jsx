@@ -39,12 +39,13 @@ function useVenueForecast(venue) {
  */
 export function PartnerToday({ venue, now, whatsOn = null, sunLine = null }) {
     const forecast = useVenueForecast(venue);
-    const { byId } = useMicroclimateState();
+    // Stale rows included: the status line says how old the venue reading is.
+    const { heldById } = useMicroclimateState();
     const view = partnerTodayView({ venue, forecast: forecast?.data ?? null, now });
     const { service, weather } = view;
     const headline = partnerTodayHeadline(view);
     // Each source gets its own status: the forecast by its fetch time, the venue reading by its own.
-    const status = partnerDataStatus({ forecastFetchedAt: forecast?.fetchedAt, reading: lookupMicroclimateEntry(byId, venue.id),
+    const status = partnerDataStatus({ forecastFetchedAt: forecast?.fetchedAt, reading: lookupMicroclimateEntry(heldById, venue.id),
         now, timeZone: venue.timeZone ?? venue.timezone });
     return <section className="ss-partner-card ss-partner-today" aria-labelledby="partner-today-heading">
         {view.dateLabel ? <p className="ss-partner-today-date">{view.dateLabel}</p> : null}

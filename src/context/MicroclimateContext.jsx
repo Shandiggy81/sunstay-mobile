@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { useVenuesInBbox } from '../hooks/useVenuesInBbox';
+import { useScoreNow } from '../hooks/useCafeRowSun.js';
 import { lookupMicroclimateEntry, readMicroclimate } from '../utils/microclimate';
 
 /**
@@ -40,16 +41,15 @@ const sameBbox = (a, b) => Boolean(
 
 export const MicroclimateProvider = ({ children }) => {
     const [viewportBbox, setViewportBbox] = useState(null);
-    // Covers the loaded venues. Used until the map reports a viewport, and
-    // when the map never loads at all — a missing Mapbox token or a device
-    // without WebGL should not take the list's microclimate down with it.
+    // The whole map area. It is what gets read, because the list scores every
+    // venue, and it needs no map: a missing Mapbox token or a device without
+    // WebGL should not take the list's microclimate down with it.
     const [fallbackBbox, setFallbackBboxState] = useState(null);
     // null means "whatever the server resolved for now"; a number is the
     // Melbourne wall-clock minute the user has scrubbed to.
     const [todMinutes, setTodMinutesState] = useState(null);
 
-    const bbox = viewportBbox ?? fallbackBbox;
-    const { byId, isLoading, error, source, count, newestComputedAt } = useVenuesInBbox(bbox);
+    const { byId, heldById, isLoading, error, source, count, newestComputedAt } = useVenuesInBbox(viewportBbox, { area: fallbackBbox });
 
     const setBbox = useCallback((next) => {
         setViewportBbox((prev) => (!next || sameBbox(prev, next) ? prev : next));
@@ -75,8 +75,8 @@ export const MicroclimateProvider = ({ children }) => {
     );
 
     const state = useMemo(
-        () => ({ byId, todMinutes, isLoading, error, source, count, newestComputedAt, viewportBbox }),
-        [byId, todMinutes, isLoading, error, source, count, newestComputedAt, viewportBbox],
+        () => ({ byId, heldById, todMinutes, isLoading, error, source, count, newestComputedAt, viewportBbox }),
+        [byId, heldById, todMinutes, isLoading, error, source, count, newestComputedAt, viewportBbox],
     );
 
     return (
@@ -106,9 +106,11 @@ const NOOP_ACTIONS = Object.freeze({
 });
 
 /**
- * Reader side: the whole viewport payload.
+ * Reader side: the whole payload. `byId` has only fresh rows, so look venues up
+ * in it without another freshness check. `heldById` also keeps stale rows, only
+ * for saying how old a reading is.
  *
- * @returns {{ byId: Record<string, object>, todMinutes: number|null, isLoading: boolean, error: any, source: string, count: number, newestComputedAt: number|null, viewportBbox: object|null }}
+ * @returns {{ byId: Record<string, object>, heldById: Record<string, object>, todMinutes: number|null, isLoading: boolean, error: any, source: string, count: number, newestComputedAt: number|null, viewportBbox: object|null }}
  */
 export const useMicroclimateState = () => {
     const ctx = useContext(MicroclimateStateContext);
@@ -117,6 +119,7 @@ export const useMicroclimateState = () => {
 
 const EMPTY_STATE = Object.freeze({
     byId: Object.freeze({}),
+    heldById: Object.freeze({}),
     todMinutes: null,
     isLoading: false,
     error: null,
@@ -141,12 +144,13 @@ export function MicroclimateReadingsProvider({ byId, children }) {
  */
 export const useVenueMicroclimate = (venueId) => {
     const { byId, todMinutes } = useMicroclimateState();
+    const scoreNow = useScoreNow();
     return useMemo(() => {
         if (venueId == null) return EMPTY_READING;
         const entry = lookupMicroclimateEntry(byId, venueId);
         if (!entry) return EMPTY_READING;
-        return readMicroclimate(entry, todMinutes);
-    }, [byId, venueId, todMinutes]);
+        return readMicroclimate(entry, todMinutes, new Date(scoreNow));
+    }, [byId, venueId, todMinutes, scoreNow]);
 };
 
 export default MicroclimateStateContext;

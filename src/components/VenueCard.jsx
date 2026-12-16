@@ -52,8 +52,8 @@ import { useDeferredForecastReady } from '../hooks/useDeferredForecastReady';
 import { checkIsAccommodation } from '../utils/accommodation';
 import { useWeather } from '../context/WeatherContext';
 import { useMicroclimateActions, useMicroclimateState } from '../context/MicroclimateContext';
-import { formatReadingTime, readMicroclimate, resolveSunFraction } from '../utils/microclimate';
-import { freshMicroclimateEntry } from '../utils/microclimateProvenance.js';
+import { formatReadingTime, lookupMicroclimateEntry, readMicroclimate, resolveSunFraction } from '../utils/microclimate';
+import { useScoreNow } from '../hooks/useCafeRowSun.js';
 import { formatHour } from '../utils/sunForecastState';
 import { canUsePointerTilt } from '../utils/canUsePointerTilt';
 import { resolveOverviewScore } from '../utils/resolveOverviewScore';
@@ -452,13 +452,14 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   }, [compact]);
 
   // Server-side microclimate for this venue, read at the time-of-day slider's
-  // position. Same `venues_in_bbox` row + `todMinutes` the map markers and
-  // the list use, so the card score cannot drift from the pin or the list.
+  // position. Same `venues_in_bbox` row, `todMinutes` and score clock the map
+  // markers and the list use, so the card score cannot drift from the pin or the list.
   const { todMinutes, byId: microById } = useMicroclimateState();
-  // A stale or expired row counts as no reading, as it does for the map pin,
-  // so the card never calls an old reading live.
-  const microclimateEntry = useMemo(() => freshMicroclimateEntry(microById, venue?.id, now), [microById, venue?.id, now]);
-  const microclimate = useMemo(() => readMicroclimate(microclimateEntry, todMinutes), [microclimateEntry, todMinutes]);
+  const scoreNow = useScoreNow();
+  // Stale rows are already gone from `byId` for every surface (useVenuesInBbox),
+  // so the card never calls an old reading live, and never drops one alone.
+  const microclimateEntry = useMemo(() => lookupMicroclimateEntry(microById, venue?.id), [microById, venue?.id]);
+  const microclimate = useMemo(() => readMicroclimate(microclimateEntry, todMinutes, new Date(scoreNow)), [microclimateEntry, todMinutes, scoreNow]);
   const microclimateAtLabel = useMemo(() => formatReadingTime(todMinutes), [todMinutes]);
 
   const dragControls = useDragControls();
@@ -536,6 +537,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     venue,
     microclimateEntry,
     todMinutes,
+    now: new Date(scoreNow),
   });
   const score = overviewScore.score;
   const venueTimeZone = venue?.timeZone ?? venue?.timezone ?? DEFAULT_TIME_ZONE;

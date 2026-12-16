@@ -5,6 +5,7 @@ import { computeBestWindow } from '../utils/getBestWindow';
 import { melbourneDate } from '../utils/sunPosition';
 import { weatherRetryDecision } from '../utils/weatherRecovery';
 import { toWindKmh } from '../utils/windUnits';
+import { useScoreNow } from '../hooks/useCafeRowSun.js';
 
 const WeatherContext = createContext(null);
 
@@ -211,15 +212,19 @@ export const WeatherProvider = ({ children }) => {
     // Direct sun on the seats (sun height × cloud × exposure), for the
     // "Sun score" fallback when a venue has no microclimate profile.
     // calculateSunstayScore above is the comfort index, not a sun score.
+    // The sun's height comes from the shared score clock, so the list, pins and
+    // card get the same number however long ago each one rendered.
+    const scoreNow = useScoreNow();
     const getSunScoreResult = useCallback((venue) => {
         if (!weather || weatherUnavailable) {
             return { score: null, label: 'Score unavailable', unavailable: true };
         }
+        const now = new Date(scoreNow);
         if (previewMinutes == null) {
-            return sunScoreFromWeather(weather, venue);
+            return sunScoreFromWeather(weather, venue, { now });
         }
-        return sunScoreFromWeather(weather, venue, { at: melbourneDate(previewMinutes) });
-    }, [weather, previewMinutes, weatherUnavailable]);
+        return sunScoreFromWeather(weather, venue, { at: melbourneDate(previewMinutes), now });
+    }, [weather, previewMinutes, weatherUnavailable, scoreNow]);
 
     const calculateSunScore = useCallback((venue) => {
         return getSunScoreResult(venue).score;
