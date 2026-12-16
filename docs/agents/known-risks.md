@@ -30,6 +30,9 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
   - Streaks can't be drawn on a second map in the same visit, so after a lost map wind is arrows.
 - Xweather bills by use: 150 accesses per five minutes with a layer on, and the free plan has 15,000
   a month. That is about 100 five-minute looks, so launch needs a paid plan.
+- When Xweather refuses a request, the key says the layer didn't load after about 15 seconds, and the
+  library leaves one unhandled `[MapsGL] Request failed: <status>` per tap. Sentry records it. Don't
+  filter it out: it is the only sign that the allowance has run out.
 - Open-Meteo's free API is for non-commercial use only (https://open-meteo.com/en/terms). The app's
   forecast and air-quality calls and the `enrich-microclimate` job both use it keylessly; commercial
   use needs a paid Open-Meteo plan before launch.
