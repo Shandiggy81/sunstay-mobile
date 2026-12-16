@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { config as edgeConfig } from '../../netlify/edge-functions/skyline-pilot.js';
 import { markerScoreFromMicroclimate, readMicroclimate, resolveSunFraction } from './microclimate.js';
+import { freshMicroclimateRows } from './microclimateProvenance.js';
 import { shadeByHour } from './outsideToday.js';
 import { resolveOverviewScore } from './resolveOverviewScore.js';
 import {
@@ -111,10 +112,21 @@ test('cloud and rain change the phone score while preserving the calculated sun 
 test('the existing curve remains available across missing forecast, stale data and local date rollover', async () => {
     const missingHour = (await apply(weatherFor({ hours: 13 })))[industryBeans.id];
     assert.equal(resolveSunFraction(missingHour, previewHour, now), 0.2);
-    const expiredProfiles = { [industryBeans.id]: { ...baseProfile, expires_at: now.toISOString() } };
-    assert.equal(await apply(weatherFor(), expiredProfiles), expiredProfiles);
+    // The shared rule drops a stale row, and the pilot doesn't bring it back.
+    const held = freshMicroclimateRows({ [industryBeans.id]: { ...baseProfile, expires_at: now.toISOString() } }, now);
+    assert.equal(held[industryBeans.id], undefined);
+    assert.equal(await apply(weatherFor(), held), held);
     const entry = (await apply(weatherFor()))[industryBeans.id];
     assert.equal(resolveSunFraction(entry, previewHour, new Date('2026-12-09T13:00:00Z')), 0.2);
+});
+
+test('a return after an hour keeps the pilot score until the new readings arrive', async () => {
+    const response = await run();
+    const result = readServerSkylinePilot(await response.json(), +now);
+    // useVenuesInBbox hands out the same rows until its new read finishes, although they are 70 minutes old by now.
+    const back = new Date(+now + 70 * 60_000);
+    const entry = withServerSkylinePilot(byId, result, back, { weather: weatherFor(), venuesById })[industryBeans.id];
+    assert.equal(markerScoreFromMicroclimate(readMicroclimate(entry, previewHour, back)), 100);
 });
 
 test('the endpoint fetches profiles once and returns only geometry', async t => {
