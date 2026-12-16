@@ -1,6 +1,6 @@
 # Wind map: short design
 
-16 Dec 2026 · waiting for Shannon's OK · nothing is built until then
+16 Dec 2026 · approved by Shannon the same day ("Build it") · plan: `docs/superpowers/plans/2026-12-16-wind-map.md`
 
 ## Why
 
@@ -74,21 +74,35 @@ Wind dots on venues, wind later today, and gusts (both are on the venue card). N
 - **Xweather allowance.** Five minutes with Rain or Wind on uses 150 map accesses. The free plan has 15,000 a month,
   about 100 uses across everyone, and then the maps pause. Fine for testing, not for launch.
 - **iPhone.** Not tested on one yet. On a laptop with basic built-in graphics the map ran at 60 frames a second with
-  the wind on, and zooming never paused for more than 50 ms, the same as without it. The library also draws fewer
-  streaks when a phone falls behind.
+  the wind on, and zooming never paused for more than 50 ms, the same as without it. A slower phone still draws every
+  streak: the library works out how far behind it is but never uses the answer.
 
 ## Left to the builder
 
 - Update `@xweather/mapsgl` from 1.9.4 to 1.11.0 first, then check the radar still works. Its release notes list fixes
-  for crashes and memory growth when animated layers are removed. Hide the layer when it's off; don't remove it.
+  for crashes and memory growth when animated layers are removed. Hide the layer when it's off. Take it out and put it
+  back only to bring it up to date or to recover from a failure.
 - Reuse the radar's controller. "Resume map" stays manual, with no automatic retries.
 - Starting values that looked right: density 32, size 2, speed factor 5, trail fade 0.99. The speed factor times the
-  wind should not exceed what 20 km/h gives.
+  wind should not exceed what 20 km/h gives. See "What the live checks changed" for density and speed.
+
+## What the live checks changed
+
+The look Shannon approved is the same. Checked on the live app with 1.11.0 and the real key, 16 Dec 2026:
+
+- **Density follows the zoom,** between 16 and 32. A fixed 32 covered 4% of the map at one zoom and 19% at another. The
+  approved picture was about 5%.
+- **Speed allows for sharp screens.** The library runs streaks 1.5 times faster on an iPhone than on the screen the
+  look was approved on, so the speed is scaled back to match.
+- **Wind and rain stay current.** Left alone, a layer keeps the weather from when it was switched on. Rain is brought
+  up to date after 10 minutes and wind after 30. The library's own refresh makes the streaks vanish, so the layer is
+  taken out and put back instead.
 
 ## Order of work
 
 1. Library update, with the radar checked on the preview.
 2. Claude: small tested functions for which layer is on, the fade, the speed limit and the key's words.
-3. Codex: the switches, the key and the map layer, from Claude's prompt.
+3. Claude connects the layer to the map, because Codex has no weather key and couldn't see it. Codex builds the
+   switches and the key, from Claude's prompt.
 4. Claude checks the preview at 320 and 390 px, by day and After Dark. Shannon checks an iPhone: smooth, not hot, and
    fine after switching apps.
