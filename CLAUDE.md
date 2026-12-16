@@ -117,9 +117,9 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
   tells phones to fetch `/api/skyline-pilot`. At runtime, `src/utils/skylinePilotEndpoint.js` reads
   `SUNSTAY_SKYLINE_PILOT` (Netlify Functions scope). Production serves the pilot only when the value
   is `"on"`. Deploy previews serve it unless the value is `"off"`.
-- `VITE_XWEATHER_KEY` — Xweather radar via `@xweather/mapsgl`, loaded with dynamic `import()` in VenueMap.
+- `VITE_XWEATHER_KEY` — Xweather rain radar and wind map via `@xweather/mapsgl`, loaded with dynamic `import()` in VenueMap.
   Holds `CLIENTID_CLIENTSECRET` (or `ID:SECRET`); `VITE_XWEATHER_ID` + `VITE_XWEATHER_SECRET` may be set
-  instead. Parsed by `src/utils/xweatherKey.js`; the radar is skipped when no id/secret pair is found.
+  instead. Parsed by `src/utils/xweatherKey.js`; both layers are skipped when no id/secret pair is found.
 - `VITE_OPENWEATHER_KEY` — OpenWeatherMap cloud tile layer on the map
 - `VITE_OPENAQ_API_KEY`, `VITE_OPENUV_API_KEY`, `VITE_TOMORROW_API_KEY` — optional detail-card data
 - Keyless: Open-Meteo forecast and air quality.

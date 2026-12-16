@@ -14,6 +14,14 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const attempt = act => { try { act(); } catch { /* The map may already be gone. */ } };
 
 /**
+ * Copies of the library whose streaks were drawn on a map that has since gone.
+ * The library keeps used streak buffers for later and would hand them to the
+ * next map, which can't draw them. So after a lost map the wind is arrows,
+ * which also asks less of a phone that has just run out of graphics memory.
+ */
+const streaksSpent = new WeakSet();
+
+/**
  * @param {object} options
  * @param {object} options.map the Mapbox map
  * @param {{ id: string, secret: string } | null} options.credentials
@@ -26,15 +34,18 @@ export function createWeatherLayerHost({
 }) {
     const layers = new Map(); // library id → { state, shown, retry, painted, parts, timer }
     let wanted = { layer: null };
+    let library = null;
     let controller = null;
+    let drewStreaks = false;
     let clockAt = 0; // the moment whose weather the layers show
     let setupFailed = false;
     let working = null;
     let reported = null;
+    let stopWaitingForMap = null;
     let disposed = false;
 
     const zoom = () => map.getZoom();
-    const specFor = want => weatherLayerSpec({ ...want, zoom: zoom(), pixelRatio });
+    const specFor = want => weatherLayerSpec({ ...want, still: want.still || streaksSpent.has(library), zoom: zoom(), pixelRatio });
     // Wind nobody can see isn't drawn: it would still redraw the map 60 times a second.
     const inSight = want => want.layer === 'rain' || (want.layer === 'wind' && !want.covered && windOpacity(zoom()) > 0);
 
@@ -61,11 +72,34 @@ export function createWeatherLayerHost({
         report(error);
     }
 
+    /**
+     * The library only starts on a map with nothing left to load. Made any
+     * earlier, it waits for a `load` event that has already been and gone.
+     */
+    function mapLoaded() {
+        if (map.isStyleLoaded()) return undefined;
+        return new Promise((resolve, reject) => {
+            const finish = end => {
+                clearTimeout(timer);
+                map.off('render', check);
+                stopWaitingForMap = null;
+                end();
+            };
+            const check = () => { if (map.isStyleLoaded()) finish(resolve); };
+            const timer = setTimeout(() => finish(() => reject(new Error('The map itself is still loading'))), readyTimeoutMs);
+            stopWaitingForMap = () => finish(resolve);
+            map.on('render', check);
+        });
+    }
+
     /** The one controller, built on first use and ready to take layers. */
     async function getReady() {
         if (!controller) {
-            const { MapboxMapController, Account } = await loadLibrary();
+            library = await loadLibrary();
             if (disposed || !wanted.layer) return;
+            await mapLoaded();
+            if (disposed || !wanted.layer) return;
+            const { MapboxMapController, Account } = library;
             controller = new MapboxMapController(map, { account: new Account(credentials.id, credentials.secret) });
             clockAt = now();
         }
@@ -80,6 +114,7 @@ export function createWeatherLayerHost({
     function forgetController() {
         const old = controller;
         controller = null;
+        if (drewStreaks) streaksSpent.add(library);
         forgetLayers();
         attempt(() => old?.dispose());
     }
@@ -121,6 +156,7 @@ export function createWeatherLayerHost({
         // `options` already carries the live paint, all but the fade.
         const layer = { state: 'loading', shown: true, retry: false, painted: { ...live, opacity: 1 }, parts: [], timer: null };
         layers.set(id, layer);
+        drewStreaks ||= id === 'wind-particles';
         const mine = act => () => { if (!disposed && layers.get(id) === layer) act(); };
         const trouble = reason => mine(() => { if (layer.state === 'loading') fail(layer, new Error(reason)); });
         layer.parts = [].concat(controller.addWeatherLayer(id, options) ?? []);
@@ -240,6 +276,7 @@ export function createWeatherLayerHost({
             disposed = true;
             attempt(() => map.off('zoom', onZoom));
             attempt(() => map.off('zoomend', onZoomEnd));
+            attempt(() => stopWaitingForMap?.());
             forgetController();
         },
     };

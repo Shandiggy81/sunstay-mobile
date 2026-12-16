@@ -16,59 +16,63 @@ function emitter() {
     };
 }
 
+class Account { constructor(id, secret) { Object.assign(this, { id, secret }); } }
+
 /**
  * A stand-in for the Xweather library that keeps what matters on the real one:
- * layers stay put when hidden, and moving the clock while a streaks layer
- * exists, shown or hidden, stops its streaks for good.
+ * - layers stay put when hidden;
+ * - moving the clock while a streaks layer exists, shown or hidden, stops its
+ *   streaks for good;
+ * - it never starts on a map that was still loading when it was made.
  */
-function setup({ zoom = 10, ready = true, credentials = { id: 'id', secret: 'secret' }, ...options } = {}) {
+class MapboxMapController {
+    constructor(map, { account }) {
+        const { library, controllers } = map.fake;
+        const events = emitter(), layers = new Map(), timeline = {
+            span: [new Date(START - DAY), new Date(START)], position: null,
+            get startDate() { return this.span[0]; }, set startDate(d) { this.span[0] = d; spoil(); },
+            get endDate() { return this.span[1]; }, set endDate(d) { this.span[1] = d; spoil(); },
+            goTo(position) { this.position = position; spoil(); },
+        };
+        const spoil = () => { for (const layer of layers.values()) if (layer.id === 'wind-particles') layer.spoiled = true; };
+        Object.assign(this, {
+            map, account, library, layers, timeline, isReady: library.ready && map.isStyleLoaded(), disposed: false, adds: [],
+            once: events.on, off: events.off,
+            becomeReady() { this.isReady = true; events.emit('load'); },
+        });
+        controllers.push(this);
+    }
+    addWeatherLayer(id, options) {
+        if (this.library.refusesLayers) throw new Error('Style is not done loading');
+        const layer = { id, options, visible: true, spoiled: false, paint: {}, source: emitter(), ...emitter(), setPaintProperty(path, value) { this.paint[path] = value; this.changes = (this.changes ?? 0) + 1; } };
+        this.layers.set(id, layer);
+        this.adds.push(id);
+        return layer;
+    }
+    removeWeatherLayer(id) { this.layers.delete(id); }
+    setWeatherLayerVisibility(id, visible) { this.layers.get(id).visible = visible; }
+    dispose() { this.disposed = true; this.layers.clear(); }
+}
+
+/** One map and its host. Pass `module` to give a second map the library a first one used. */
+function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id', secret: 'secret' }, module = { MapboxMapController, Account }, ...options } = {}) {
     const controllers = [], statuses = [], errors = [], clock = { now: START };
     const library = { ready, downloads: 0, fails: false, refusesLayers: false };
-    const map = { ...emitter(), zoom, getZoom: () => map.zoom };
-
-    class Account { constructor(id, secret) { Object.assign(this, { id, secret }); } }
-    class MapboxMapController {
-        constructor(onMap, { account }) {
-            const events = emitter(), layers = new Map(), timeline = {
-                span: [new Date(START - DAY), new Date(START)], position: null,
-                get startDate() { return this.span[0]; }, set startDate(d) { this.span[0] = d; spoil(); },
-                get endDate() { return this.span[1]; }, set endDate(d) { this.span[1] = d; spoil(); },
-                goTo(position) { this.position = position; spoil(); },
-            };
-            const spoil = () => { for (const layer of layers.values()) if (layer.id === 'wind-particles') layer.spoiled = true; };
-            Object.assign(this, {
-                map: onMap, account, layers, timeline, isReady: library.ready, disposed: false, adds: [],
-                once: events.on, off: events.off,
-                becomeReady() { this.isReady = true; events.emit('load'); },
-            });
-            controllers.push(this);
-        }
-        addWeatherLayer(id, options) {
-            if (library.refusesLayers) throw new Error('Style is not done loading');
-            const layer = { id, options, visible: true, spoiled: false, paint: {}, source: emitter(), ...emitter(), setPaintProperty(path, value) { this.paint[path] = value; this.changes = (this.changes ?? 0) + 1; } };
-            this.layers.set(id, layer);
-            this.adds.push(id);
-            return layer;
-        }
-        removeWeatherLayer(id) { this.layers.delete(id); }
-        setWeatherLayerVisibility(id, visible) { this.layers.get(id).visible = visible; }
-        dispose() { this.disposed = true; this.layers.clear(); }
-    }
-
+    const map = { ...emitter(), zoom, loaded, getZoom: () => map.zoom, isStyleLoaded: () => map.loaded, fake: { library, controllers } };
     const host = createWeatherLayerHost({
         map, credentials, pixelRatio: 2, now: () => clock.now, readyTimeoutMs: 25, loadTimeoutMs: 25, settleMs: 1,
         loadLibrary: async () => {
             library.downloads += 1;
             await library.arrives;
             if (library.fails) throw new Error('Failed to fetch dynamically imported module');
-            return { MapboxMapController, Account };
+            return module;
         },
         onStatus: (status, error) => { statuses.push(status); if (error) errors.push(error.message); },
         ...options,
     });
     const controller = () => controllers.at(-1);
     return {
-        host, map, library, controllers, controller, statuses, errors, clock,
+        host, map, module, library, controllers, controller, statuses, errors, clock,
         layer: id => controller()?.layers.get(id),
         onMap: () => [...(controller()?.layers.values() ?? [])].filter(l => l.visible && !l.spoiled).map(l => l.id),
         zoomTo(z) { map.zoom = z; map.emit('zoom'); },
@@ -418,4 +422,73 @@ test("zooming about doesn't put off the time limit", async () => {
     await t.zoomSettles(10.5);
     await pause(140);
     assert.equal(t.statuses.at(-1), 'failed');
+});
+
+test('asked for while the map is still loading, it waits for the map and then works', async () => {
+    const t = setup({ loaded: false });
+    const asked = t.host.set(rain);
+    await pause(5);
+    t.map.emit('render');
+    await pause(5);
+    assert.equal(t.controllers.length, 0, 'the library would never start on this map yet');
+    assert.deepEqual(t.statuses, ['loading']);
+    t.map.loaded = true;
+    t.map.emit('render');
+    await asked;
+    assert.deepEqual(t.onMap(), ['radar']);
+    assert.deepEqual(t.statuses, ['loading']);
+});
+
+test('switched off, or the map lost, while the map is still loading: nothing is built', async () => {
+    const off1 = setup({ loaded: false });
+    const asked = [rain, off].map(request => off1.host.set(request));
+    off1.map.loaded = true;
+    await pause(5);
+    off1.map.emit('render');
+    await Promise.all(asked);
+    const lost = setup({ loaded: false });
+    const waiting = lost.host.set(wind);
+    await pause(5);
+    lost.host.dispose();
+    lost.map.loaded = true;
+    lost.map.emit('render');
+    await waiting;
+    for (const t of [off1, lost]) {
+        assert.equal(t.controllers.length, 0);
+    }
+    assert.equal(lost.map.listening(), 0, 'no longer listening to the map');
+    assert.deepEqual(lost.statuses, ['loading']);
+});
+
+test('a map that never finishes loading reports failed, and turning it on again tries again', async () => {
+    const t = setup({ loaded: false });
+    await t.host.set(wind);
+    assert.deepEqual(t.statuses, ['loading', 'failed']);
+    assert.equal(t.controllers.length, 0);
+    t.map.loaded = true;
+    await t.host.set(off);
+    await t.host.set(wind);
+    assert.deepEqual(t.onMap(), ['wind-particles']);
+});
+
+test("once a map that drew streaks has gone, the next map's wind is arrows: the library can't draw streaks twice", async () => {
+    const first = setup();
+    await first.host.set(wind);
+    first.host.dispose();
+    const second = setup({ module: first.module });
+    await second.host.set(wind);
+    assert.deepEqual(second.onMap(), ['wind-dir']);
+    second.layer('wind-dir').emit('tile:load');
+    assert.deepEqual(second.statuses, ['loading', 'ready']);
+    await second.zoomSettles(13.4);
+    assert.deepEqual(second.onMap(), [], 'and they fade out with the zoom as streaks do');
+});
+
+test('a lost map that only ever showed rain leaves streaks to the next one', async () => {
+    const first = setup();
+    await first.host.set(rain);
+    first.host.dispose();
+    const second = setup({ module: first.module });
+    await second.host.set(wind);
+    assert.deepEqual(second.onMap(), ['wind-particles']);
 });

@@ -6,11 +6,12 @@
  * after teardown, and only a user action may enter resuming.
  *
  * Camera is restored with public `jumpTo` when the saved center, zoom,
- * bearing, and pitch are all finite. Comfort, cloud, and radar toggles,
- * plus the time-of-day slider, live in React state and are reapplied by
- * the existing map effects. In-flight camera animations and the Xweather
- * controller instance are dropped with the torn-down map and created again
- * on the next successful load.
+ * bearing, and pitch are all finite. Comfort, cloud, and rain radar
+ * toggles, plus the time-of-day slider, live in React state and are
+ * reapplied by the existing map effects. The moving wind map is turned off
+ * when the map is lost. In-flight camera animations and the Xweather layer
+ * host are dropped with the torn-down map and created again on the next
+ * successful load.
  */
 
 import { MAP_CONTEXT_LOSS_COOLDOWN_MS } from './mapGpuGuard.js';

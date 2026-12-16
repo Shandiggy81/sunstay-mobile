@@ -30,7 +30,9 @@ import ScoreRing from './components/common/ScoreRing.jsx';
 import HomeSheetMode from './components/HomeSheetMode.jsx';
 import HomeSheetSummary, { HomeDiscoveryInfo } from './components/HomeSheetSummary.jsx';
 import { mapCaptionProvenance } from './utils/microclimateProvenance.js';
-import { showHomeSunny } from './utils/homeChrome.js';
+import { homeMapCovered, showHomeSunny } from './utils/homeChrome.js';
+import { nextWeatherLayer } from './utils/weatherLayers.js';
+import { weatherLayerKey } from './utils/weatherLayerKey.js';
 import { useAfterDarkEvents } from './hooks/useAfterDarkEvents.js';
 import { afterDarkOrigin, resolveAfterDarkMode } from './utils/afterDarkHome.js';
 import MapVenuePreview from './components/MapVenuePreview';
@@ -772,8 +774,9 @@ const AppContent = () => {
     // Melbourne hourly forecast for that hour (the same one the Sun Forecast
     // tab uses). UV is safety info only.
     const { byId: rawMicroById, todMinutes: listTodMinutes, viewportBbox } = useMicroclimateState();
-    // Rain radar on the map, shared by the header switch and the map's layers menu.
-    const [radarOn, setRadarOn] = useState(false);
+    // The weather layer on the map: 'rain', 'wind' or null. Shared by the header and the map's layers menu.
+    const [weatherLayer, setWeatherLayer] = useState(null);
+    const [weatherLayerStatus, setWeatherLayerStatus] = useState('loading');
     const [homeModeChoice, setHomeModeChoice] = useState(() => {
         try { return sessionStorage.getItem('ss-home-sheet-mode'); } catch { return null; }
     });
@@ -1352,6 +1355,7 @@ const AppContent = () => {
     // not while a venue is merely selected on the map.
     const venueCardOpen = Boolean(selectedVenue) && !venueCardLowered;
     const sheetExpanded = mobileSheetState === 'expanded' && !venueCardOpen;
+    const weatherKey = weatherLayerKey({ layer: weatherLayer, status: weatherLayerStatus, weather, zoom: eventCamera?.zoom });
     useEffect(() => {
         if (!selectedVenue) setVenueSheetDragging(false);
     }, [selectedVenue]);
@@ -1418,7 +1422,7 @@ const AppContent = () => {
                     searchQuery={searchQuery} onSearchChange={setSearchQuery}
                     onSearchSubmit={() => { setPreviewVenue(null); if (isMobile) setMobileSheetState('expanded'); }}
                     venues={venues} onSuggestionSelect={handleVenueSelect}
-                    radarOn={radarOn} onRadarChange={setRadarOn}
+                    radarOn={weatherLayer === 'rain'} onRadarChange={() => setWeatherLayer(nextWeatherLayer(weatherLayer, 'rain'))}
                 />
 
                 <main className="ss-main relative flex min-h-0 w-full flex-1 overflow-hidden">
@@ -1540,8 +1544,11 @@ const AppContent = () => {
                                         searchedArea={areaBounds}
                                         onSearchArea={setAreaBounds}
                                         onCameraSettle={setEventCamera}
-                                        radarOn={radarOn}
-                                        onRadarChange={setRadarOn}
+                                        weatherLayer={weatherLayer}
+                                        onWeatherLayerChange={setWeatherLayer}
+                                        weatherLayerCovered={homeMapCovered({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded,
+                                            filtersOpen: mobileFilterOpen, reportOpen: reportId !== null, isMobile })}
+                                        onWeatherLayerStatus={setWeatherLayerStatus}
                                     />
                                 </Suspense>
                             </MapErrorBoundary>

@@ -63,7 +63,8 @@ the spot itself.
 8. **Reduced motion.** Phones set to reduce motion get still arrows instead.
 9. **It stops when the map is covered** by the list, a venue card or Filters, and starts again afterwards.
 10. **After "Resume map", Wind comes back off.** The app allows one resume per visit, and a second failure locks the
-    map. Wind is the only layer that draws non-stop, so leaving it off makes a second failure less likely.
+    map. Wind is the only layer that draws non-stop, so leaving it off makes a second failure less likely. Turned on
+    again after that, it shows the still arrows: the library can't draw streaks on a second map in the same visit.
 
 ## Not included
 
@@ -94,6 +95,9 @@ The look Shannon approved is the same. Checked on the live app with 1.11.0 and t
   approved picture was about 5%.
 - **Speed allows for sharp screens.** The library runs streaks 1.5 times faster on an iPhone than on the screen the
   look was approved on, so the speed is scaled back to match.
+- **Layers wait for the map.** The library never starts if the map is still loading when it's created, so a layer
+  tapped early stayed blank with no message. The live radar does this today on a slow connection. The app now waits
+  for the map first.
 - **Wind and rain stay current.** Left alone, a layer keeps the weather from when it was switched on. Rain is brought
   up to date after 10 minutes and wind after 30. The library's own refresh makes the streaks vanish, so the layer is
   taken out and put back instead.
