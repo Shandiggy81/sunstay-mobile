@@ -58,8 +58,16 @@ The CDN caches geometry for up to 60 seconds. Phones refresh it after an hour
 or at Melbourne midnight, whichever comes first. After a failed refresh they keep
 the day's geometry and retry in five minutes; a 404 drops it.
 
-Production should return 404 with `Cache-Control: no-store` and `{"status":"disabled"}`.
+With `SUNSTAY_SKYLINE_PILOT=on`, production should return HTTP 200 with
+`Cache-Control: no-store`, a `Cache-Status` header and no `Netlify-CDN-Cache-Control`
+header. Check that `venues` contains readings for `clue-2024-105929-383`, `dv-20`
+and `dv-22`.
 
 ```bash
-curl -s -D - https://sunstayglobal30.netlify.app/api/skyline-pilot
+curl -sS -D - https://sunstayglobal30.netlify.app/api/skyline-pilot
 ```
+
+To turn off the pilot in production, unset `SUNSTAY_SKYLINE_PILOT` or set it
+to anything other than `"on"`, then redeploy. The endpoint returns HTTP 404
+with `{"status":"disabled"}`. Phones fall back to the year-round score when
+they receive the 404.
