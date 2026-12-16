@@ -96,7 +96,7 @@ import { rowSunAxis, rowSunLine } from './utils/cafeRowSun.js';
 import { listRowSunLine } from './utils/listRowSunLine.js';
 import { venueRowLabel } from './utils/venueRowLabel.js';
 import { isHoverPointer, isKeyboardFocus, nextHighlightedVenueId, sameVenueId } from './utils/listMapPairing.js';
-import { ROW_SUN_FAILED, setCafeRowSunScrolling, useCafeRowSun, useMinuteNow } from './hooks/useCafeRowSun.js';
+import { ROW_SUN_FAILED, setCafeRowSunScrolling, useCafeRowSun, useMinuteNow, useScoreNow } from './hooks/useCafeRowSun.js';
 
 // Mapbox GL is ~450 KB gzipped. Loading the map as its own chunk lets the top
 // bar, sheet and list paint while it downloads, instead of the whole app
@@ -778,6 +778,7 @@ const AppContent = () => {
         try { return sessionStorage.getItem('ss-home-sheet-mode'); } catch { return null; }
     });
     const homeNow = useMinuteNow();
+    const scoreNow = useScoreNow();
     // Tonight follows the real Melbourne clock, independently of map preview time.
     const homeIsNight = useMemo(() => isNightAt(venueSunForecast({
         venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather, now: new Date(homeNow),
@@ -967,8 +968,9 @@ const AppContent = () => {
             byId: microById,
             todMinutes: listTodMinutes,
             calculateSunScore,
+            now: new Date(scoreNow),
         })), listCondition),
-        [staysActive, rankedStays, listVenues, calculateSunScore, previewMinutes, microById, listTodMinutes, listCondition]
+        [staysActive, rankedStays, listVenues, calculateSunScore, previewMinutes, microById, listTodMinutes, listCondition, scoreNow]
     );
     const resultIdentity = useMemo(() => venueResultIdentity(sortedVenues), [sortedVenues]);
     const [visibleVenueCount, setVisibleVenueCount] = useState(INITIAL_VISIBLE_VENUES);
@@ -1029,8 +1031,8 @@ const AppContent = () => {
 
     const matchingCount = listVenues.length;
     const homeSummary = useMemo(() => mapHomeSummary(listVenues.map(venue => venueDisplayScore(venue, {
-        byId: microById, todMinutes: listTodMinutes, calculateSunScore,
-    }))), [listVenues, microById, listTodMinutes, calculateSunScore]);
+        byId: microById, todMinutes: listTodMinutes, calculateSunScore, now: new Date(scoreNow),
+    }))), [listVenues, microById, listTodMinutes, calculateSunScore, scoreNow]);
     // A wet, cold or windy day says so (with the count of declared comfy
     // venues) instead of "0 in full sun". The clause and its icon are picked
     // together, so rain or night never sits beside a sun.

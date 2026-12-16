@@ -15,7 +15,7 @@ import { useMicroclimateActions, useMicroclimateState } from '../context/Microcl
 import { useWeather } from '../context/WeatherContext';
 import { usePartnerTools } from '../hooks/usePartnerTools.js';
 import { useVenueSunProfile } from '../hooks/useVenueSunProfile.js';
-import { freshMicroclimateEntry } from '../utils/microclimateProvenance.js';
+import { lookupMicroclimateEntry } from '../utils/microclimate.js';
 import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
 import { localTimeToSliderMinutes } from '../utils/todMinutes.js';
 import { ownerSwitchDefaults } from '../utils/venueFeaturePin.js';
@@ -183,7 +183,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
     const { todMinutes, byId } = useMicroclimateState();
     const { setTodMinutes } = useMicroclimateActions();
     const { horizon, geometryConfidence } = useVenueSunProfile(service ? venueId : null);
-    const microclimate = freshMicroclimateEntry(byId, venueId, now);
+    const microclimate = lookupMicroclimateEntry(byId, venueId);
     const day = useMemo(() => (service ? partnerDayModel({ venue: guestVenue, weather, weatherUnavailable: Boolean(weatherUnavailable || weatherError),
         microclimate, horizon, now, selectedMinutes: todMinutes }) : null),
     [service, guestVenue, weather, weatherUnavailable, weatherError, microclimate, horizon, now, todMinutes]);

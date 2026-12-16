@@ -3,6 +3,7 @@ import { runWhenIdle } from '../utils/idleJob.js';
 import { rowSunDay, rowSunKey } from '../utils/cafeRowSun.js';
 import { createRowSunQueue } from '../utils/rowSunQueue.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
+import { scoreInstant } from '../utils/scoreClock.js';
 
 /** The row could not get a sun day (bad position or horizon): show the usual row. */
 export const ROW_SUN_FAILED = Object.freeze({ failed: true });
@@ -89,10 +90,17 @@ function subscribeMinute(listener) {
     };
 }
 
+function readMinute() {
+    if (minuteTimer == null) minuteValue = currentMinute();
+    return minuteValue;
+}
+
 /** Epoch ms at the start of the current minute, shared by all subscribers. */
 export function useMinuteNow() {
-    return useSyncExternalStore(subscribeMinute, () => {
-        if (minuteTimer == null) minuteValue = currentMinute();
-        return minuteValue;
-    });
+    return useSyncExternalStore(subscribeMinute, readMinute);
+}
+
+/** Epoch ms every sun score on screen is worked out for (utils/scoreClock.js). */
+export function useScoreNow() {
+    return useSyncExternalStore(subscribeMinute, () => scoreInstant(readMinute()));
 }

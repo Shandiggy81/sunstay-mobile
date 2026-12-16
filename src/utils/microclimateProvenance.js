@@ -59,6 +59,28 @@ export function freshMicroclimateEntry(byId, venueId, now = Date.now()) {
     return entry && !isMicroclimateEntryStale(entry, now) ? entry : null;
 }
 
+/**
+ * Only the rows that are still fresh, by the same rule as freshMicroclimateEntry.
+ * The app hands these to every surface, so the list, pins and card drop a stale
+ * reading together. Returns `held`, or the `previous` result, when nothing
+ * changed, so a minute passing does not re-render anything by itself.
+ *
+ * @param {Record<string, object>|null|undefined} held every row read so far
+ * @param {Date|number} now
+ * @param {Record<string, object>|null} [previous] this function's last result
+ * @returns {Record<string, object>}
+ */
+export function freshMicroclimateRows(held, now, previous = null) {
+    const ids = Object.keys(held ?? {});
+    const fresh = ids.filter((id) => !isMicroclimateEntryStale(held[id], now));
+    if (held && fresh.length === ids.length) return held;
+    if (previous && Object.keys(previous).length === fresh.length
+        && fresh.every((id) => previous[id] === held[id])) return previous;
+    const rows = Object.create(null);
+    for (const id of fresh) rows[id] = held[id];
+    return rows;
+}
+
 /** Newest readable `weather_computed_at` across all held rows, in epoch ms, or null. */
 export function newestWeatherComputedAt(byId) {
     let newest = null;

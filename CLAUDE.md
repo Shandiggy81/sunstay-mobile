@@ -55,7 +55,11 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   and `MicroclimateContext`. No Redux/Zustand/React Query.
 - Venues: `useVenues` starts with `src/data/demoVenues.js` and replaces it with Supabase `venues`
   rows when the client is configured; on failure it keeps the demo data.
-  `MicroclimateContext` calls the `venues_in_bbox` RPC.
+  `MicroclimateContext` calls the `venues_in_bbox` RPC. `useVenuesInBbox` re-reads the whole map area every
+  20 minutes while the page is on screen, and on a return after 10 (`src/utils/bboxCoverage.js`).
+- Sun scores: the list, pins, card and chat must show the same number. The context's `byId` already holds
+  only fresh rows (under 60 minutes old), so look venues up in it and never add a freshness check in a
+  component. Pass `useScoreNow()` as the time, not `new Date()`. `heldById` keeps stale rows, for wording only.
 - `src/components/VenueCard.jsx` is wrapped in `VenueDetailErrorBoundary` and `ForecastErrorBoundary`,
   defers forecast fetching (`useDeferredForecastReady`), and calls the OpenAQ, Tomorrow.io and OpenUV hooks.
 

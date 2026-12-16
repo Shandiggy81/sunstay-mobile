@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     freshMicroclimateEntry,
+    freshMicroclimateRows,
     isMicroclimateEntryExpired,
     isMicroclimateEntryStale,
     MICROCLIMATE_MAX_AGE_MINUTES,
@@ -206,5 +207,42 @@ describe('mapCaptionProvenance', () => {
         assert.equal(caption([venue('off', false)], {}), null);
         assert.equal(mapCaptionProvenance({ venues: [venue('a')], bbox: null, microById: {}, now: NOW }), null);
         assert.equal(caption([venue('a'), venue('b')], {}, { weatherKind: null, weatherFetchedAt: null }), null);
+    });
+});
+
+describe('freshMicroclimateRows', () => {
+    const later = (min) => NOW + min * MIN;
+
+    it('hands back the same object while every row is fresh', () => {
+        const held = { a: row(), b: row({ computedMinAgo: 60 }) };
+        assert.equal(freshMicroclimateRows(held, NOW), held);
+    });
+
+    it('drops stale rows and rows with no update time', () => {
+        const held = { a: row(), b: row({ computedMinAgo: 61 }), c: row({ computedMinAgo: null }) };
+        assert.deepEqual(Object.keys(freshMicroclimateRows(held, NOW)), ['a']);
+    });
+
+    it('agrees with freshMicroclimateEntry row by row', () => {
+        const held = { a: row({ computedMinAgo: 5 }), b: row({ computedMinAgo: 40 }), c: row({ computedMinAgo: 80 }) };
+        for (const now of [NOW, later(15), later(25), later(56)]) {
+            const shown = freshMicroclimateRows(held, now);
+            for (const id of Object.keys(held)) assert.equal(shown[id] ?? null, freshMicroclimateEntry(held, id, now));
+        }
+    });
+
+    it('keeps its identity until a row is added, replaced or goes stale', () => {
+        const held = { a: row({ computedMinAgo: 10 }), b: row({ computedMinAgo: 61 }) };
+        const first = freshMicroclimateRows(held, NOW);
+        assert.equal(freshMicroclimateRows(held, later(1), first), first);
+        const gone = freshMicroclimateRows(held, later(51), first);
+        assert.notEqual(gone, first);
+        assert.deepEqual(Object.keys(gone), []);
+        const replaced = freshMicroclimateRows({ ...held, a: row({ computedMinAgo: 0 }) }, later(1), first);
+        assert.notEqual(replaced, first);
+    });
+
+    it('reads a missing payload as no rows', () => {
+        assert.deepEqual(Object.keys(freshMicroclimateRows(null, NOW)), []);
     });
 });
