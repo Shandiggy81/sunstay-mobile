@@ -63,7 +63,10 @@ the spot itself.
      south-west" doesn't fit beside Ask Sunny on a 390 px phone at 13.
    - Where there isn't room between the header and the sheet, such as an iPhone SE in Safari with a venue card open,
      the key steps aside first, then Ask Sunny, until there is. Today Ask Sunny sits on the search box and Filters
-     there and takes their taps. The header's menus open over both.
+     there and takes their taps. The header's menus open over both. On a phone on its side, both keep to the right of
+     the header.
+   - While the map is paused after a crash there's no key. The map's own message says what happened, and on a 320 px
+     phone the key would sit on its "Resume map" button.
 7. **Always the wind now.** The time control doesn't change it.
 8. **Reduced motion.** Phones set to reduce motion get still arrows instead.
 9. **It stops when the map is covered** by the list, a venue card or Filters, and starts again afterwards.

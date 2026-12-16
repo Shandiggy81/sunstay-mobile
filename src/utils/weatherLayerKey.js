@@ -34,7 +34,8 @@ function windView(weather, zoom) {
  *   `arrow` is where the wind is going, in degrees clockwise from north. `scale` asks for the rain colour bar.
  */
 export function weatherLayerKey({ layer, status, weather, zoom }) {
-    if (!layer) return null;
+    // A paused map has its own message, with the Resume map button in it.
+    if (!layer || status === 'paused') return null;
     const name = NAMES[layer];
     if (status === 'unavailable') return { ...BLANK, layer, state: 'problem', title: `${name} isn't available right now` };
     if (status === 'failed') return { ...BLANK, layer, state: 'problem', title: `${name} didn't load`, detail: 'Turn it off and on to try again.' };

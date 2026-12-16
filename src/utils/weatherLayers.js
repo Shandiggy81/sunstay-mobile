@@ -92,7 +92,8 @@ export function layerIsOld(layer, clockAt, now) {
 }
 
 /** What can honestly be said about the layer that's switched on. The map comes first: with no map there's no layer. */
-export function weatherLayerStatus({ mapError = false, mapLost = false, mapReady = false, host = null }) {
-    if (mapError || mapLost) return 'unavailable';
+export function weatherLayerStatus({ mapError = false, mapPaused = false, mapReady = false, host = null }) {
+    if (mapError) return 'unavailable';
+    if (mapPaused) return 'paused';
     return mapReady && host ? host : 'loading';
 }

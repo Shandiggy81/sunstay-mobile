@@ -65,6 +65,10 @@ test('rain is still drawn up close, so nothing asks you to zoom out', () => {
     assert.equal(key({ layer: 'rain', zoom: 16 }).detail, 'No colour means no rain.');
 });
 
+test("a paused map speaks for itself, so the key can't cover its Resume map button", () => {
+    for (const layer of ['rain', 'wind']) assert.equal(key({ layer, status: 'paused' }), null);
+});
+
 test('a failure says what to do', () => {
     const problem = { state: 'problem', arrow: null, scale: false };
     assert.deepEqual(key({ status: 'failed' }), { layer: 'wind', title: "Wind map didn't load", detail: 'Turn it off and on to try again.', ...problem });

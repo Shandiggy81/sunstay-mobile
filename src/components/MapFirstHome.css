@@ -49,9 +49,22 @@
 .ss-home-list-chips img { width: 22px; height: 22px; }
 .ss-home-list-chips .ss-explore-sort { background: #fffbeb; border-color: var(--color-gold-highlight); color: #78350f; }
 .ss-map-first-home .ss-home-list-chips button[aria-pressed=true] { background: #fef3c7; border-color: var(--color-gold-fill); }
-.ss-home-sunny-fab { position: absolute; right: var(--ss-gutter); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + var(--ss-space-4)); z-index: 41; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
+.ss-home-sunny-row { position: absolute; top: var(--home-header-bottom); right: var(--ss-gutter); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + var(--ss-space-4)); left: var(--ss-gutter); z-index: 40; container-type: size; display: flex; flex-flow: row-reverse wrap-reverse; align-content: flex-start; align-items: flex-start; gap: var(--ss-space-2); pointer-events: none; }
+.ss-weather-key-slot { flex: 1 1 0; min-width: 170px; }
+.ss-weather-key { width: fit-content; max-width: min(100%, calc(100cqw - 58px)); padding: var(--ss-space-2) var(--ss-space-3); border: 1px solid #ece6d9; border-radius: 16px; background: white; box-shadow: 0 6px 24px -8px rgb(15 23 42 / .35); color: var(--color-slate-600); font-size: var(--text-secondary); font-weight: 600; line-height: 1.35; }
+.ss-weather-key-title { display: flex; align-items: center; gap: 6px; color: #075985; font-weight: 800; }
+.ss-weather-key-title svg { flex-shrink: 0; fill: none; stroke: #0284c7; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ss-weather-key-detail { display: block; font-size: var(--text-caption); }
+.ss-weather-key-scale { display: flex; align-items: center; gap: var(--ss-space-2); color: var(--color-ink); font-weight: 700; }
+.ss-weather-key-scale i { flex: 1; min-width: 60px; height: 8px; border-radius: var(--radius-pill); background: linear-gradient(90deg, #8CF482, #49eb3a 12%, #114c00 38%, #e4c700 50%, #da0000 72%, #7a0009); }
+.ss-home-sunny-fab { flex-shrink: 0; pointer-events: auto; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
-.ss-map-first-home--preview .ss-home-sunny-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 246px); }
+.ss-map-first-home--preview .ss-home-sunny-row { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 246px); }
+/* Too little room between the header and the sheet: the key steps aside first, then Ask Sunny.
+   Beside Ask Sunny the key needs 70px, its tallest. Above it, on the narrowest phones, both need 116px. */
+@container (max-height: 69px) { .ss-weather-key-slot { display: none; } }
+@container (max-width: 323px) and (max-height: 115px) { .ss-weather-key-slot { display: none; } }
+@container (max-height: 55px) { .ss-home-sunny-fab { display: none; } }
 .ss-home-summary-copy:focus-visible, .ss-home-sunny-fab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-summary-row { flex-wrap: wrap; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-summary-copy { flex-basis: max-content; }
@@ -60,6 +73,10 @@
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-sheet-mode--compact button { flex: 0 0 auto; padding-inline: var(--ss-space-1); }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-sheet-mode--compact button[aria-pressed=true] { background: transparent; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-sheet-mode--compact button[aria-pressed=true]::before { background: var(--ad-volt); }
+/* From here the header is a panel on the left, so the row can use the full height beside it. */
+@media (min-width: 480px) { .ss-home-sunny-row { top: 0; } .ss-weather-key-slot { flex: 0 1 auto; } }
+/* A phone on its side has no room under that panel, so the row keeps to the right of it. */
+@media (min-width: 480px) and (max-height: 500px) { .ss-home-sunny-row { left: calc(358px + 2 * var(--ss-gutter)); } .ss-weather-key-slot { flex: 1 1 0; } }
 @media (max-width: 1023px) and (min-height: 701px) { .ss-map-first-home--after-dark .ss-mobile-sheet--after-dark { height: 64dvh; } }
 @media (max-width: 1023px) { .ss-map-first-home--list-open .ss-home-locate-layer, .ss-map-first-home--list-open .ss-map-layer-controls, .ss-map-first-home--list-open .mapboxgl-ctrl-top-right { visibility: hidden; } }
 /* On short phones, retain search while giving the existing date picker room. */
@@ -75,7 +92,7 @@
  /* Both sheets are portalled to body, outside the map-first app root. */
  body:has(.ss-map-first-home) > :is(.ss-filter-sheet, .ss-sunny-sheet) { right: auto; width: 390px; }
  .ss-map-first-home .ss-map-venue-preview { bottom: 16px; }
- .ss-home-sunny-fab { bottom: 24px; right: 80px; }
+ .ss-home-sunny-row { bottom: 24px; right: 80px; }
  .ss-sidebar > .ss-home-info-line { padding: 0 12px; flex-shrink: 0; }
  .ss-sidebar > .ss-home-moments { flex-shrink: 0; padding: 8px 12px; }
  /* The .ss-map-first-home prefix outranks ExploreHeader.css. */

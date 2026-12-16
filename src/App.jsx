@@ -31,8 +31,8 @@ import HomeSheetMode from './components/HomeSheetMode.jsx';
 import HomeSheetSummary, { HomeDiscoveryInfo } from './components/HomeSheetSummary.jsx';
 import { mapCaptionProvenance } from './utils/microclimateProvenance.js';
 import { homeMapCovered, showHomeSunny } from './utils/homeChrome.js';
-import { nextWeatherLayer } from './utils/weatherLayers.js';
 import { weatherLayerKey } from './utils/weatherLayerKey.js';
+import WeatherMapKey from './components/WeatherMapKey.jsx';
 import { useAfterDarkEvents } from './hooks/useAfterDarkEvents.js';
 import { afterDarkOrigin, resolveAfterDarkMode } from './utils/afterDarkHome.js';
 import MapVenuePreview from './components/MapVenuePreview';
@@ -1422,7 +1422,7 @@ const AppContent = () => {
                     searchQuery={searchQuery} onSearchChange={setSearchQuery}
                     onSearchSubmit={() => { setPreviewVenue(null); if (isMobile) setMobileSheetState('expanded'); }}
                     venues={venues} onSuggestionSelect={handleVenueSelect}
-                    radarOn={weatherLayer === 'rain'} onRadarChange={() => setWeatherLayer(nextWeatherLayer(weatherLayer, 'rain'))}
+                    weatherLayer={weatherLayer} onWeatherLayerChange={setWeatherLayer}
                 />
 
                 <main className="ss-main relative flex min-h-0 w-full flex-1 overflow-hidden">
@@ -1692,9 +1692,14 @@ const AppContent = () => {
                     </div>
                 )}
 
-                {showHomeSunny({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded, isMobile, filtersOpen: mobileFilterOpen }) && <button ref={sunnyTriggerRef} type="button" className="ss-home-sunny-fab" onClick={toggleChat} aria-label="Ask Sunny">
-                    <img src={mascotLogoImg} alt="" width={44} height={44} /><span>Ask Sunny</span>
-                </button>}
+                {showHomeSunny({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded, isMobile, filtersOpen: mobileFilterOpen }) && (
+                    <div className="ss-home-sunny-row">
+                        <button ref={sunnyTriggerRef} type="button" className="ss-home-sunny-fab" onClick={toggleChat} aria-label="Ask Sunny">
+                            <img src={mascotLogoImg} alt="" width={44} height={44} /><span>Ask Sunny</span>
+                        </button>
+                        <WeatherMapKey view={weatherKey} />
+                    </div>
+                )}
 
                 <AnimatePresence>
                     {sheetExpanded && (

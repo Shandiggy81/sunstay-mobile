@@ -93,7 +93,8 @@ test('rain is old after 10 minutes, wind after 30', () => {
 
 test('the status is honest about the map first', () => {
     assert.equal(weatherLayerStatus({ mapError: true, mapReady: true, host: 'ready' }), 'unavailable');
-    assert.equal(weatherLayerStatus({ mapLost: true, mapReady: true, host: 'ready' }), 'unavailable');
+    assert.equal(weatherLayerStatus({ mapPaused: true, mapReady: true, host: 'ready' }), 'paused');
+    assert.equal(weatherLayerStatus({ mapError: true, mapPaused: true, host: 'ready' }), 'unavailable');
     assert.equal(weatherLayerStatus({ mapReady: false, host: 'ready' }), 'loading');
     assert.equal(weatherLayerStatus({ mapReady: true, host: null }), 'loading');
     for (const host of ['loading', 'ready', 'failed', 'unavailable']) assert.equal(weatherLayerStatus({ mapReady: true, host }), host);

@@ -884,7 +884,7 @@ const VenueMap = forwardRef(({
     weatherLayer      = null,   // 'rain' | 'wind' | null: the Xweather layer that's on. App owns it.
     onWeatherLayerChange = null, // (next: 'rain' | 'wind' | null) => void
     weatherLayerCovered = false, // something hides the map, so moving wind can stop
-    onWeatherLayerStatus = null, // ('loading' | 'ready' | 'failed' | 'unavailable') => void, for the key
+    onWeatherLayerStatus = null, // ('loading' | 'ready' | 'failed' | 'paused' | 'unavailable') => void, for the key
 }, ref) => {
     const mapContainer     = useRef(null);
     const map              = useRef(null);
@@ -2174,8 +2174,8 @@ const VenueMap = forwardRef(({
 
     const layerStatus = weatherLayerStatus({
         mapError,
-        mapLost: recovery.phase === 'paused' || recovery.phase === 'resume-failed',
-        mapReady: mapLoaded && recovery.phase !== 'resuming',
+        mapPaused: webglLost,
+        mapReady: mapLoaded,
         host: weatherHostStatus,
     });
     useEffect(() => { onWeatherLayerStatus?.(layerStatus); }, [layerStatus, onWeatherLayerStatus]);

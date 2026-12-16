@@ -95,15 +95,22 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
 }
 
 // A browser's own bars take height: Safari leaves an iPhone SE about 375 by 553 and a 13 mini 375 by 629.
+// The last two are phones on their side, where the header is a panel on the left.
 test('on short screens Ask Sunny and the key step aside rather than cover the header', async ({ page }) => {
   await wind(page).tap();
+  // This build's key has one line. A real one has two, so this puts real words in it.
+  await key(page).evaluate(el => {
+    el.innerHTML = '<strong class="ss-weather-key-title">Light breeze now</strong><span class="ss-weather-key-detail">18 km/h from the south-west</span>';
+  });
   for (const { size: [width, height], card, shows } of [
     { size: [320, 454], card: false, shows: { sunny: true, key: false } },
     { size: [320, 568], card: true, shows: { sunny: false, key: false } },
     { size: [375, 553], card: true, shows: { sunny: false, key: false } },
     { size: [375, 553], card: false, shows: { sunny: true, key: true } },
-    { size: [375, 629], card: true, shows: { sunny: true, key: true } },
+    { size: [375, 629], card: true, shows: { sunny: true, key: false } },
     { size: [390, 664], card: true, shows: { sunny: true, key: true } },
+    { size: [667, 375], card: false, shows: { sunny: true, key: true } },
+    { size: [844, 390], card: false, shows: { sunny: true, key: true } },
   ]) {
     const where = `${width}x${height}${card ? ' with a venue card open' : ''}`;
     await page.setViewportSize({ width, height });
