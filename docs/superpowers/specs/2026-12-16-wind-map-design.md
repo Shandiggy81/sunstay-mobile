@@ -47,6 +47,7 @@ the spot itself.
    both turn the same pale blue, because gold means sun. The map's layers menu gets "Wind map" under "Rain radar".
    The two places share one setting, so they always agree. Both start off. The extra row pushed the top of that menu
    behind the header on a 13 mini, so on short phones it opens lower, and where it still doesn't fit it scrolls.
+   Left open there, it hides while a venue card is open. The layers button's name says how many are on, as its badge does.
 2. **One at a time.** Turning Wind on turns Rain off, and the other way round.
 3. **Streaks.** Long, thin and sparse, with fading tails. Short dashes looked like rain. They use the wind blues
    from the venue card, darker where it's stronger, and paler blues on the After Dark map.

@@ -2256,7 +2256,7 @@ const VenueMap = forwardRef(({
                         onClick={(e) => { e.stopPropagation(); setLayersOpen(open => !open); }}
                         className={`relative ${CONTROL_BUTTON} rounded-full border border-white/60 bg-white/90 text-slate-800 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.35)] active:bg-white`}
                         style={CONTROL_TOUCH_STYLE}
-                        aria-label="Map layers"
+                        aria-label={activeLayerCount > 0 ? `Map layers, ${activeLayerCount} on` : 'Map layers'}
                         aria-expanded={layersOpen}
                         aria-controls="map-layers-menu"
                     >

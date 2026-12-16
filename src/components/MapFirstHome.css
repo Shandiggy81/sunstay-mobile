@@ -12,6 +12,8 @@
 .ss-map-layer-controls #map-layers-menu { --menu-drop: 0px; pointer-events: auto; position: absolute; bottom: calc(-1 * var(--menu-drop)); right: 60px; max-height: calc(100dvh - var(--home-header-bottom) - var(--home-controls-bottom) - 52px + var(--menu-drop)); overflow-y: auto; }
 /* Short phones: start lower, beside both buttons. Not at 320px, where the key is there. */
 @media (min-width: 360px) and (max-width: 479px) and (max-height: 700px) { .ss-map-layer-controls #map-layers-menu { --menu-drop: 48px; } }
+/* A venue card lifts the layers button behind the header on these, with no room for a row, so a menu left open goes too. */
+@media (max-width: 479px) and (max-height: 674px) { .ss-map-first-home--preview #map-layers-menu { visibility: hidden; } }
 .ss-map-first-home .ss-map-search-area { top: calc(var(--home-header-bottom) + 8px); padding: 0 16px; pointer-events: none; }
 .ss-map-first-home .ss-map-search-area button { min-height: 44px; font-size: var(--text-caption); }
 .ss-map-first-home--list-open .ss-map-search-area { visibility: hidden; }
