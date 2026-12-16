@@ -2,7 +2,7 @@ import './VenueCard.css';
 import React, { useEffect, useId, useState } from 'react';
 import { PARTNER_PREVIEW_NOTE } from '../utils/partnerTools.js';
 import { formatHappyHourRange } from '../utils/happyHour.js';
-import { X, Share2, Heart, ChevronRight, Check, Armchair, Users, Flame, Umbrella, Accessibility, Clock, CalendarDays, Camera, Store, MapPin } from 'lucide-react';
+import { X, Share2, Heart, ChevronRight, Armchair, Accessibility, Clock, CalendarDays, Camera, Store, MapPin } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
 import VenueIcon from './common/VenueIcon';
 import LiveSunTimeline from './LiveSunTimeline';
@@ -163,8 +163,6 @@ export function HourByHour({ items, forecastLabel }) {
 }
 
 // ── 7. What this venue offers ───────────────────────────────
-const offeringIcons = { 'garden-table': Armchair, 'large-groups': Users, fireplace: Flame, heater: Flame, umbrella: Umbrella, wheelchair: Accessibility };
-
 export function VenueOfferingsList({ offerings, amenities = [] }) {
   const [showAll, setShowAll] = useState(false);
   // Key amenities can include facts not present in the longer offerings list.
@@ -174,10 +172,12 @@ export function VenueOfferingsList({ offerings, amenities = [] }) {
   return (
     <div>
       <ul>
-        {[...visible, ...extra].map(row => {
-          const Icon = offeringIcons[row.icon] ?? Check;
-          return <li key={row.key} className="ss-venue-fact"><Icon size={22} aria-hidden="true" /><span>{row.label}</span></li>;
-        })}
+        {[...visible, ...extra].map(row => (
+          <li key={row.key} className="ss-venue-fact">
+            <ClayIcon name={row.icon} size={32} />
+            <span>{row.label}</span>
+          </li>
+        ))}
       </ul>
       {offerings.length > OFFERINGS_PREVIEW ? <button type="button" onClick={() => setShowAll(v => !v)} aria-expanded={showAll} className="ss-venue-text-action ss-action ss-action--tertiary">
         {showAll ? 'Show fewer' : `Show all ${offerings.length} features`}
