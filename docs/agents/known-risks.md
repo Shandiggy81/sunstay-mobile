@@ -19,13 +19,20 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
 - Venue data lives in several files: the app uses Supabase with `src/data/demoVenues.js` as the
   fallback; `src/data/venues.js` and `src/data/seedVenues.js` are used only by `scripts/`.
 - Rain radar verified on production 2026-11-03 (#286): the Netlify Xweather key authenticates and
-  radar tiles load. VenueMap waits for the MapsGL controller (`whenControllerReady`,
-  `src/utils/mapsglReady.js`) before adding the layer. App owns `radarOn`, shared by the
-  header switch and the map's layers menu.
-- The Xweather `Account` matches the installed SDK (@xweather/mapsgl 1.9.4,
-  `constructor(id: string, secret: string, serverOverrides?)`): VenueMap calls
-  `new Account(id, secret)` with the pair from `parseXweatherCredentials`, and passes it to
-  `new MapboxMapController(map, { account })`.
+  radar tiles load. App owns `weatherLayer` ('rain', 'wind' or null), shared by the header switches
+  and the map's layers menu.
+- `src/utils/weatherLayerHost.js` is the only code that talks to the Xweather library
+  (@xweather/mapsgl 1.11.0). It builds one controller on first use, shows one layer at a time, and
+  reports loading, ready, failed or unavailable. It works around three traps in the library:
+  - Made while the map is still loading, the controller never starts. Wait for `map.isStyleLoaded()`.
+  - Moving `controller.timeline`, or calling `setRefreshInterval`, while a streaks layer exists, shown
+    or hidden, stops its streaks for good. Take every layer out first.
+  - Streaks can't be drawn on a second map in the same visit, so after a lost map wind is arrows.
+- Xweather bills by use: 150 accesses per five minutes with a layer on, and the free plan has 15,000
+  a month. That is about 100 five-minute looks, so launch needs a paid plan.
+- When Xweather refuses a request, the key says the layer didn't load after about 15 seconds, and the
+  library leaves one unhandled `[MapsGL] Request failed: <status>` per tap. Sentry records it. Don't
+  filter it out: it is the only sign that the allowance has run out.
 - Open-Meteo's free API is for non-commercial use only (https://open-meteo.com/en/terms). The app's
   forecast and air-quality calls and the `enrich-microclimate` job both use it keylessly; commercial
   use needs a paid Open-Meteo plan before launch.

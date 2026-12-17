@@ -14,3 +14,8 @@ export function homePreviewLabel({ minutes, now, weather }) {
 export function showHomeSunny({ chatOpen, venueOpen, sheetExpanded, filtersOpen, isMobile = true }) {
     return !chatOpen && !venueOpen && !(isMobile && sheetExpanded) && !filtersOpen;
 }
+
+/** On a phone each of these hides the map; on a laptop they sit beside it. A sun report fills any screen. */
+export function homeMapCovered({ chatOpen, venueOpen, sheetExpanded, filtersOpen, reportOpen, isMobile = true }) {
+    return Boolean(reportOpen || (isMobile && (chatOpen || venueOpen || sheetExpanded || filtersOpen)));
+}

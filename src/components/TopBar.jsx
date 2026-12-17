@@ -6,6 +6,7 @@ import { presentWind } from '../utils/presentWind';
 import { resolveFiltersControls } from '../utils/filtersControls';
 import { headerWeatherSummary, describeWind } from '../utils/headerWeatherSummary';
 import { weatherClayIcon } from '../utils/weatherClayIcon';
+import { nextWeatherLayer } from '../utils/weatherLayers.js';
 import ClayIcon from './common/ClayIcon.jsx';
 import VenueIcon from './common/VenueIcon';
 import { venueIcon } from '../utils/clayIcons';
@@ -22,8 +23,8 @@ const LOGO_H = 110;
 /** Floating map controls; all weather, search and Sunny behavior remains shared. */
 const suggestionType = venue => venueTypeLabel(venue?.typeLabel || venue?.vibe || '');
 
-// radarOn / onRadarChange: the rain radar switch, shared with the map's layers menu (App owns it).
-const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchChange, onSearchSubmit, venues = null, onSuggestionSelect, previewMinutes, now, hidden = false, radarOn = false, onRadarChange }) => {
+// weatherLayer / onWeatherLayerChange: the Rain and Wind switches, shared with the map's layers menu (App owns them).
+const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchChange, onSearchSubmit, venues = null, onSuggestionSelect, previewMinutes, now, hidden = false, weatherLayer = null, onWeatherLayerChange }) => {
     const [open, setOpen] = useState(false);
     const weatherButton = useRef(null), weatherPanel = useRef(null);
     // Type-ahead: venues by name, then suburbs (utils/searchSuggestions.js).
@@ -117,9 +118,14 @@ const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchCha
                         {summary.details.length > 0 && <>{' '}<span className="ss-home-weather-divider" /><ClayIcon name="windsock" size={22} />
                         <span className="ss-home-wind-copy"><strong>{describeWind(windView.speedKmh) ?? 'Wind unavailable'}</strong>{' '}<span>{windView.speedLabel ?? '–'}</span></span></>}
                     </button>
-                    <button type="button" role="switch" aria-checked={radarOn} className="ss-home-radar" onClick={() => onRadarChange?.(!radarOn)}>
-                        <ClayIcon name="rain" size={26} /><span>Rain radar</span><span className="ss-home-radar-track" aria-hidden="true"><span /></span>
-                    </button>
+                    <div className="ss-home-layers">
+                        {[['rain', 'Rain', 'Rain radar', 'rain'], ['wind', 'Wind', 'Wind map', 'windsock']].map(([id, label, name, icon]) => (
+                            <button key={id} type="button" role="switch" aria-checked={weatherLayer === id} aria-label={name} className="ss-home-layer"
+                                onClick={() => onWeatherLayerChange?.(nextWeatherLayer(weatherLayer, id))}>
+                                <ClayIcon name={icon} size={24} /><span>{label}</span>
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
             <div className="ss-home-search-row">

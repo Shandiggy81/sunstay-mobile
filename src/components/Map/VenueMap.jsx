@@ -18,7 +18,9 @@ import sunsetBadgeUrl from '../../assets/clay/cocktail.webp';
 import { areaPromptNeeded } from '../../utils/searchArea';
 import { filterRefitNeeded } from '../../utils/filterRefit';
 import { parseXweatherCredentials } from '../../utils/xweatherKey';
-import { whenControllerReady } from '../../utils/mapsglReady.js';
+import { createWeatherLayerHost } from '../../utils/weatherLayerHost.js';
+import { nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerStatus } from '../../utils/weatherLayers.js';
+import { presentWind } from '../../utils/presentWind.js';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import SunCalc from 'suncalc';
 import { sunLightFor } from '../../utils/mapSunLight';
@@ -42,7 +44,7 @@ import {
     localTimeToSliderMinutes,
     melbourneMinutesNow,
 } from '../../utils/todMinutes';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { syncExistingClusterMarker } from '../../utils/syncClusterMarkers';
 import { registerMapCamera } from '../../utils/mapCameraSettle';
 import {
@@ -469,9 +471,15 @@ const XWEATHER_CREDENTIALS = parseXweatherCredentials(
 
 let mapsGlModulePromise = null;
 function loadMapsGl() {
-    if (!mapsGlModulePromise) mapsGlModulePromise = import('@xweather/mapsgl');
+    // A failed download is forgotten, so the next try can work.
+    mapsGlModulePromise ??= import('@xweather/mapsgl').catch(error => {
+        mapsGlModulePromise = null;
+        throw error;
+    });
     return mapsGlModulePromise;
 }
+// Where the layers menu has to scroll, it opens at its end: Rain and Wind, at the top, are in the header too.
+const showMenuEnd = menu => menu?.scrollTo({ top: menu.scrollHeight, behavior: 'instant' });
 const CLOUD_SOURCE_ID = 'openweathermap-cloud';
 const CLOUD_LAYER_ID  = 'openweathermap-cloud-layer';
 
@@ -875,13 +883,14 @@ const VenueMap = forwardRef(({
     searchedArea      = null,   // bounds the list is narrowed to, or null
     onSearchArea      = null,   // (bounds) => void — "Search this area" pill
     onCameraSettle    = null,   // ({ lat, lng, zoom } | null) => void
-    radarOn           = null,   // controlled rain radar (header switch); null = the layers menu owns it
-    onRadarChange     = null,   // (on: boolean) => void
+    weatherLayer      = null,   // 'rain' | 'wind' | null: the Xweather layer that's on. App owns it.
+    onWeatherLayerChange = null, // (next: 'rain' | 'wind' | null) => void
+    weatherLayerCovered = false, // something hides the map, so moving wind can stop
+    onWeatherLayerStatus = null, // ('loading' | 'ready' | 'failed' | 'paused' | 'unavailable') => void, for the key
 }, ref) => {
     const mapContainer     = useRef(null);
     const map              = useRef(null);
-    const controllerRef    = useRef(null);
-    const radarLayerAddedRef = useRef(false);
+    const weatherHostRef   = useRef(null);
     const markersRef       = useRef({});
     const userMarkerRef    = useRef(null);
     const hasFlownToBounds = useRef(false);
@@ -905,15 +914,8 @@ const VenueMap = forwardRef(({
 
     const [comfortMapOn, setComfortMapOn] = useState(false);
     const [cloudOn,      setCloudOn]      = useState(false);
-    // Rain radar: controlled by App when it passes radarOn (the header switch and
-    // the layers menu then stay in step), otherwise local to the map.
-    const [radarLocal,   setRadarLocal]   = useState(false);
-    const showRadar = typeof radarOn === 'boolean' ? radarOn : radarLocal;
-    const setShowRadar = useCallback(next => {
-        const value = typeof next === 'function' ? next(showRadar) : Boolean(next);
-        if (typeof onRadarChange === 'function') onRadarChange(value);
-        else setRadarLocal(value);
-    }, [showRadar, onRadarChange]);
+    const [weatherHostStatus, setWeatherHostStatus] = useState(null);
+    const reducedMotion = useReducedMotion();
     const [layersOpen,   setLayersOpen]   = useState(false);
     const [areaPrompt,   setAreaPrompt]   = useState(null); // bounds to search, or null
 
@@ -924,6 +926,7 @@ const VenueMap = forwardRef(({
         || recovery.phase === 'resume-failed';
 
     const { weather, calculateSunstayScore, calculateSunScore, unavailable: weatherUnavailable } = useWeather();
+    const windKmh = presentWind(weather).speedKmh;
     const { setBbox } = useMicroclimateActions();
     // Reader: cached venues_in_bbox rows + slider minutes. Pin colour/size
     // use these fields (effective_sun, effective_wind, sun_hour_fraction)
@@ -1453,15 +1456,9 @@ const VenueMap = forwardRef(({
             markersRef.current = {};
             if (userMarkerRef.current) markers.push(userMarkerRef.current);
 
-            if (controllerRef.current) {
-                try {
-                    controllerRef.current.dispose();
-                } catch (err) {
-                    console.warn('Error disposing MapsGL controller:', err);
-                }
-            }
-            controllerRef.current = null;
-            radarLayerAddedRef.current = false;
+            weatherHostRef.current?.dispose();
+            weatherHostRef.current = null;
+            setWeatherHostStatus(null);
 
             // React 19 StrictMode can unmount this component before the style
             // finishes loading, and map.getLayer()/getSource() throw "Style is
@@ -2136,48 +2133,59 @@ const VenueMap = forwardRef(({
         };
     }, [selectedVenue]);
 
-    // ── Xweather radar visibility ───────────────────────────────────
+    // ── Xweather layers: rain radar and moving wind ─────────────────
+    // The host is built the first time a layer is turned on, so the library is
+    // only downloaded then. It belongs to this map and is disposed with it.
     useEffect(() => {
-        if (!mapLoaded || !map.current || recovery.phase === 'resuming') return undefined;
-        if (!showRadar && !controllerRef.current) return undefined;
+        if (!mapLoaded || !map.current || recovery.phase === 'resuming') return;
+        if (!weatherLayer && !weatherHostRef.current) return;
+        weatherHostRef.current ??= createWeatherLayerHost({
+            map: map.current,
+            credentials: XWEATHER_CREDENTIALS,
+            loadLibrary: loadMapsGl,
+            pixelRatio: window.devicePixelRatio,
+            onStatus: (status, error) => {
+                if (error) console.warn('[VenueMap] weather layer failed:', error.message);
+                if (status === 'unavailable') console.warn('[VenueMap] Rain radar and wind map need VITE_XWEATHER_KEY as ID_SECRET');
+                setWeatherHostStatus(status);
+            },
+        });
+        weatherHostRef.current.set({
+            layer: weatherLayer, night: nightMode, still: Boolean(reducedMotion), windKmh, covered: weatherLayerCovered,
+        });
+    }, [weatherLayer, nightMode, reducedMotion, windKmh, weatherLayerCovered,
+        mapLoaded, recovery.phase, recovery.generation, recovery.resumeAttempts]);
 
-        const instance = map.current;
-        let cancelled = false;
+    // A layer left on is brought up to date, and checked the moment someone comes back to the page.
+    useEffect(() => {
+        if (!weatherLayer) return undefined;
+        const check = () => { if (document.visibilityState === 'visible') weatherHostRef.current?.refreshIfOld(); };
+        const timer = setInterval(check, 60_000);
+        document.addEventListener('visibilitychange', check);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', check);
+        };
+    }, [weatherLayer]);
 
-        (async () => {
-            try {
-                if (showRadar && !controllerRef.current) {
-                    if (!XWEATHER_CREDENTIALS) {
-                        console.warn('[VenueMap] Rain radar needs VITE_XWEATHER_KEY as ID_SECRET');
-                        return;
-                    }
-                    const { MapboxMapController, Account } = await loadMapsGl();
-                    if (cancelled || map.current !== instance) return;
-                    controllerRef.current = new MapboxMapController(instance, {
-                        account: new Account(XWEATHER_CREDENTIALS.id, XWEATHER_CREDENTIALS.secret),
-                    });
-                }
-                if (!controllerRef.current || cancelled) return;
-                // The SDK finishes loading after construction; adding a layer before then throws.
-                const controller = await whenControllerReady(controllerRef.current);
-                if (cancelled || map.current !== instance || controllerRef.current !== controller) return;
-                if (showRadar && !radarLayerAddedRef.current) {
-                    controllerRef.current.addWeatherLayer('radar');
-                    radarLayerAddedRef.current = true;
-                }
-                if (radarLayerAddedRef.current) {
-                    controllerRef.current.setWeatherLayerVisibility('radar', showRadar);
-                }
-            } catch (e) {
-                console.warn('[VenueMap] Xweather radar visibility update failed:', e?.message);
-            }
-        })();
+    // Losing the map turns moving wind off, so it isn't running again straight after "Resume map".
+    // Only on the change to 'paused': someone who taps Wind after that means it.
+    useEffect(() => {
+        if (recovery.phase === 'paused' && weatherLayer) onWeatherLayerChange?.(weatherLayerAfterMapLoss(weatherLayer));
+    }, [recovery.phase]);
 
-        return () => { cancelled = true; };
-    }, [mapLoaded, showRadar, recovery.phase, recovery.generation, recovery.resumeAttempts]);
+    const layerStatus = weatherLayerStatus({
+        mapError,
+        mapPaused: webglLost,
+        mapReady: mapLoaded,
+        host: weatherHostStatus,
+    });
+    useEffect(() => { onWeatherLayerStatus?.(layerStatus); }, [layerStatus, onWeatherLayerStatus]);
 
+    const toggleWeatherLayer = id => onWeatherLayerChange?.(nextWeatherLayer(weatherLayer, id));
     const layerOptions = [
-        { id: 'radar', icon: 'rain', label: 'Rain radar', on: showRadar, disabled: false, toggle: () => setShowRadar(on => !on) },
+        { id: 'radar', icon: 'rain', label: 'Rain radar', on: weatherLayer === 'rain', disabled: false, toggle: () => toggleWeatherLayer('rain') },
+        { id: 'wind', icon: 'windsock', label: 'Wind map', on: weatherLayer === 'wind', disabled: false, toggle: () => toggleWeatherLayer('wind') },
         { id: 'comfort', icon: 'thermometer', label: 'Comfort heatmap', on: comfortMapOn, disabled: !mapLoaded, toggle: () => setComfortMapOn(on => !on) },
         ...(WEATHER_API_KEY
             ? [{ id: 'cloud', icon: 'cloud', label: 'Cloud cover', on: cloudOn, disabled: !mapLoaded, toggle: () => setCloudOn(on => !on) }]
@@ -2248,7 +2256,7 @@ const VenueMap = forwardRef(({
                         onClick={(e) => { e.stopPropagation(); setLayersOpen(open => !open); }}
                         className={`relative ${CONTROL_BUTTON} rounded-full border border-white/60 bg-white/90 text-slate-800 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.35)] active:bg-white`}
                         style={CONTROL_TOUCH_STYLE}
-                        aria-label="Map layers"
+                        aria-label={activeLayerCount > 0 ? `Map layers, ${activeLayerCount} on` : 'Map layers'}
                         aria-expanded={layersOpen}
                         aria-controls="map-layers-menu"
                     >
@@ -2261,6 +2269,7 @@ const VenueMap = forwardRef(({
                     </button>
                     {layersOpen ? (
                         <div
+                            ref={showMenuEnd}
                             id="map-layers-menu"
                             role="group"
                             aria-label="Map layers"
