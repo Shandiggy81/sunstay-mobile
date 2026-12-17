@@ -8,7 +8,7 @@
  * next falls due for an update.
  */
 import { whenControllerReady } from './mapsglReady.js';
-import { layerIsOld, weatherLayerSpec, windOpacity } from './weatherLayers.js';
+import { fastestWindKmh, layerIsOld, weatherLayerSpec, windOpacity, windSamplePoints } from './weatherLayers.js';
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const attempt = act => { try { act(); } catch { /* The map may already be gone. */ } };
@@ -38,6 +38,7 @@ export function createWeatherLayerHost({
     let controller = null;
     let drewStreaks = false;
     let clockAt = 0; // the moment whose weather the layers show
+    let windOnScreenKmh = null; // the fastest wind in the data on screen, which sets how fast the streaks go
     let setupFailed = false;
     let working = null;
     let reported = null;
@@ -45,7 +46,9 @@ export function createWeatherLayerHost({
     let disposed = false;
 
     const zoom = () => map.getZoom();
-    const specFor = want => weatherLayerSpec({ ...want, still: want.still || streaksSpent.has(library), zoom: zoom(), pixelRatio });
+    const specFor = want => weatherLayerSpec({
+        ...want, windKmh: windOnScreenKmh ?? want.windKmh, still: want.still || streaksSpent.has(library), zoom: zoom(), pixelRatio,
+    });
     // Wind nobody can see isn't drawn: it would still redraw the map 60 times a second.
     const inSight = want => want.layer === 'rain' || (want.layer === 'wind' && !want.covered && windOpacity(zoom()) > 0);
 
@@ -152,6 +155,28 @@ export function createWeatherLayerHost({
         }
     }
 
+    /**
+     * Streaks move at the speed of the wind data under them, which can run well
+     * ahead of the header's reading: on 17 Dec 2026 the wind on screen reached
+     * 29 km/h while the header said 16, and the fastest streaks broke into dots.
+     * So their speed goes by the fastest wind in that data on screen, read when
+     * it arrives and whenever the map comes to rest.
+     */
+    function readWind() {
+        if (disposed) return;
+        const spec = specFor(wanted), layer = layers.get(spec.id);
+        if (spec.id !== 'wind-particles' || !layer?.shown) return;
+        let kmh = null;
+        attempt(() => {
+            const b = map.getBounds();
+            const points = windSamplePoints({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+            kmh = fastestWindKmh(points.map(at => controller.query(at)));
+        });
+        if (kmh === null || kmh === windOnScreenKmh) return;
+        windOnScreenKmh = kmh;
+        attempt(() => paint(layer, specFor(wanted).live));
+    }
+
     function add({ id, options, live }) {
         // `options` already carries the live paint, all but the fade.
         const layer = { state: 'loading', shown: true, retry: false, painted: { ...live, opacity: 1 }, parts: [], timer: null };
@@ -166,6 +191,7 @@ export function createWeatherLayerHost({
                 stopWaiting(layer);
                 layer.state = 'ready';
                 report();
+                readWind();
             }));
             part.on('tile:error', trouble(`${id}: the map data was refused`));
             part.source?.on?.('metadata:error', trouble(`${id}: the list of map times was refused`));
@@ -248,6 +274,7 @@ export function createWeatherLayerHost({
 
     map.on('zoom', onZoom);
     map.on('zoomend', onZoomEnd);
+    map.on('moveend', readWind);
 
     return {
         /** What should be on the map now: { layer, night, still, windKmh, covered }. Resolves once it is. */
@@ -276,6 +303,7 @@ export function createWeatherLayerHost({
             disposed = true;
             attempt(() => map.off('zoom', onZoom));
             attempt(() => map.off('zoomend', onZoomEnd));
+            attempt(() => map.off('moveend', readWind));
             attempt(() => stopWaitingForMap?.());
             forgetController();
         },

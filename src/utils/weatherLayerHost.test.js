@@ -52,6 +52,8 @@ class MapboxMapController {
         return layer;
     }
     removeWeatherLayer(id) { this.layers.delete(id); }
+    /** The wind data at a point, as the real library answers: `{ [layer]: { value (m/s), angle, nodata } }`. */
+    query(coord) { this.queries = (this.queries ?? 0) + 1; return this.library.windAt?.(coord); }
     setWeatherLayerVisibility(id, visible) { this.layers.get(id).visible = visible; }
     dispose() { this.disposed = true; this.layers.clear(); }
 }
@@ -64,7 +66,11 @@ afterEach(() => { for (const host of hosts.splice(0)) host.dispose(); });
 function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id', secret: 'secret' }, module = { MapboxMapController, Account }, ...options } = {}) {
     const controllers = [], statuses = [], errors = [], clock = { now: START };
     const library = { ready, downloads: 0, fails: false, refusesLayers: false };
-    const map = { ...emitter(), zoom, loaded, getZoom: () => map.zoom, isStyleLoaded: () => map.loaded, fake: { library, controllers } };
+    const map = {
+        ...emitter(), zoom, loaded, getZoom: () => map.zoom, isStyleLoaded: () => map.loaded, fake: { library, controllers },
+        bounds: { west: 144.85, south: -37.98, east: 145.1, north: -37.68 },
+        getBounds: () => ({ getWest: () => map.bounds.west, getSouth: () => map.bounds.south, getEast: () => map.bounds.east, getNorth: () => map.bounds.north }),
+    };
     const host = createWeatherLayerHost({
         map, credentials, pixelRatio: 2, now: () => clock.now, readyTimeoutMs: 10_000, loadTimeoutMs: 10_000, settleMs: 1,
         loadLibrary: async () => {
@@ -83,7 +89,8 @@ function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id
         layer: id => controller()?.layers.get(id),
         onMap: () => [...(controller()?.layers.values() ?? [])].filter(l => l.visible && !l.spoiled).map(l => l.id),
         zoomTo(z) { map.zoom = z; map.emit('zoom'); },
-        zoomSettles(z) { map.zoom = z; map.emit('zoom'); map.emit('zoomend'); return pause(5); },
+        zoomSettles(z) { map.zoom = z; map.emit('zoom'); map.emit('zoomend'); map.emit('moveend'); return pause(5); },
+        moveTo(bounds) { map.bounds = bounds; map.emit('moveend'); },
     };
 }
 
@@ -384,8 +391,62 @@ test('After Dark and a new wind speed change a live layer without adding it agai
     await t.host.set({ ...wind, night: true });
     assert.equal(streaks.paint['sample.colorscale.stops'][1], '#bae6fd');
     await t.host.set({ ...wind, night: true, windKmh: 40 });
-    assert.equal(streaks.paint['particle.speedFactor'], 2.5);
+    assert.equal(streaks.paint['particle.speedFactor'], 2.25, 'with no wind data to read, the header sets the speed');
     assert.deepEqual(t.controller().adds, ['wind-particles']);
+});
+
+// 7.4 m/s is 26.6 km/h, so 27 rounded up, along the top of the screen; 4 m/s everywhere else.
+const windyNorth = ({ lat }) => ({ 'conditions.wind_speed.particle': { value: lat > -37.75 ? 7.4 : 4, angle: 3.6, nodata: false } });
+
+test("streaks keep to the speed the fastest wind on screen allows, read from the wind data as it arrives, not the header's", async () => {
+    const t = setup();
+    t.library.windAt = windyNorth;
+    await t.host.set({ ...wind, windKmh: 16 });
+    const streaks = t.layer('wind-particles');
+    assert.equal(streaks.options.paint.particle.speedFactor, 5, 'until the data arrives, the header: 16 km/h is under the hold');
+    streaks.emit('tile:load');
+    const fastest = 27 * streaks.paint['particle.speedFactor'];
+    assert.ok(Math.abs(fastest - 18 * 5) < 1e-9, `the fastest streak moves as 18 km/h at full speed would, not ${fastest / 5}`);
+    assert.deepEqual(t.controller().adds, ['wind-particles'], 'the same layer, its speed changed');
+});
+
+test('moving the map reads the wind data again, and the same answer sends nothing', async () => {
+    const t = setup();
+    t.library.windAt = windyNorth;
+    await t.host.set({ ...wind, windKmh: 16 });
+    const streaks = t.layer('wind-particles');
+    streaks.emit('tile:load');
+    const changes = streaks.changes;
+    t.moveTo({ west: 144.86, south: -37.99, east: 145.11, north: -37.69 });
+    assert.equal(streaks.changes, changes, 'still 27 km/h at the fastest');
+    t.library.windAt = () => ({ 'conditions.wind_speed.particle': { value: 4, angle: 3.6, nodata: false } });
+    t.moveTo({ west: 144.85, south: -38.3, east: 145.1, north: -38 });
+    assert.equal(streaks.paint['particle.speedFactor'], 5, 'out of the wind: full speed again');
+});
+
+test("wind data that can't be read leaves the header in charge, and nothing is reported", async () => {
+    const t = setup();
+    t.library.windAt = () => { throw new Error('no data here'); };
+    await t.host.set({ ...wind, windKmh: 40 });
+    const streaks = t.layer('wind-particles');
+    streaks.emit('tile:load');
+    t.moveTo({ west: 144.86, south: -37.99, east: 145.11, north: -37.69 });
+    assert.equal(streaks.options.paint.particle.speedFactor, 2.25);
+    assert.equal('particle.speedFactor' in streaks.paint, false, 'nothing to correct');
+    assert.deepEqual(t.statuses, ['loading', 'ready']);
+    assert.deepEqual(t.errors, []);
+});
+
+test("rain and the reduced-motion arrows don't read the wind data", async () => {
+    const t = setup();
+    t.library.windAt = windyNorth;
+    await t.host.set(rain);
+    t.layer('radar').emit('tile:load');
+    t.moveTo({ west: 144.86, south: -37.99, east: 145.11, north: -37.69 });
+    await t.host.set({ ...wind, still: true });
+    t.layer('wind-dir').emit('tile:load');
+    t.moveTo({ west: 144.85, south: -37.98, east: 145.1, north: -37.68 });
+    assert.equal(t.controller().queries, undefined);
 });
 
 test('reduced motion swaps streaks for arrows', async () => {

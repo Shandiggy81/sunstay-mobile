@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    layerIsOld, nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerSpec, weatherLayerStatus,
-    windDensity, windOpacity, windSpeedFactor,
+    fastestWindKmh, layerIsOld, nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerSpec, weatherLayerStatus,
+    windDensity, windOpacity, windSamplePoints, windSpeedFactor,
 } from './weatherLayers.js';
 
 const MINUTE = 60_000;
@@ -42,12 +42,33 @@ test('density evens out the streaks across a zoom step', () => {
     assert.equal(windDensity(undefined), 32);
 });
 
-test('speed holds at what 20 km/h gives', () => {
+test('speed holds once the fastest wind on screen passes 18 km/h', () => {
     assert.equal(windSpeedFactor(9, 2), 5);
-    assert.equal(windSpeedFactor(20, 2), 5);
-    assert.equal(windSpeedFactor(40, 2), 2.5);
-    assert.equal(windSpeedFactor(50, 2), 2);
+    assert.equal(windSpeedFactor(18, 2), 5);
+    assert.equal(windSpeedFactor(36, 2), 2.5);
+    assert.equal(windSpeedFactor(45, 2), 2);
     assert.equal(windSpeedFactor(null, 2), 5, 'no reading: the everyday speed');
+    // On 17 Dec 2026 the wind on screen ran to 29 km/h while the header said 16, and the fastest streaks broke into dots.
+    assert.ok(Math.abs(29 * windSpeedFactor(29, 2) - 18 * 5) < 1e-9, 'the fastest streak keeps to the approved calm look');
+});
+
+const near = (a, b) => Math.abs(a.lat - b.lat) < 1e-9 && Math.abs(a.lon - b.lon) < 1e-9;
+
+test('the wind data is read across the whole map on screen, edges included', () => {
+    const points = windSamplePoints({ west: 144.9, south: -38, east: 145.1, north: -37.6 });
+    assert.equal(points.length, 81);
+    const corners = [{ lat: -38, lon: 144.9 }, { lat: -38, lon: 145.1 }, { lat: -37.6, lon: 144.9 }, { lat: -37.6, lon: 145.1 }];
+    for (const corner of corners) assert.ok(points.some(p => near(p, corner)), JSON.stringify(corner));
+    assert.ok(points.some(p => near(p, { lat: -37.8, lon: 145 })), 'the middle');
+    for (const p of points) assert.ok(p.lat > -38.000001 && p.lat < -37.599999 && p.lon > 144.899999 && p.lon < 145.100001);
+});
+
+test("the fastest wind in the library's answers, in whole km/h rounded up", () => {
+    const at = (value, nodata = false) => ({ 'conditions.wind_speed.particle': { value, angle: 3.6, nodata } });
+    assert.equal(fastestWindKmh([at(4.56), at(7.94), at(5.92)]), 29, '7.94 m/s is 28.6 km/h');
+    assert.equal(fastestWindKmh([at(5), at(30, true), {}, undefined, at(NaN)]), 18, 'gaps in the data are skipped');
+    assert.equal(fastestWindKmh([{}, undefined, null, at(9, true)]), null, 'nothing to go on');
+    assert.equal(fastestWindKmh([]), null);
 });
 
 test("a sharper screen doesn't run faster", () => {
