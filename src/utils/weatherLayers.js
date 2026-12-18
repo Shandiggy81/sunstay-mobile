@@ -40,17 +40,46 @@ export function windDensity(zoom) {
 }
 
 const STREAK_SPEED = 5;
-const STEADY_FROM_KMH = 20;
+const STEADY_FROM_KMH = 18;
 
 /**
- * Streaks speed up with the wind to about 20 km/h, then hold: any faster and
- * the lines break into dots. The library also multiplies the speed by half the
- * screen's pixel ratio, which would run an iPhone 1.5 times too fast.
+ * Each streak moves at the speed of the wind data under it, times this factor.
+ * Streaks speed up with the wind until the fastest wind on screen passes
+ * 18 km/h, then hold, which is as fast as the fastest streaks in the approved
+ * calm look went: any faster and the fastest lines break into dots. The library
+ * also multiplies the speed by half the screen's pixel ratio, which would run
+ * an iPhone 1.5 times too fast.
+ * @param {number | null} kmh the fastest wind on screen; the header's reading until the wind data arrives
  */
 export function windSpeedFactor(kmh, pixelRatio) {
     const ratio = pixelRatio > 0 ? pixelRatio : 2;
     const factor = kmh > STEADY_FROM_KMH ? STREAK_SPEED * STEADY_FROM_KMH / kmh : STREAK_SPEED;
     return factor * 2 / ratio;
+}
+
+/** Where to read the wind data: a 9 by 9 grid over the map on screen, edges included. */
+export function windSamplePoints({ west, south, east, north }) {
+    const points = [];
+    for (let i = 0; i <= 8; i++) {
+        for (let j = 0; j <= 8; j++) points.push({ lat: south + (north - south) * j / 8, lon: west + (east - west) * i / 8 });
+    }
+    return points;
+}
+
+/**
+ * The fastest wind in the library's answers at those points, in whole km/h
+ * rounded up, or null with nothing to go on. Each answer maps a layer to
+ * `{ value, angle, nodata }`, where the value is the speed in metres per second.
+ */
+export function fastestWindKmh(answers) {
+    let fastest = null;
+    for (const answer of answers) {
+        for (const reading of Object.values(answer ?? {})) {
+            if (reading?.nodata || !Number.isFinite(reading?.value)) continue;
+            fastest = Math.max(fastest ?? 0, Math.ceil(Math.round(reading.value * 36) / 10));
+        }
+    }
+    return fastest;
 }
 
 // Metres per second to colour: the wind blues of the venue card, darker where

@@ -113,6 +113,11 @@ The look Shannon approved is the same. Checked on the live app with 1.11.0 and t
 - **Wind and rain stay current.** Left alone, a layer keeps the weather from when it was switched on. Rain is brought
   up to date after 10 minutes and wind after 30. The library's own refresh makes the streaks vanish, so the layer is
   taken out and put back instead.
+- **Speed follows the wind data on screen** (17 Dec 2026). The header's reading comes from another forecast. That
+  night it said 16 km/h while the wind data on screen ran to 29, so the fastest streaks broke into dots. The speed now
+  goes by the fastest wind in the data on screen, read when it arrives and whenever the map comes to rest. It holds
+  from 18 km/h, as fast as the approved calm look's fastest streaks went. With no data to read, the header's reading
+  is used, as before.
 
 ## Order of work
 
