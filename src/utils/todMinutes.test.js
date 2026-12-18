@@ -7,7 +7,9 @@ import {
     describeSliderTime,
     localTimeToSliderMinutes,
     melbourneMinutesNow,
+    skyMinutes,
 } from './todMinutes.js';
+import { MELBOURNE_CBD, isNightAt, venueSunForecast } from './venueSun.js';
 
 describe('localTimeToSliderMinutes', () => {
     it('maps Australia/Melbourne wall-clock hours onto minutes-from-midnight', () => {
@@ -66,5 +68,38 @@ describe('melbourneMinutesNow', () => {
     it('reads Melbourne wall-clock time without clamping to the slider', () => {
         // 2026-10-10T17:30Z is 04:30 AEDT on 11 Oct.
         assert.equal(melbourneMinutesNow(new Date('2026-10-10T17:30:00Z')), 4 * 60 + 30);
+    });
+});
+
+describe('skyMinutes', () => {
+    it('is the real time while the slider sits on Now, past either end of the slider', () => {
+        assert.equal(skyMinutes(TOD_DAY_END_MIN, 21 * 60 + 34), 21 * 60 + 34);
+        assert.equal(skyMinutes(TOD_DAY_START_MIN, 5 * 60 + 30), 5 * 60 + 30);
+        assert.equal(skyMinutes(10 * 60 + 15, 10 * 60 + 17), 10 * 60 + 17);
+    });
+
+    it('is the chosen time once the slider has moved', () => {
+        assert.equal(skyMinutes(15 * 60, 21 * 60 + 34), 15 * 60);
+        // 8 pm picked in the afternoon is a preview of 8 pm, not "Now".
+        assert.equal(skyMinutes(TOD_DAY_END_MIN, 15 * 60), TOD_DAY_END_MIN);
+    });
+
+    it('is the real time before any time is published, as when the map has not loaded', () => {
+        assert.equal(skyMinutes(null, 21 * 60 + 34), 21 * 60 + 34);
+        assert.equal(skyMinutes(undefined, 10 * 60), 10 * 60);
+    });
+
+    it('calls a December evening night once the sun is down, though the slider stops at 8 pm', () => {
+        // 18 Dec 2026 in Melbourne (AEDT, UTC+11): sunset is about 8:40 pm.
+        const nightAt = (utc) => {
+            const now = new Date(utc);
+            const slider = localTimeToSliderMinutes(now);
+            return isNightAt(venueSunForecast({ venue: MELBOURNE_CBD, weather: null, now }), skyMinutes(slider, melbourneMinutesNow(now)));
+        };
+        assert.equal(nightAt('2026-12-18T09:30:00Z'), false); // 8:30 pm
+        assert.equal(nightAt('2026-12-18T09:50:00Z'), true);  // 8:50 pm
+        assert.equal(nightAt('2026-12-18T10:34:00Z'), true);  // 9:34 pm
+        assert.equal(nightAt('2026-12-17T18:30:00Z'), true);  // 5:30 am, before sunrise
+        assert.equal(nightAt('2026-12-17T19:00:00Z'), false); // 6:00 am
     });
 });

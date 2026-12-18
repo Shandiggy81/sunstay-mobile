@@ -18,7 +18,7 @@ import { venueTypeLabel } from './utils/venueTypeLabel';
 import { filterChoiceKey } from './utils/filterRefit';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from './utils/balconySunEngine';
 import { miniStrip, outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
-import { localTimeToSliderMinutes } from './utils/todMinutes.js';
+import { localTimeToSliderMinutes, melbourneMinutesNow, skyMinutes } from './utils/todMinutes.js';
 import OutsideMiniStrip from './components/OutsideMiniStrip.jsx';
 import { activeSunMoments, createSunMomentsJob, isSunMomentFilter, sameSunMomentInputs, SUN_MOMENT_FILTERS, sunMomentEmptyState, sunMomentsByVenue, venueMatchesSunMoments } from './utils/sunMomentFilters';
 import { runWhenIdle } from './utils/idleJob';
@@ -249,9 +249,12 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         : weather;
     // Same sheltered feels-like and sun forecast as the venue card.
     const feelsLike = venueFeelsLike(venue, liveWeather, microEntry);
+    // Read again at each score step, and as the badge turns to Night, so the line
+    // keeps up with the badge in an app left open.
+    const scoreNow = useScoreNow();
     const sunForecast = useMemo(
         () => venueSunForecast({ venue, weather: liveWeather }),
-        [venue, liveWeather],
+        [venue, liveWeather, scoreNow, isNight],
     );
     const sunStatus = useMemo(() => listSunStatus(sunForecast), [sunForecast]);
     // Sun, wind and outdoor-space chips with pictures (utils/venueConditionChips).
@@ -322,6 +325,7 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         windText: chips.find(chip => chip.key === 'wind')?.text,
         openSkyHidden: cafeSun || Boolean(momentMatch),
         rainInBadge: Boolean(scoreVisual) && !stayRow && badgeState === 'rain',
+        nightInBadge: Boolean(scoreVisual) && !stayRow && badgeState === 'night',
     });
 
     // `typeLabel` and `vibe` are both nullable in the venues table, so the
@@ -800,23 +804,25 @@ const AppContent = () => {
             requestAnimationFrame(() => document.querySelector('.ss-mobile-sheet .ss-home-sheet-mode button[aria-pressed=true]')?.focus({ preventScroll: true }));
         }
     };
+    // The list's time for the sky. The slider stops at 8 pm, so on Now this is the real clock.
+    const listSkyMinutes = skyMinutes(listTodMinutes, melbourneMinutesNow(new Date(homeNow)));
     const sunnyForecastKind = useMemo(() => {
         if (!sunnyFilterActive) return null;
         // The same CBD forecast as the list's rain badges, current reading included.
-        return forecastKindAt(venueSunForecast({ venue: MELBOURNE_CBD, weather }), listTodMinutes);
-    }, [sunnyFilterActive, weather, listTodMinutes]);
+        return forecastKindAt(venueSunForecast({ venue: MELBOURNE_CBD, weather }), listSkyMinutes);
+    }, [sunnyFilterActive, weather, listSkyMinutes]);
     // Sun down at the list's time (Melbourne CBD sunrise and sunset), shared by
     // the sheet line, list badges and map pins so they always agree. Sunrise and
     // sunset come from the sun's position, so this works without live weather.
     const cityNight = useMemo(() => isNightAt(
         venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }),
-        listTodMinutes,
-    ), [weather, listTodMinutes]);
+        listSkyMinutes,
+    ), [weather, listSkyMinutes]);
     // Rain at the list's time, in the sky-now verdict's words ('raining' | 'likely' | null).
     const cityRainAt = useMemo(() => {
         if (!weather || weather.source === 'demo' || weather.unavailable || weather.error) return null;
-        return rainAt(venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }), listTodMinutes);
-    }, [weather, listTodMinutes]);
+        return rainAt(venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }), listSkyMinutes);
+    }, [weather, listSkyMinutes]);
     const cityRain = cityRainAt != null;
 
     // Sun-moment chips (and Sunny's chat): which venues get sun today in

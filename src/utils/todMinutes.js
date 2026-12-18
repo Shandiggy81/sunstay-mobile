@@ -65,3 +65,14 @@ export function describeSliderTime(sliderMinutes, nowRawMinutes, {
     if (atNow) return { label: 'Sun right now', atNow: true };
     return { label: sliderMinutes > nowClamped ? 'Later today' : 'Earlier today', atNow: false };
 }
+
+/**
+ * The minute the sky is judged at (night, rain, cloud) for a slider position.
+ * The slider stops at 8 pm, but in summer the sun sets after that, so on "Now"
+ * this is the real clock: 9:30 pm is night even with the thumb on 8 pm. A time
+ * the guest picked is used as it is. No slider time yet (null) also means now.
+ */
+export function skyMinutes(sliderMinutes, nowRawMinutes) {
+    if (sliderMinutes == null) return nowRawMinutes;
+    return describeSliderTime(sliderMinutes, nowRawMinutes).atNow ? nowRawMinutes : sliderMinutes;
+}
