@@ -10,6 +10,8 @@ import OutsideToday, { OutsideVerdict } from './OutsideToday.jsx';
 import WindToday from './WindToday.jsx';
 import RoomSunCard from './RoomSunCard';
 import StayBuildingSun from './StayBuildingSun.jsx';
+import { stayBuildingSunDay } from '../utils/buildingSunPlan.js';
+import { staySunNow } from '../utils/staySunNow.js';
 import { stayRoomTypesDisplay } from '../utils/stayRoomTypes.js';
 import SunMomentsPanel from './SunMomentsPanel.jsx';
 import CafeSunSection, { CafeSunMonths, CafeSunFacts } from './CafeSunSection.jsx';
@@ -604,6 +606,11 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const outdoorCardType = showStay || isCafe ? null : venueSunCardType(venue);
   const selectedStayDate = stayDate ?? stayMatch?.daily?.date ?? null;
   const roomSunDate = selectedStayDate ?? todayKey;
+  // A stay's top line comes from its sides, like the building picture under it (utils/staySunNow).
+  const staySunToday = useMemo(() => (showStay && todayKey && venue?.roomTypes?.length
+    ? stayBuildingSunDay({ venue, rooms: venue.roomTypes, date: todayKey, display: stayRoomTypesDisplay(venue) })
+    : null), [showStay, todayKey, venue]);
+  const staySun = staySunNow({ day: staySunToday, now, forecast });
   // Recomputed when the venue's day changes, not every minute.
   const outdoorDay = useMemo(() => {
     if (skylinePilot) return skylinePilot.daily;
@@ -745,7 +752,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
               <X size={19} strokeWidth={2.5} />
             </button>
             <span className="min-w-0 flex-1 truncate text-section font-extrabold tracking-normal text-slate-900">{displayName}</span>
-            {!overviewScore.loading && scoreState === 'score' && Number.isFinite(score) ? (
+            {showStay ? null : !overviewScore.loading && scoreState === 'score' && Number.isFinite(score) ? (
               <ScoreRing score={score} size={38} />
             ) : (
               <span className="flex shrink-0 items-center gap-1.5 rounded-pill bg-amber-50 py-1 pl-1.5 pr-3">
@@ -783,22 +790,23 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
               >
                 <div className="ss-venue-card-content">
                   <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle}>
-                    <span className="ss-venue-score-pair">
+                    {/* The score rates one point on the map, not a stay's rooms. */}
+                    {showStay ? null : <span className="ss-venue-score-pair">
                       {!overviewScore.loading && scoreState === 'score' && Number.isFinite(score) ? <ScoreRing score={score} size={56} /> : <span className="ss-venue-score-state">
                         <ClayIcon name={nowIcon} size={28} />
                         <strong>{overviewScore.loading ? '…' : scoreState === 'night' ? 'Night' : scoreState === 'rain' ? 'Rain' : formatScore(score)}</strong>
                         <span className="sr-only">{overviewScore.loading ? 'Sun score loading' : scoreState === 'night' ? 'Sun score not shown after dark' : scoreState === 'rain' ? 'Sun score not shown while it rains' : 'Sun score'}</span>
                       </span>}
                       {scoreWindWord ? <small data-score-wind><span className="sr-only">Wind: </span>{scoreWindWord}</small> : null}
-                    </span>
+                    </span>}
                   </VenueInfoHeader>
                   {liveNote ? <div role="status" className="ss-venue-live-note"><ClayIcon name="fireplace" size={28} /><span>{liveNote}<small>Set by the venue</small></span></div> : null}
 
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
                     <OutsideVerdict model={outside} />
                     {!outside && <>
-                      <VenueSunNow tile={statTiles[0]} />
-                      <p className="ss-venue-sun-sentence">{outsideSentence}</p>
+                      <VenueSunNow tile={staySun?.title ? { label: 'Sun now', icon: staySun.icon, value: staySun.title } : statTiles[0]} />
+                      <p className="ss-venue-sun-sentence">{staySun?.sentence ?? outsideSentence}</p>
                     </>}
                     {weatherUnavailable && !weatherLoading ? <p className="ss-venue-sun-caption" role="status">Live weather is unavailable right now, so the forecast below is limited.</p> : null}
 
@@ -841,7 +849,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                           ? <RoomSunCard key={room?.id ?? i} room={room} venue={venue} date={roomSunDate} highlighted={stayMatch?.bestRoom === room} forecast={roomSunDate === todayKey ? forecast : null} />
                           : null))}
                         {roomTypes.length > 1 ? (
-                          <button type="button" aria-expanded={allSidesOpen} onClick={() => setAllSidesOpen(open => !open)}>
+                          <button type="button" className="ss-venue-text-action ss-action ss-action--tertiary self-start" aria-expanded={allSidesOpen} onClick={() => setAllSidesOpen(open => !open)}>
                             {allSidesOpen ? 'Show the sunniest only' : `Show all ${roomTypes.length} ${stayDisplay ? 'sides' : 'rooms'} in full`}
                           </button>
                         ) : null}

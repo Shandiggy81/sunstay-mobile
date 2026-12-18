@@ -249,11 +249,12 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         : weather;
     // Same sheltered feels-like and sun forecast as the venue card.
     const feelsLike = venueFeelsLike(venue, liveWeather, microEntry);
-    // On the minute clock, so the line reaches sunset with the badge in an app left open.
-    const minuteNow = useMinuteNow();
+    // Read again at each score step, and as the badge turns to Night, so the line
+    // keeps up with the badge in an app left open.
+    const scoreNow = useScoreNow();
     const sunForecast = useMemo(
-        () => venueSunForecast({ venue, weather: liveWeather, now: new Date(minuteNow) }),
-        [venue, liveWeather, minuteNow],
+        () => venueSunForecast({ venue, weather: liveWeather }),
+        [venue, liveWeather, scoreNow, isNight],
     );
     const sunStatus = useMemo(() => listSunStatus(sunForecast), [sunForecast]);
     // Sun, wind and outdoor-space chips with pictures (utils/venueConditionChips).
