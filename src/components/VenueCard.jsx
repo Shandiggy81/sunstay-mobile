@@ -22,7 +22,7 @@ import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
 import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
 import { clayScene, sceneInputs } from '../utils/clayScene.js';
-import { localTimeToSliderMinutes } from '../utils/todMinutes.js';
+import { localTimeToSliderMinutes, melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
 import { windTodayInputs } from '../utils/windToday.js';
 import ClayIcon from './common/ClayIcon';
@@ -563,10 +563,11 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const skyNowView = skyNow(forecast);
   const nowIcon = hours[0]?.icon ?? weatherIconName(null, { isNight: !forecast.isSunUp });
   // Sun down at the score's time (the scrubber, like the list): show "Night", not 0.
-  const nightAtScoreTime = isNightAt(forecast, todMinutes);
+  const skyAtMinutes = skyMinutes(todMinutes, melbourneMinutesNow(now));
+  const nightAtScoreTime = isNightAt(forecast, skyAtMinutes);
   const publicToilet = usePublicAccessibleToilet(venue);
   // Raining at the score's time: the direct-sun number is near 0, so say "Rain".
-  const skyAtScoreTime = forecastKindAt(forecast, todMinutes);
+  const skyAtScoreTime = forecastKindAt(forecast, skyAtMinutes);
   const scoreState = scoreDisplayState({ isNight: nightAtScoreTime, skyKind: skyAtScoreTime });
 
   // Sheltered feels-like and wind remain the same values as the list.
