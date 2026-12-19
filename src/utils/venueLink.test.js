@@ -39,3 +39,13 @@ test('the address bar follows the card, and back closes it', () => {
     assert.deepEqual(venueUrlChange({ href: `${BASE}?venue=dv-01`, openId: null, cardEntry: false }), { action: 'replace', url: BASE });
     assert.equal(venueUrlChange({ href: BASE, openId: null }), null);
 });
+
+test('a failed lookup is retryable, not a missing shared venue', () => {
+    const args = { id: 'new-venue', venues: [{ id: 'fallback' }], lookupStarted: true };
+    const lookupError = new Error('temporary failure');
+    assert.deepEqual(resolveVenueLink({ ...args, lookupError }), { status: 'retry', venue: null });
+    assert.equal(resolveVenueLink({ ...args, lookupError, loading: true }).status, 'pending');
+    assert.equal(resolveVenueLink(args).status, 'missing');
+    const matching = { id: args.id };
+    assert.deepEqual(resolveVenueLink({ ...args, venues: [matching] }), { status: 'found', venue: matching });
+});

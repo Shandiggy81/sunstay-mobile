@@ -591,6 +591,7 @@ const AppContent = () => {
     const { venues, refetch, isRefreshing, isLoading: venuesLoading, source: venueSource, error: venueError } = useVenues();
     // Let useVenues start its live lookup before declaring a shared ID missing.
     const [venueLookupStarted, setVenueLookupStarted] = useState(false);
+    const [linkVenueId, setLinkVenueId] = useState(() => readVenueLinkId(window.location.search));
     useEffect(() => { setVenueLookupStarted(true); }, []);
     const [{ id: reportId, date: reportDate }, setReportRoute] = useState(() => readHotelSunReportRoute(window.location.search));
     const reportVenue = useMemo(() => findHotelSunReportVenue(venues, reportId), [venues, reportId]);
@@ -1105,6 +1106,7 @@ const AppContent = () => {
     const handleVenueSelect = useCallback((venue) => {
         if (!venue) return;
         pullRefreshRef.current?.reset?.();
+        setLinkVenueId(null); // A deliberate selection replaces a pending share.
         setPreviewVenue(null);
         setSelectedVenue(venue);
         setVenueCardLowered(false);
@@ -1121,20 +1123,17 @@ const AppContent = () => {
     // Shareable venue links (?venue=<id>, utils/venueLink.js): a link opens
     // that card once the live venue list is in; the address bar follows the
     // open card, and the phone's back gesture closes it.
-    const [linkVenueId, setLinkVenueId] = useState(() => readVenueLinkId(window.location.search));
     const venueLink = useMemo(
-        () => resolveVenueLink({ id: linkVenueId, venues, loading: venuesLoading, lookupStarted: venueLookupStarted }),
-        [linkVenueId, venues, venuesLoading, venueLookupStarted],
+        () => resolveVenueLink({ id: linkVenueId, venues, loading: venuesLoading, lookupStarted: venueLookupStarted, lookupError: venueError }),
+        [linkVenueId, venues, venuesLoading, venueLookupStarted, venueError],
     );
     useEffect(() => {
-        if (venueLink.status === 'found') {
-            handleVenueSelect(venueLink.venue);
-            setLinkVenueId(null);
-        } else if (venueLink.status === 'missing') {
-            window.history.replaceState(window.history.state, '', venueLinkUrl(window.location.href, null));
-            setLinkVenueId(null);
-        }
+        if (venueLink.status === 'found') handleVenueSelect(venueLink.venue);
     }, [venueLink, handleVenueSelect]);
+    const dismissVenueLink = useCallback(() => {
+        window.history.replaceState({ ...window.history.state, venueCardEntry: false }, '', venueLinkUrl(window.location.href, null));
+        setLinkVenueId(null);
+    }, []);
     const selectedVenueId = selectedVenue?.id ?? null;
     useEffect(() => {
         if (linkVenueId) return; // a shared link is still opening; keep its ?venue
@@ -1153,15 +1152,13 @@ const AppContent = () => {
     useEffect(() => {
         const syncCardFromUrl = () => {
             const id = readVenueLinkId(window.location.search);
-            if (!id) {
-                setSelectedVenue(null);
+            const venue = id ? venuesRef.current.find(v => String(v.id) === id) : null;
+            setLinkVenueId(id && !venue ? id : null);
+            setSelectedVenue(prev => id && prev && String(prev.id) === id ? prev : venue ?? null);
+            if (!venue) {
                 setVenueCardLowered(false);
                 setVenueSheetDragging(false);
-                return;
             }
-            setSelectedVenue(prev => (prev && String(prev.id) === id)
-                ? prev
-                : venuesRef.current.find(v => String(v.id) === id) ?? prev);
         };
         window.addEventListener('popstate', syncCardFromUrl);
         return () => window.removeEventListener('popstate', syncCardFromUrl);
@@ -1424,6 +1421,24 @@ const AppContent = () => {
                     venues={venues} onSuggestionSelect={handleVenueSelect}
                     weatherLayer={weatherLayer} onWeatherLayerChange={setWeatherLayer}
                 />
+
+                {linkVenueId && venueLink.status !== 'found' && (
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-3 px-4 py-1 text-sm bg-amber-50 text-slate-900" data-shared-venue-notice>
+                        <p role="status" aria-atomic="true" className="flex-1 min-w-40">
+                            {venueLink.status === 'retry' ? 'Couldn’t load this venue. Try again.'
+                                : venueLink.status === 'missing' ? 'This venue isn’t in the current list.'
+                                    : 'Opening shared venue…'}
+                        </p>
+                        {venueLink.status === 'retry' && (
+                            <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => { void refetch(); }}>
+                                Try again
+                            </button>
+                        )}
+                        <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={dismissVenueLink}>
+                            Browse venues
+                        </button>
+                    </div>
+                )}
 
                 <main className="ss-main relative flex min-h-0 w-full flex-1 overflow-hidden">
                     {/* LEFT: Venue List — desktop sidebar at lg (1024px) only */}

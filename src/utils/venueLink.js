@@ -38,13 +38,14 @@ export function venueShareMessage(venue) {
 /**
  * Whether a linked venue can be opened yet. Waits for the live venue list so
  * a link never opens the demo copy and is then swapped out.
- * @returns {{ status: 'none'|'pending'|'found'|'missing', venue: object|null }}
+ * @returns {{ status: 'none'|'pending'|'found'|'retry'|'missing', venue: object|null }}
  */
-export function resolveVenueLink({ id, venues, loading, lookupStarted }) {
+export function resolveVenueLink({ id, venues, loading, lookupStarted, lookupError }) {
     if (!id) return { status: 'none', venue: null };
     if (!lookupStarted || loading) return { status: 'pending', venue: null };
     const venue = (Array.isArray(venues) ? venues : []).find(v => String(v?.id) === String(id)) ?? null;
-    return venue ? { status: 'found', venue } : { status: 'missing', venue: null };
+    if (venue) return { status: 'found', venue };
+    return { status: lookupError ? 'retry' : 'missing', venue: null };
 }
 
 /**
