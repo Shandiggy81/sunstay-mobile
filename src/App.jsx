@@ -1420,25 +1420,24 @@ const AppContent = () => {
                     onSearchSubmit={() => { setPreviewVenue(null); if (isMobile) setMobileSheetState('expanded'); }}
                     venues={venues} onSuggestionSelect={handleVenueSelect}
                     weatherLayer={weatherLayer} onWeatherLayerChange={setWeatherLayer}
-                />
-
-                {linkVenueId && venueLink.status !== 'found' && (
-                    <div className="flex shrink-0 flex-wrap items-center gap-x-3 px-4 py-1 text-sm bg-amber-50 text-slate-900" data-shared-venue-notice>
-                        <p role="status" aria-atomic="true" className="flex-1 min-w-40">
-                            {venueLink.status === 'retry' ? 'Couldn’t load this venue. Try again.'
-                                : venueLink.status === 'missing' ? 'This venue isn’t in the current list.'
-                                    : 'Opening shared venue…'}
-                        </p>
-                        {venueLink.status === 'retry' && (
-                            <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => { void refetch(); }}>
-                                Try again
+                    sharedVenueNotice={linkVenueId && venueLink.status !== 'found' ? (
+                        <div className="pointer-events-auto mt-2 flex flex-wrap items-center gap-x-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1 text-sm text-slate-900" data-shared-venue-notice>
+                            <p role="status" aria-atomic="true" className="flex-1 min-w-40">
+                                {venueLink.status === 'retry' ? 'Couldn’t load this venue. Try again.'
+                                    : venueLink.status === 'missing' ? 'This venue isn’t in the current list.'
+                                        : 'Opening shared venue…'}
+                            </p>
+                            {venueLink.status === 'retry' && (
+                                <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => { void refetch(); }}>
+                                    Try again
+                                </button>
+                            )}
+                            <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={dismissVenueLink}>
+                                Browse venues
                             </button>
-                        )}
-                        <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={dismissVenueLink}>
-                            Browse venues
-                        </button>
-                    </div>
-                )}
+                        </div>
+                    ) : null}
+                />
 
                 <main className="ss-main relative flex min-h-0 w-full flex-1 overflow-hidden">
                     {/* LEFT: Venue List — desktop sidebar at lg (1024px) only */}
