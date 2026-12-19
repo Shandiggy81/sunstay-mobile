@@ -52,9 +52,9 @@ function useSunniestMonths({ lat, lng, horizon, year, timeZone }) {
  * headline is the graph's own total.
  */
 // Also the sunniest months and "Best for" row of the stage-5 cards; `venueType` picks the copy.
-export function CafeSunMonths({ venue, daily, horizon, timeZone, venueType = 'cafe' }) {
+export function CafeSunMonths({ venue, daily, horizon, timeZone, venueType = 'cafe', suggestionDay = daily }) {
   const sun = useMemo(() => cardSunWindows(daily), [daily]);
-  const bestFor = useMemo(() => bestForMoment(sun, { venueType }), [sun, venueType]);
+  const bestFor = useMemo(() => bestForMoment(cardSunWindows(suggestionDay), { venueType }), [suggestionDay, venueType]);
   const months = useSunniestMonths({ lat: Number(venue?.lat), lng: Number(venue?.lng), horizon, year: Number(sun?.date?.slice(0, 4)), timeZone });
   const monthNames = Array.isArray(months) ? sunniestMonthsInOrder(months).map(monthShortName) : [];
   if (!sun || (months !== null && !monthNames.length && !bestFor)) return null;
