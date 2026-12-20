@@ -1,0 +1,49 @@
+import { venueDayBounds } from './balconySunEngine.js';
+import { venueTimeAt, venueTimeParts } from './venueTime.js';
+
+const ESPY_ZONE = 'Australia/Melbourne';
+export const ESPY_HOURS_URL = 'https://hotelesplanade.com.au/contact/';
+const ESPY_EXCEPTION = {
+    '2026-12-25': { start: 660, end: null, note: 'Christmas Day: 11am until late.' },
+    '2026-12-31': { start: 690, end: 1620, note: 'New Year’s Eve: 11:30am to 3am the next day.' },
+};
+
+function tradingHours(date) {
+    const special = ESPY_EXCEPTION[date];
+    if (special) return special;
+    const weekday = new Date(date + 'T00:00:00Z').getUTCDay();
+    return { start: 720, end: weekday === 5 || weekday === 6 ? 1620 : 1380 };
+}
+
+/**
+ * Source-checked venue-wide trading hours, not seating-area availability.
+ * Only the stable Espy card is opted in. Do not parse prose hours or infer
+ * opening times for any other venue. Unknown closing times aren't intervals.
+ */
+export function venueVisitHours(venue, now) {
+    if (String(venue?.id) !== 'dv-21' || !Number.isFinite(new Date(now ?? NaN).getTime())) return null;
+    const { date, hour, minute } = venueTimeParts(now, ESPY_ZONE);
+    const priorDate = new Date(Date.parse(date + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
+    const today = tradingHours(date);
+    const previous = tradingHours(priorDate);
+    const windows = [];
+    if (previous.end > 1440) windows.push({ start: 0, end: previous.end - 1440 });
+    if (today.end != null) windows.push({ start: today.start, end: Math.min(today.end, 1440) });
+    return { date, timeZone: ESPY_ZONE, minuteNow: hour * 60 + minute, windows, note: today.note, unknownClose: today.end == null };
+}
+
+/** Clip only visit suggestions. The chart still receives the unmodified day. */
+export function visitSunDay(daily, hours, now) {
+    if (!hours) return daily;
+    if (!daily || daily.date !== hours.date || daily.timeZone !== hours.timeZone) return null;
+    const { end: midnight } = venueDayBounds(hours.date, hours.timeZone);
+    const at = minute => minute === 1440 ? midnight.getTime() : venueTimeAt(hours.date, minute / 60, hours.timeZone).getTime();
+    const bounds = hours.windows.map(w => [at(w.start), at(w.end)]);
+    const windows = (daily.windows ?? []).flatMap(w => bounds.flatMap(([from, to]) => {
+        const start = Math.max(new Date(w.start).getTime(), from, new Date(now).getTime());
+        const end = Math.min(new Date(w.end).getTime(), to);
+        return end > start ? [{ start: new Date(start), end: new Date(end) }] : [];
+    }));
+    const totalMinutes = windows.reduce((sum, w) => sum + (w.end - w.start) / 60_000, 0);
+    return { ...daily, windows, totalMinutes };
+}

@@ -222,7 +222,7 @@ export function windTodayLine(model, chart, warning = null) {
  *   empty: string|null,
  * }} null without a chart: with no wind at all there is nothing to judge by
  */
-export function goodTimes(model, chart) {
+export function goodTimes(model, chart, visitHours = null) {
     if (!chart || !model) return null;
     const { nowHour, isNow, selectedHour } = model;
     const byHour = new Map(columnsOf(chart).map(column => [column.hour, column]));
@@ -231,7 +231,8 @@ export function goodTimes(model, chart) {
     // Nothing after now to compare with, while the day still has daylight hours
     // with no wind forecast: "best" and "none" would both speak for hours it can't see.
     const blind = !slots.some(slot => slot?.hour > nowHour)
-        && columnsOf(chart).some(column => column.hour > nowHour && !column.night && column.kmh == null);
+        && columnsOf(chart).some(column => column.hour > nowHour && !column.night && column.kmh == null
+            && (!visitHours || visitHours.windows.some(w => column.hour * 60 < w.end && (column.hour + 1) * 60 > w.start)));
 
     // Runs of consecutive good hours; `end` is the hour after the last one.
     const runs = [];
@@ -240,13 +241,19 @@ export function goodTimes(model, chart) {
         if (last && last.end === slot.hour) last.end = slot.hour + 1;
         else runs.push({ start: slot.hour, end: slot.hour + 1 });
     }
-    const longest = blind ? null : runs.reduce((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
-    const inBest = hour => Boolean(longest) && hour >= longest.start && hour < longest.end;
-
+    const candidates = visitHours ? runs.flatMap(run => visitHours.windows.flatMap(w => {
+        const start = Math.max(run.start, w.start / 60, visitHours.minuteNow / 60);
+        const end = Math.min(run.end, w.end / 60);
+        return end > start ? [{ start, end }] : [];
+    })) : runs;
+    const longest = blind ? null : candidates.reduce((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
+    const inBest = minute => Boolean(longest) && minute >= longest.start && minute < longest.end;
+    const canVisitAt = hour => !visitHours || visitHours.windows.some(w => hour * 60 >= w.start && hour * 60 < w.end);
+    const startNow = longest && (visitHours ? longest.start === visitHours.minuteNow / 60 : longest.start === nowHour);
     let best = null;
     if (longest) {
         const inside = [];
-        for (let hour = longest.start; hour < longest.end; hour += 1) if (byHour.has(hour)) inside.push(byHour.get(hour));
+        for (let hour = Math.floor(longest.start); hour < longest.end; hour += 1) if (byHour.has(hour)) inside.push(byHour.get(hour));
         const wind = largest(inside.map(column => column.kmh));
         const gust = largest(inside.map(column => column.gustKmh));
         // Worded as the sentence words them, so the two can't disagree.
@@ -260,15 +267,17 @@ export function goodTimes(model, chart) {
         best = {
             start: longest.start,
             end: longest.end,
-            range: `${longest.start === nowHour ? 'Now' : formatHour(longest.start)} – ${formatHour(longest.end)}`,
+            range: `${startNow ? 'Now' : formatHour(longest.start)} – ${formatHour(longest.end)}`,
             why,
         };
     }
 
     const kmhAt = hour => finite(byHour.get(hour)?.kmh);
     const pills = [
-        { hour: nowHour, label: 'Now', kmh: kmhAt(nowHour), best: inBest(nowHour), pressed: Boolean(isNow) },
-        ...good.filter(slot => slot.hour > nowHour).map(slot => ({
+        ...(canVisitAt(visitHours ? visitHours.minuteNow / 60 : nowHour) ? [
+            { hour: nowHour, label: 'Now', kmh: kmhAt(nowHour), best: inBest(visitHours ? visitHours.minuteNow / 60 : nowHour), pressed: Boolean(isNow) },
+        ] : []),
+        ...good.filter(slot => slot.hour > nowHour && canVisitAt(slot.hour)).map(slot => ({
             hour: slot.hour,
             label: formatHour(slot.hour),
             kmh: kmhAt(slot.hour),
@@ -276,7 +285,10 @@ export function goodTimes(model, chart) {
             pressed: !isNow && slot.hour === selectedHour,
         })),
     ];
-    return { best, pills, empty: blind ? NO_FORECAST_LATER : good.length ? null : NO_GOOD_TIME };
+    return { best, pills, empty: blind ? NO_FORECAST_LATER : !visitHours
+        ? (good.length ? null : NO_GOOD_TIME)
+        : (visitHours.unknownClose ? 'Check the venue’s website for today’s holiday hours.'
+            : 'No more sunny, comfortable times within today’s trading hours.') };
 }
 
 /**

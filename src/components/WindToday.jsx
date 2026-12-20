@@ -130,11 +130,11 @@ function WindShelter({ shelter }) {
  * landmark, for the partner preview's Sun tab, where the guest card beside it
  * has its own "Wind here today".
  */
-export default function WindToday({ model, rows, now, shelter, warning, showSun = false, region = true, onSelectMinutes }) {
+export default function WindToday({ model, rows, now, shelter, warning, showSun = false, region = true, onSelectMinutes, visitHours = null }) {
     const headingId = useId();
     const chart = useMemo(() => windTodayChart(model, { rows, now, showSun }), [model, rows, now, showSun]);
     const line = useMemo(() => windTodayLine(model, chart, warning), [model, chart, warning]);
-    const times = useMemo(() => goodTimes(model, chart), [model, chart]);
+    const times = useMemo(() => goodTimes(model, chart, visitHours), [model, chart, visitHours]);
     if (!model) return null;
     const Wrapper = region ? 'section' : 'div';
 
