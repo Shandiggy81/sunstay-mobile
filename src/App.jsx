@@ -559,13 +559,13 @@ const PropertyFilterPills = ({ activeFilters, onToggle }) => (
 );
 
 // One swipeable row of selected food types and quick filters: Stays, Homes,
-// Sunny, Cozy, the sun moments (coffee, lunch, sunset) and Clear when
+// Sunny, Cosy, the sun moments (coffee, lunch, sunset) and Clear when
 // anything is on. Each chip keeps a 44px touch target.
 const QuickFilterChips = ({ activeFilters, onToggle, onClear, showClear }) => {
     const items = [
         ...PROPERTY_FILTERS.map(f => ({ id: f.id, label: f.label, icon: QUICK_FILTER_ICONS[f.id] })),
         { id: FILTER_SUNNY, label: 'Sunny now', icon: 'sun' },
-        { id: FILTER_COZY, label: 'Cozy', icon: 'indoor-warmth' },
+        { id: FILTER_COZY, label: 'Cosy', icon: 'indoor-warmth' },
         ...SUN_MOMENT_FILTERS.map(f => ({ id: f.id, label: f.label, icon: f.icon })),
     ];
     return (
@@ -1532,7 +1532,7 @@ const AppContent = () => {
                                 className="ss-chip ss-chip--selectable"
                                 aria-pressed={cozyFilterActive}
                             >
-                                <ClayIcon name="indoor-warmth" size={26} />Cozy
+                                <ClayIcon name="indoor-warmth" size={26} />Cosy
                             </button>
                             <button
                                 onClick={() => handleFilterToggle(FILTER_SUNNY)}

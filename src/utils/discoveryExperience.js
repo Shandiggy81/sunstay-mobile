@@ -9,7 +9,7 @@ import { formatHour } from './sunForecastState.js';
 // whether a venue has sun, shelter, a balcony or reservation availability.
 export const DISCOVERY_EXPERIENCES = Object.freeze([
     { id: 'sunset', label: 'Sunset drinks', detail: 'Find evening sun', icon: 'cocktail', filters: ['moment-sunset'] },
-    { id: 'cozy', label: 'Cozy spots', detail: 'Shelter & heating', icon: 'fireplace', filters: ['cozy-mode'] },
+    { id: 'cozy', label: 'Cosy spots', detail: 'Shelter & heating', icon: 'fireplace', filters: ['cozy-mode'] },
     { id: 'morning-stay', label: 'Morning stays', detail: 'Explore room sun', icon: 'coffee', filters: ['all-stays'], moment: 'coffee' },
     { id: 'sunny-stay', label: 'Sunny stays', detail: 'Compare sun potential', icon: 'hotel-views', filters: ['all-stays'], moment: 'most' },
 ]);

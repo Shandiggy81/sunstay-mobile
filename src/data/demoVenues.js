@@ -26,7 +26,7 @@ export const FILTER_CATEGORIES = [
   { id: 'Sunny',              icon: '☀️',  label: 'Sunny patio' },
   { id: 'Rooftop',            icon: '🏙️',  label: 'Rooftop' },
   { id: 'Beer Garden',        icon: '🍺',  label: 'Beer garden' },
-  { id: 'Cozy',               icon: '🔥',  label: 'Cozy & covered' },
+  { id: 'Cozy',               icon: '🔥',  label: 'Cosy & covered' },
   { id: 'Fireplace',          icon: '🪵',  label: 'Fireplace' },
   { id: 'Pet Friendly',       icon: '🐶',  label: 'Pet friendly' },
   { id: 'Pram Friendly',      icon: '🍼',  label: 'Pram friendly' },

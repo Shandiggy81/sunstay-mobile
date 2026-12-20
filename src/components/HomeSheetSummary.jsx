@@ -12,7 +12,7 @@ export function HomeDiscoveryInfo({ experienceContext, dataLabel, captionBadge, 
             <p>{experienceContext}</p><p>{dataLabel}</p>
             <p>Sun hours on café rows are direct sun at the venue's mapped point on a clear day.</p>
             {captionBadge && <DataBadge {...captionBadge} />}
-            {cozy && <p>Cozy filter on</p>}
+            {cozy && <p>Cosy filter on</p>}
         </HomePopover>
     </div>;
 }

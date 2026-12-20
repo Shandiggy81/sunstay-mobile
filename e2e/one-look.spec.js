@@ -82,6 +82,8 @@ const switchRoom = control => control.evaluate(el => Math.min(...[...el.querySel
   const words = inside.getBoundingClientRect(), box = side.getBoundingClientRect();
   return Math.min(words.left - box.left, box.right - words.right);
 })));
+/** Everything on screen that says "cozy", and the names a screen reader says too. The app says "cosy". */
+const cozyWords = page => page.evaluate(() => [...document.body.innerText.split('\n'), ...[...document.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label'))].filter(text => /cozy/i.test(text)));
 const homeSwitch = scope => scope.getByRole('group', { name: 'Home sheet mode', exact: true });
 
 const sheet = page => page.locator('.ss-mobile-sheet');
@@ -116,7 +118,7 @@ test('every choice chip looks the same, on and off, on a phone', async ({ page, 
   await openList(page);
   await expectLook(experiences(sheet(page)).getByRole('button'), CHIP_OFF, 'List, experiences');
   await expectLook(quickFilters(sheet(page)).getByRole('button'), CHIP_OFF, 'List, quick filters');
-  await experiences(sheet(page)).getByRole('button', { name: /^Co[sz]y spots/ }).click();
+  await experiences(sheet(page)).getByRole('button', { name: /^Cosy spots/ }).click();
   await expectLook(sheet(page).locator('.ss-home-list-chips [aria-pressed=true]'), CHIP_ON, 'List, chosen');
   await expectLook(sheet(page).getByRole('button', { name: /^Clear/ }), CHIP_OFF, 'List, clearing');
 
@@ -317,6 +319,26 @@ test('every switch looks the same', async ({ page, baseURL }) => {
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
+test('people read "Cosy", never "Cozy"', async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  await openList(page);
+  await experiences(sheet(page)).getByRole('button').nth(1).click();
+  expect.soft(await cozyWords(page), 'List').toEqual([]);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const filters = page.getByRole('dialog', { name: /Filters/ });
+  await filters.getByRole('button', { name: /^Sun & comfort/ }).click();
+  await expect.soft(filters.getByRole('button', { name: 'Cosy & covered', exact: true })).toBeVisible({ timeout: 2000 });
+  expect.soft(await cozyWords(page), 'Filters').toEqual([]);
+
+  // Mr Tulk's stored tags include "Cozy".
+  await page.goto('/?venue=dv-20');
+  const panel = await openManager(page, 'Mr Tulk');
+  await panel.getByRole('tab', { name: 'Listing' }).click();
+  await panel.locator('[data-partner-row="tags"]').click();
+  await expect.soft(panel.getByRole('button', { name: 'Remove Cosy', exact: true })).toBeVisible({ timeout: 2000 });
+  expect.soft(await cozyWords(page), "The manager's tags").toEqual([]);
+});
+
 for (const width of [390, 375, 320]) {
   test(`After Dark fits inside its switch at ${width}px, and keeps its gold pill`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -342,7 +364,8 @@ test.describe('on a computer', () => {
     await expectLook(experiences(column).getByRole('button'), CHIP_OFF, 'Experiences');
     await expectLook(types.getByRole('button'), CHIP_OFF, 'Venue types');
     await expectLook(comfort, CHIP_OFF, 'Cosy and Sunny');
-    await experiences(column).getByRole('button', { name: /^Co[sz]y spots/ }).click();
+    await experiences(column).getByRole('button', { name: /^Cosy spots/ }).click();
+    expect.soft(await cozyWords(page), 'Says "cozy"').toEqual([]);
     await comfort.filter({ hasText: 'Sunny' }).click();
     await expectLook(comfort, CHIP_ON, 'Cosy and Sunny, chosen');
     await types.getByRole('button', { name: 'Stays', exact: true }).click();

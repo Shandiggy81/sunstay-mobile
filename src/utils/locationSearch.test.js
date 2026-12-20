@@ -6,6 +6,15 @@ import {
 } from './locationSearch.js';
 
 const v = (id, extra) => ({ id, lat: -37.8, lng: 144.96, ...extra });
+
+it('finds a cosy place however it is spelt, at every letter typed', () => {
+    for (const name of ['The Cosy Corner', 'The Cozy Corner']) {
+        for (const typed of ['co', 'coz', 'cos', 'cozy', 'cosy', 'cozy c', 'Cosy Corner', 'the cozy corner']) {
+            assert.ok(venueMatchesSearch(v('cc', { venueName: name }), parseSearchQuery(typed)), `"${typed}" finds ${name}`);
+        }
+    }
+});
+
 const southYarra = v('sy', { venueName: 'Matilda 159', suburb: 'South Yarra', address: 'Restaurant Ground 159 Domain Road South Yarra VIC 3141' });
 const cbd = v('cbd', { venueName: 'Becco', suburb: 'CBD', address: 'Ground 11-25 Crossley Street Melbourne VIC 3000', vibe: 'Restaurant' });
 const southbank = v('sb', { venueName: 'Coventry Pantry', suburb: 'Southbank', address: '35-37 Coventry Street Southbank VIC 3006' });

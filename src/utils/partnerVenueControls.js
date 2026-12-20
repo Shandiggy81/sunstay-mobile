@@ -82,6 +82,9 @@ export function partnerAreaHint(areas, baseVenue, previewTags) {
     return FOOD_KINDS.has(venueKind(venue)) && !areas.some(area => area.kind !== 'inside') ? PARTNER_AREA_HINT : null;
 }
 
+/** What a person reads for a tag. Stored tags and filter ids keep "Cozy", so nothing has to be renamed to match. */
+export const tagLabel = tag => tag.replace(/\b([Cc])ozy\b/g, '$1osy');
+
 const TAGS = {
     stay: ['Balcony', 'Pool', 'Terrace', 'Family Friendly', 'Dog Friendly', 'Pram Friendly', 'Accessible', 'Views'],
     food: ['Sunny Terrace', 'Dog Friendly', 'Pram Friendly', 'Family Friendly', 'Covered', 'Heaters', 'Cosy Inside', 'Garden'],

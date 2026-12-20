@@ -30,7 +30,7 @@ import {
     PARTNER_STAY_KEY, clampStayDate, editRoomType, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
     stayDateRange, stayGuestVenue, updateStayDraft,
 } from '../utils/partnerStay.js';
-import { partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagIcon, partnerTagSuggestions, partnerType } from '../utils/partnerVenueControls.js';
+import { partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagIcon, partnerTagSuggestions, partnerType, tagLabel } from '../utils/partnerVenueControls.js';
 import {
     HEATING_CHOICES, PARTNER_DRAFT_KEY, heatingConflict, offeringChanges, partnerDraftFor, resolveHeating, restorePartnerDrafts,
     updatePartnerDraft, venueWithHeating,
@@ -482,8 +482,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                     {service ? <div hidden={sheet !== 'menu'}><PartnerMenuEditor venueId={venueId} labelledBy={SHEET_HEADING} /></div> : null}
                     <div hidden={sheet !== 'tags'}><section className="ss-partner-card" aria-labelledby={SHEET_HEADING}>
                         <p className="ss-partner-help">{activeTags.length}/8 tags</p>
-                        <div className="ss-partner-tags">{activeTags.map(tag => <button type="button" key={tag} aria-label={`Remove ${tag}`} onClick={() => setActiveTags(tags => tags.filter(value => value !== tag))}>
-                            <ClayIcon name={partnerTagIcon(tag)} size={28} /><span>{tag}</span><X size={14} aria-hidden="true" />
+                        <div className="ss-partner-tags">{activeTags.map(tag => <button type="button" key={tag} aria-label={`Remove ${tagLabel(tag)}`} onClick={() => setActiveTags(tags => tags.filter(value => value !== tag))}>
+                            <ClayIcon name={partnerTagIcon(tag)} size={28} /><span>{tagLabel(tag)}</span><X size={14} aria-hidden="true" />
                         </button>)}</div>
                         <p className="ss-partner-help">Add what fits your venue</p>
                         <div className="ss-partner-tags ss-partner-suggestions">{suggestions.map(tag => <button type="button" key={tag} disabled={activeTags.includes(tag) || activeTags.length >= 8} onClick={() => addTag(tag)}><ClayIcon name={partnerTagIcon(tag)} size={28} /><span>{tag}</span></button>)}</div>

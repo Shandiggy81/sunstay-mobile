@@ -13,6 +13,14 @@ test('folding: apostrophes, accents, ampersands and punctuation', () => {
     assert.deepEqual(searchWords(''), []);
 });
 
+test('folding: "cozy" and "cosy" are one word, and only that word', () => {
+    assert.equal(foldSearchText('Cozy Corner'), foldSearchText('Cosy Corner'));
+    assert.equal(foldSearchText('The COZY, Fitzroy'), 'the cosy fitzroy');
+    // "coz" is "cozy" with a letter still to type.
+    assert.equal(foldSearchText('coz'), 'cos');
+    for (const other of ['cozzy', 'cozzis kitchen', 'cozette', 'mcozy']) assert.equal(foldSearchText(other), other);
+});
+
 test('edit distance counts a swap as one slip', () => {
     assert.ok(editDistanceWithin('wonderlnad', 'wonderland', 1));
     assert.ok(editDistanceWithin('fitzory', 'fitzroy', 1));

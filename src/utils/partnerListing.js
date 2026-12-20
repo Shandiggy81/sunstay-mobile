@@ -1,4 +1,5 @@
 import { areaRuleLines, menuView, outdoorChips, upcomingPartnerEvents } from './partnerTools.js';
+import { tagLabel } from './partnerVenueControls.js';
 import { serviceHoursSummary } from './partnerToday.js';
 
 /** The partner preview's three tabs, the same for every partner type. */
@@ -126,7 +127,7 @@ export function tagsSummary(tags) {
     if (!list.length) return null;
     const shown = list.slice(0, 3);
     const more = list.length - shown.length;
-    return `${list.length} of ${PARTNER_TAG_LIMIT} · ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+    return `${list.length} of ${PARTNER_TAG_LIMIT} · ${shown.map(tagLabel).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
 }
 
 /** The next event, and how many are coming up, or null when none is. */
