@@ -508,3 +508,23 @@ test.describe('stay plan at 320×568', () => {
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
 });
+
+test('Espy shows its outdoor weather before opening but starts visit advice at noon', async ({ page, baseURL }) => {
+  const clear = forecastWith(w => {
+    Object.assign(w.current, { precipitation: 0, weather_code: 0, cloud_cover: 0, wind_speed_10m: 4, wind_gusts_10m: 6 });
+    for (const [key, value] of Object.entries({
+      precipitation_probability: 0, precipitation: 0, weather_code: 0, cloud_cover: 0,
+      wind_speed_10m: 4, wind_gusts_10m: 6,
+    })) w.hourly[key] = w.hourly.time.map(() => value);
+  });
+  const { errors } = await boot(page, baseURL, melbourne(10, 55), {
+    horizon: Array(36).fill(0), forecast: clear,
+  });
+  await page.goto('/?venue=dv-21');
+  const card = page.getByRole('article', { name: 'The Espy', exact: true });
+  await expect(card.locator('[data-clay-scene]')).toBeVisible();
+  await expect(card.locator('[data-wind-best] strong')).toHaveText(/^12pm – /);
+  await expect(card.locator('[data-wind-times]').getByRole('button', { name: /^Now/ })).toHaveCount(0);
+  await expect(card.getByText(/Best for.*morning/i)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

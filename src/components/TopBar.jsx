@@ -24,7 +24,7 @@ const LOGO_H = 110;
 const suggestionType = venue => venueTypeLabel(venue?.typeLabel || venue?.vibe || '');
 
 // weatherLayer / onWeatherLayerChange: the Rain and Wind switches, shared with the map's layers menu (App owns them).
-const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchChange, onSearchSubmit, venues = null, onSuggestionSelect, previewMinutes, now, hidden = false, weatherLayer = null, onWeatherLayerChange }) => {
+const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchChange, onSearchSubmit, venues = null, onSuggestionSelect, previewMinutes, now, hidden = false, weatherLayer = null, onWeatherLayerChange, sharedVenueNotice = null }) => {
     const [open, setOpen] = useState(false);
     const weatherButton = useRef(null), weatherPanel = useRef(null);
     // Type-ahead: venues by name, then suburbs (utils/searchSuggestions.js).
@@ -197,6 +197,7 @@ const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchCha
                     </div>)}
                 </dl>
             ) : null}
+            {!showSuggestions && !weatherOpen ? sharedVenueNotice : null}
         </motion.header>
     );
 };

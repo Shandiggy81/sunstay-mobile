@@ -82,6 +82,7 @@ import { getBadgeDisplayText, getBadgeState } from '../utils/dataBadgeState.js';
 import { keyAmenities } from '../utils/venueAmenities';
 import { venuePerfectFor } from '../utils/venuePerfectFor.js';
 import { venueHoursView, verifiedHappyHour } from '../utils/venueHours';
+import { ESPY_HOURS_URL, venueVisitHours, visitSunDay } from '../utils/venueVisitHours.js';
 import { venueTypeLabel } from '../utils/venueTypeLabel';
 
 const MICRO_LABEL = 'text-caption font-semibold text-slate-600';
@@ -634,7 +635,14 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const partnerClockNow = partnerClock(now, venueTimeZone);
   const partnerEvents = upcomingPartnerEvents(partnerTools?.events, partnerClockNow);
   const partnerOutdoor = outdoorChips(partnerTools?.outdoor);
-  const hoursView = venueHoursView(venue);
+  const visitHours = venueVisitHours(venue, now);
+  const suggestionDay = visitSunDay(outdoorDay, visitHours, now);
+  const suggestionMoments = visitHours
+    ? (suggestionDay ? sunMomentsFromDay({ daily: suggestionDay, forecast, timeZone: venueTimeZone }) : null)
+    : outdoorMoments;
+  const hoursView = visitHours?.note
+    ? { verified: true, text: visitHours.note, sourceUrl: ESPY_HOURS_URL }
+    : venueHoursView(venue);
   const description = [venue?.venue_description, venue?.description, venue?.about]
     .find((d) => typeof d === 'string' && d.trim())?.trim() ?? null;
 
@@ -661,7 +669,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     [dayWind, windNow?.kmh, feelsLike, venue],
   );
   const windSection = dayModel && windInputs ? {
-    model: dayModel, ...windInputs, showSun: !showStay, onSelectMinutes: selectOutsideMinutes,
+    model: dayModel, ...windInputs, showSun: !showStay, onSelectMinutes: selectOutsideMinutes, visitHours,
   } : null;
   const outside = showStay ? null : dayModel;
   const scene = useMemo(() => outside ? clayScene(outside, sceneInputs({
@@ -902,9 +910,9 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                   {rain ? <div className="ss-venue-rain-row"><ClayIcon name="rain" size={28} /><div><p>{rain.title}</p>{rain.detail ? <p>{rain.detail}</p> : null}</div></div> : null}
                   <ForecastErrorBoundary><HourByHour items={hours} forecastLabel={forecastLabel} /></ForecastErrorBoundary>
                   <TonightFeelSection view={tonight} />
-                  {sunSection === 'cafe' ? <CafeSunMonths venue={venue} daily={outdoorDay} horizon={sunHorizon} timeZone={venueTimeZone} /> : null}
-                  {typedMoments ? <CafeSunMonths venue={venue} daily={outdoorDay} horizon={sunHorizon} timeZone={venueTimeZone} venueType={typedMoments} /> : null}
-                  {sunSection === 'moments' && !typedMoments && venuePerfectFor(outdoorMoments) ? <div className="ss-venue-summary-row"><ClayIcon name="sun" size={32} /><p>Best for {venuePerfectFor(outdoorMoments)}</p></div> : null}
+                  {sunSection === 'cafe' ? <CafeSunMonths venue={venue} daily={outdoorDay} suggestionDay={suggestionDay} horizon={sunHorizon} timeZone={venueTimeZone} /> : null}
+                  {typedMoments ? <CafeSunMonths venue={venue} daily={outdoorDay} suggestionDay={suggestionDay} horizon={sunHorizon} timeZone={venueTimeZone} venueType={typedMoments} /> : null}
+                  {sunSection === 'moments' && !typedMoments && venuePerfectFor(suggestionMoments) ? <div className="ss-venue-summary-row"><ClayIcon name="sun" size={32} /><p>Best for {venuePerfectFor(suggestionMoments)}</p></div> : null}
 
                   <section aria-labelledby={headingIds.goodToKnow} className="ss-venue-good-to-know">
                     <h3 id={headingIds.goodToKnow} className={SECTION_TITLE}>Good to know</h3>
@@ -916,7 +924,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                       {onCenter && hasValidCoordinates ? <button type="button" onClick={() => onCenter(venue)} className="ss-venue-text-action ss-action ss-action--tertiary">Map</button>
                         : mapsUrl ? <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">Map</a> : null}
                     </div> : null}
-                    <AboutAndHours hours={hoursView} websiteUrl={share.websiteUrl} />
+                    <AboutAndHours hours={hoursView} websiteUrl={visitHours?.note ? ESPY_HOURS_URL : share.websiteUrl} />
                     <AccessSection access={venueAccessFacts(withPartnerAccess(venue, partnerTools))} publicToilet={publicToilet} />
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />
