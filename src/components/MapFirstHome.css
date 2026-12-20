@@ -47,13 +47,8 @@
 .ss-home-list-chips { display: flex; align-items: center; flex-shrink: 0; gap: 8px; padding: 8px 16px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border-bottom: 1px solid #ece6d9; }
 .ss-home-list-chips::-webkit-scrollbar { display: none; }
 .ss-home-list-chips .ss-home-moments, .ss-home-list-chips .ss-experience-options, .ss-home-list-chips .ss-quick-chips { display: flex; align-items: center; flex-shrink: 0; gap: 8px; padding: 0; margin: 0; border: 0; background: transparent; overflow: visible; }
-.ss-map-first-home .ss-home-list-chips :is(.ss-experience-options > button,.ss-quick-chip,.ss-experience-clear),
-.ss-home-list-chips .ss-explore-sort, .ss-sunny-sheet .ss-sunny-chips .ss-quick-chip { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 6px; height: 44px; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid #e7e1d4; border-radius: var(--radius-pill); background: white; color: var(--color-ink); font-size: var(--text-body); font-weight: 600; white-space: nowrap; box-shadow: none; }
-.ss-home-list-chips .ss-experience-options strong { font-size: var(--text-body); font-weight: 600; }
 .ss-map-first-home .ss-home-list-chips :is(.ss-home-moments,.ss-experience-options) { padding: 0; border: 0; background: transparent; }
-.ss-home-list-chips img { width: 22px; height: 22px; }
-.ss-home-list-chips .ss-explore-sort { background: #fffbeb; border-color: var(--color-gold-highlight); color: #78350f; }
-.ss-map-first-home .ss-home-list-chips button[aria-pressed=true] { background: #fef3c7; border-color: var(--color-gold-fill); }
+.ss-home-list-chips .ss-explore-sort { flex: 0 0 auto; gap: 6px; height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--color-gold-highlight); background: #fffbeb; color: #78350f; font-size: var(--text-body); font-weight: 600; white-space: nowrap; }
 .ss-home-sunny-row { position: absolute; top: var(--home-header-bottom); right: var(--ss-gutter); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + var(--ss-space-4)); left: var(--ss-gutter); z-index: 40; container-type: size; display: flex; flex-flow: row-reverse wrap-reverse; align-content: flex-start; align-items: flex-start; gap: var(--ss-space-2); pointer-events: none; }
 .ss-home-sunny-fab { flex-shrink: 0; pointer-events: auto; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
@@ -116,7 +111,6 @@
  .ss-sidebar > .ss-home-moments { flex-shrink: 0; padding: 8px 12px; }
  /* The .ss-map-first-home prefix outranks ExploreHeader.css. */
  .ss-map-first-home .ss-sidebar .ss-experience-options { display: flex; flex-wrap: wrap; overflow: visible; gap: 8px; }
- .ss-map-first-home .ss-sidebar .ss-experience-options > button { flex: 0 0 auto; white-space: nowrap; }
 }
 /* Doors to the stay and property demo (HomeDemoLinks): a separate page, so they read as links, not filters. */
 .ss-home-demo-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ss-space-2); width: 100%; margin-top: var(--ss-space-2); }

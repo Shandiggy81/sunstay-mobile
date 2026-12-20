@@ -538,7 +538,7 @@ const SelectedFoodTypeChips = ({ activeFilters, onToggle }) => (
             const clayName = clayIconName(filter.id);
             return (
                 <button key={filter.id} type="button" onClick={() => onToggle(filter.id)} aria-pressed={true}
-                    className="ss-quick-chip ss-chip ss-chip--selectable ss-quick-chip--active">
+                    className="ss-chip ss-chip--selectable">
                     <VenueIcon icon={clayName ? { name: clayName } : { emoji: filter.icon }} size={26} />
                     <span>{filter.label}</span>
                 </button>
@@ -551,9 +551,8 @@ const PropertyFilterPills = ({ activeFilters, onToggle }) => (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Venue types">
         {PROPERTY_FILTERS.map(filter => <button key={filter.id} type="button"
             onClick={() => onToggle(filter.id)} aria-pressed={activeFilters.includes(filter.id)}
-            className={`flex-1 min-h-[44px] min-w-max inline-flex items-center justify-center gap-1.5 rounded-pill border px-3 text-caption font-semibold ${activeFilters.includes(filter.id)
-                ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-slate-200 bg-white text-slate-700'}`}>
-            <ClayIcon name={QUICK_FILTER_ICONS[filter.id]} size={24} /> {filter.label}
+            className="ss-chip ss-chip--selectable">
+            <ClayIcon name={QUICK_FILTER_ICONS[filter.id]} size={26} />{filter.label}
         </button>)}
         <SelectedFoodTypeChips activeFilters={activeFilters} onToggle={onToggle} />
     </div>
@@ -576,14 +575,14 @@ const QuickFilterChips = ({ activeFilters, onToggle, onClear, showClear }) => {
                 const active = activeFilters.includes(item.id);
                 return (
                     <button key={item.id} type="button" onClick={() => onToggle(item.id)} aria-pressed={active}
-                        className={`ss-quick-chip ss-chip ss-chip--selectable ${active ? 'ss-quick-chip--active' : ''}`}>
+                        className="ss-chip ss-chip--selectable">
                         <ClayIcon name={item.icon} size={26} />
                         <span>{item.label}</span>
                     </button>
                 );
             })}
             {showClear ? (
-                <button type="button" onClick={onClear} className="ss-quick-chip ss-chip ss-chip--selectable ss-quick-chip--clear">Clear</button>
+                <button type="button" onClick={onClear} className="ss-chip ss-chip--selectable">Clear</button>
             ) : null}
         </div>
     );
@@ -1530,17 +1529,17 @@ const AppContent = () => {
                         <div className="ss-quick-filter-row flex flex-shrink-0 gap-2 px-3 py-2">
                             <button
                                 onClick={() => handleFilterToggle(FILTER_COZY)}
-                                className={`ss-quick-pill ss-chip ss-chip--selectable ${cozyFilterActive ? 'ss-quick-pill--active' : ''}`}
+                                className="ss-chip ss-chip--selectable"
                                 aria-pressed={cozyFilterActive}
                             >
-                                <ClayIcon name="indoor-warmth" size={24} /> Cozy
+                                <ClayIcon name="indoor-warmth" size={26} />Cozy
                             </button>
                             <button
                                 onClick={() => handleFilterToggle(FILTER_SUNNY)}
-                                className={`ss-quick-pill ss-chip ss-chip--selectable ${sunnyFilterActive ? 'ss-quick-pill--active' : ''}`}
+                                className="ss-chip ss-chip--selectable"
                                 aria-pressed={sunnyFilterActive}
                             >
-                                <ClayIcon name="sun" size={24} /> Sunny
+                                <ClayIcon name="sun" size={26} />Sunny
                             </button>
                         </div>
 

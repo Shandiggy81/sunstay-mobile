@@ -67,13 +67,13 @@ const FilterSheet = ({
         const isActive = safeActiveFilters.includes(filter.id);
         const clayIcon = CLAY_ICON_URLS[filter.clay] ?? clayIconFor(filter.id, CLAY_ICON_URLS);
         return <button key={filter.id} type="button" onClick={() => onToggleFilter(filter.id)}
-            className={`ss-filter-chip ss-chip ss-chip--selectable${quick ? '' : ' ss-filter-chip--row'}${isActive ? ' ss-filter-chip--active' : ''}`}
+            className={quick ? 'ss-chip ss-chip--selectable' : 'ss-filter-row'}
             aria-pressed={isActive}>
-            {clayIcon ? <img src={clayIcon} alt="" width={quick ? 22 : 28} height={quick ? 22 : 28}
-                loading="lazy" decoding="async" draggable={false} className="ss-filter-chip-icon" />
-                : <span className="ss-filter-chip-emoji" aria-hidden="true">{filter.icon}</span>}
+            {clayIcon ? <img src={clayIcon} alt="" width={quick ? 26 : 28} height={quick ? 26 : 28}
+                loading="lazy" decoding="async" draggable={false} className="ss-filter-icon" />
+                : <span className="ss-filter-icon" aria-hidden="true">{filter.icon}</span>}
             <span>{filter.label}</span>
-            {isActive ? <Check className="ss-filter-chip-check" size={16} strokeWidth={2.5} aria-hidden="true" /> : null}
+            {isActive ? <Check className="ss-filter-check" size={16} strokeWidth={2.5} aria-hidden="true" /> : null}
         </button>;
     };
 

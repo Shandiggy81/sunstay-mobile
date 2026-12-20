@@ -67,17 +67,17 @@ export default function MapTimeControls({ minutes, clock, timeLabel, nowMinutes,
                 {/* Shortcuts with no time to show (Tomorrow, or Golden hour without a
                     live sunset) are hidden rather than shown as dead chips. */}
                 {presets.filter(item => item.id === 'now' || item.minutes != null).map(item => <button key={item.id} type="button"
-                    className="ss-map-time-chip" aria-pressed={selected === item.id}
+                    className="ss-chip ss-chip--selectable" aria-pressed={selected === item.id}
                     title={item.id === 'golden' ? 'One hour before Melbourne sunset'
                             : item.id === 'lunch' ? 'Today at 12pm' : item.id === 'arvo' ? 'Today at 3pm' : timeLabel.label}
                     onClick={() => item.id === 'now' ? onJumpNow() : onSelectMinutes(item.minutes)}>
-                    <span>{item.label}</span>
+                    {item.label}
                 </button>)}
             </span>
-            <button ref={trigger} type="button" className="ss-map-time-chip ss-map-time-fine-tune"
+            <button ref={trigger} type="button" className="ss-chip ss-chip--selectable"
                 aria-label="Fine-tune preview time" aria-haspopup="dialog" aria-expanded={open}
                 aria-controls="map-time-popover" onClick={() => setOpen(value => !value)}>
-                <span><ClayIcon name="clock" size={18} />Fine-tune</span>
+                <ClayIcon name="clock" size={26} />Fine-tune
             </button>
         </>, target)}
         {createPortal(<div ref={popover} id="map-time-popover" role="dialog"

@@ -20,8 +20,6 @@
 
 .ss-app-root .ss-sidebar { background: var(--explore-surface); border-color: #efe4d1; border-radius: var(--radius-sheet); padding: 8px; }
 .ss-app-root .ss-sidebar-count { padding: 4px 8px; color: #475569; }
-.ss-app-root .ss-quick-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: var(--radius-pill); gap: 4px; background: white; border: 1px solid #efe4d1; color: var(--color-ink); }
-.ss-app-root .ss-quick-pill--active { background: #fff0bd; border-color: var(--color-accent); }
 .ss-app-root .ss-footer-badge { background: white; color: #475569; border: 1px solid #efe4d1; box-shadow: var(--explore-shadow); }
 
 .ss-app-root .ss-mobile-sheet-handle { min-height: 64px; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: white; box-shadow: var(--shadow-e2); }
@@ -32,9 +30,6 @@
 .ss-app-root .ss-mobile-sheet-head p { color: #475569; font-size: var(--text-caption); }
 .ss-app-root .ss-mobile-sheet-search { background: white; border-color: #f3e9da; padding-bottom: 10px; }
 .ss-app-root .ss-quick-chips { padding-top: 2px; padding-bottom: 5px; }
-.ss-app-root .ss-quick-chip { border-color: #efe4d1; background: white; color: var(--color-ink); box-shadow: var(--shadow-e1); }
-.ss-app-root .ss-quick-chip--active { background: #fff0bd; border-color: var(--color-accent); box-shadow: none; }
-.ss-app-root .ss-quick-chip--clear { box-shadow: none; color: var(--color-gold-text); }
 .ss-app-root .ss-mobile-sheet-list { padding: 0; }
 
 /* Presentation only: the range retains every existing scrub/release handler. */

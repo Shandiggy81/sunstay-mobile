@@ -11,19 +11,31 @@
   font-weight: 600;
 }
 
+/* One choice chip, the same on every screen. Screens place it; they don't restyle it.
+   "On" is aria-pressed and nothing else, so what people see and what screen readers say always agree. */
 .ss-chip.ss-chip--selectable {
+  --ss-chip-edge: var(--color-warm-edge);
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
+  justify-content: center;
   gap: var(--ss-space-2);
   min-width: var(--ss-hit);
   min-height: var(--ss-hit);
-  box-shadow: none;
+  padding: 0 var(--ss-space-4);
+  border: 1px solid var(--ss-chip-edge);
+  font-size: var(--text-body);
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
 }
+.ss-chip.ss-chip--selectable:has(> :is(img, [aria-hidden="true"]):first-child) { padding: 0 14px 0 10px; }
 
-.ss-chip.ss-chip--selectable:is([aria-pressed="true"], .ss-quick-chip--active, .ss-quick-pill--active, .ss-filter-chip--active) {
-  background: var(--color-gold-soft);
-  border-color: var(--color-gold-fill);
-  color: var(--color-gold-text);
+.ss-chip.ss-chip--selectable[aria-pressed="true"] {
+  --ss-chip-bg: var(--color-gold-soft);
+  --ss-chip-edge: var(--color-gold-fill);
+  --ss-chip-fg: var(--color-gold-text);
 }
 
 .ss-chip.ss-chip--info, .ss-chip.ss-chip--preview {
@@ -32,7 +44,6 @@
 }
 
 .ss-chip.ss-chip--preview { background: var(--color-gold-soft); color: var(--color-gold-text); }
-.ss-chip.ss-chip--selectable.ss-filter-chip--row { border-radius: 0; }
 
 .ss-action:is(button, a) {
   display: inline-flex;
