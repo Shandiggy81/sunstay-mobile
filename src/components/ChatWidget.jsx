@@ -477,7 +477,7 @@ const ChatWidget = ({
         </div>
 
         <div className="ss-sunny-composer">
-          <div className="ss-sunny-chips" role="group" aria-label="Quick replies">
+          <div className="ss-sunny-chips ss-swipe-row" role="group" aria-label="Quick replies">
             {quickReplies.slice(0, SUNNY_CHIPS_SHOWN).map(reply => (
               <button key={reply.intent} type="button" className="ss-chip ss-chip--selectable" onClick={() => handleQuickReply(reply)}>
                 <ClayIcon name={reply.icon} size={26} />

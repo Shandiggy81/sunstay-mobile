@@ -15,7 +15,7 @@ export default function StaySunPicker({ moment, date, onMoment, onDate, compareC
     wasComparing.current = comparing;
   }, [comparing, reducedMotion]);
   return <div className="ss-stay-picker" onPointerDownCapture={e => e.stopPropagation()}>
-    <div ref={row} className="ss-stay-row">
+    <div ref={row} className="ss-stay-row ss-swipe-row">
       <div className="ss-stay-moments" role="group" aria-label="Sun moment">
         {Object.entries(SUN_MOMENTS).map(([id, label]) => <button key={id} type="button" className="ss-chip ss-chip--selectable" aria-label={label} aria-pressed={moment === id} onClick={() => onMoment(id)}><ClayIcon name={id === 'coffee' ? 'coffee' : id === 'sunset' ? 'cocktail' : 'sun'} size={26} />{id === 'coffee' ? 'Morning' : id === 'sunset' ? 'Sunset' : label}</button>)}
       </div>

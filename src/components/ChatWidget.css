@@ -47,7 +47,8 @@
 .ss-sunny-map-action { align-self: flex-start; min-width: 44px; min-height: 44px; color: var(--color-gold-text); font-size: var(--text-secondary); font-weight: 600; }
 
 .ss-sunny-composer { flex-shrink: 0; padding-block: 12px calc(24px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-warm-rule); }
-.ss-sunny-chips { display: flex; gap: 8px; overflow-x: auto; margin-block: -4px; padding: 4px 16px; overscroll-behavior-x: contain; scrollbar-width: none; }
+/* The 4px is room for the focus ring; the margin takes it back, so nothing moves. */
+.ss-sunny-chips { margin-block: -4px; padding-block: 4px; }
 .ss-sunny-form { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-inline: 16px; }
 .ss-sunny-form input { flex: 1; min-width: 0; height: 44px; padding-inline: 16px; border: 1px solid var(--color-slate-200); border-radius: var(--radius-pill); background: white; color: var(--color-slate-800); font-size: var(--text-input); }
 .ss-sunny-form input::placeholder { color: var(--color-slate-500); }

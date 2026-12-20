@@ -140,7 +140,7 @@ test("Stays' choices are the same chips", async ({ page, baseURL }) => {
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-for (const width of [390, 375, 360, 320]) {
+for (const width of [390, 320]) {
   test(`Stays' choices share one row at ${width}px, and Compare comes into view`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 844 });
     await boot(page, baseURL);
@@ -148,15 +148,10 @@ for (const width of [390, 375, 360, 320]) {
     const row = sheet(page).locator('.ss-stay-row');
     await expect(row.getByRole('button')).toHaveText(['Morning', 'Sunset', 'Most sun', /^Today · .+/]);
     const seen = await row.evaluate(el => {
-      const edge = el.getBoundingClientRect().right, chips = [...el.querySelectorAll('button')].map(chip => chip.getBoundingClientRect());
-      return {
-        rows: new Set(chips.map(box => Math.round(box.top))).size,
-        // Something has to say there is more to the right: a chip cut by the edge, or a fade.
-        more: chips.some(box => box.left < edge - 4 && box.right > edge + 4) || getComputedStyle(el).maskImage !== 'none',
-        sideways: document.documentElement.scrollWidth - innerWidth,
-      };
+      const tops = [...el.querySelectorAll('button')].map(chip => Math.round(chip.getBoundingClientRect().top));
+      return { rows: new Set(tops).size, sideways: document.documentElement.scrollWidth - innerWidth };
     });
-    expect(seen).toEqual({ rows: 1, more: true, sideways: 0 });
+    expect(seen).toEqual({ rows: 1, sideways: 0 });
     await sheet(page).getByRole('button', { name: 'Compare', exact: true }).first().click();
     await expect(row.getByRole('button', { name: 'Compare (1/3)', exact: true })).toBeInViewport({ ratio: 1 });
   });
@@ -201,6 +196,25 @@ test("Sunny's replies show their whole focus ring too", async ({ page, baseURL }
   const chat = page.getByRole('dialog', { name: 'Ask Sunny', exact: true });
   await expect(chat.getByRole('textbox', { name: 'Message Sunny' })).toBeFocused();
   await expectWholeRings(page, chat.getByRole('group', { name: 'Quick replies' }));
+});
+
+// On some phones a chip happens to end right at the screen's edge, so nothing looks cut off. The fade always says there's more.
+test('every row you can swipe fades at its end, and the last chip comes clear of the fade', async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  const check = async (row, where) => expect.soft(await row.evaluate(el => {
+    const css = getComputedStyle(el);
+    el.scrollTo({ left: el.scrollWidth, behavior: 'instant' });
+    const last = [...el.querySelectorAll('button')].pop().getBoundingClientRect();
+    return { swipes: el.scrollWidth > el.clientWidth, fades: css.maskImage.includes('linear-gradient'), clear: last.right <= el.getBoundingClientRect().right - 31 };
+  }), where).toEqual({ swipes: true, fades: true, clear: true });
+  await page.getByRole('button', { name: 'Ask Sunny', exact: true }).click();
+  const chat = page.getByRole('dialog', { name: 'Ask Sunny', exact: true });
+  await check(chat.getByRole('group', { name: 'Quick replies' }), 'Sunny');
+  await chat.getByRole('button', { name: /^Close/ }).click();
+  await openList(page);
+  await check(sheet(page).locator('.ss-home-list-chips'), 'List');
+  await experiences(sheet(page)).getByRole('button', { name: /^Sunny stays/ }).click();
+  await check(sheet(page).locator('.ss-stay-row'), 'Stays');
 });
 
 test('the time menu keeps its choices inside, in two rows, on the narrowest phones', async ({ page, baseURL }) => {

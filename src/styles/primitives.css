@@ -45,6 +45,21 @@
 
 .ss-chip.ss-chip--preview { background: var(--color-gold-soft); color: var(--color-gold-text); }
 
+/* A row of chips to swipe. The fade at its end says there's more, whatever the words and the screen's width.
+   The space after the last chip is as wide as the fade, so that chip comes clear of it. A line under the row stays solid. */
+.ss-swipe-row {
+  --ss-swipe-fade: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  padding-inline: var(--ss-gutter) var(--ss-swipe-fade);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask: linear-gradient(to left, transparent, black var(--ss-swipe-fade)) top / 100% calc(100% - 1px) no-repeat, linear-gradient(black, black) bottom / 100% 1px no-repeat;
+}
+.ss-swipe-row::-webkit-scrollbar { display: none; }
+
 /* One switch, for two or three choices that swap what's on screen: a white pill on a cream track.
    The chosen side is aria-pressed or aria-selected. After Dark sets the four colours to its own. */
 .ss-switch {

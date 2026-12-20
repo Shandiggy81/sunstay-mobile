@@ -5523,15 +5523,12 @@ body,
 /* Stay sun moments */
 .ss-stay-picker { flex-shrink: 0; padding-bottom: 10px; border-bottom: 1px solid var(--color-warm-rule); background: white; }
 /* One line to swipe on phones, so the list starts a row sooner. */
-.ss-stay-row { display: flex; gap: 8px; padding: 8px var(--ss-gutter); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-.ss-stay-row::-webkit-scrollbar { display: none; }
+.ss-stay-row { padding-block: 8px; }
 .ss-stay-moments { display: contents; }
 .ss-stay-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 var(--ss-gutter) 8px; }
 .ss-stay-dates label { display: flex; align-items: center; gap: 8px; color: #475569; font-size: var(--text-secondary); }
 .ss-stay-dates input { min-height: 44px; padding: 0 14px; border: 1px solid var(--color-warm-edge); border-radius: var(--radius-pill); background: white; color: var(--color-ink); font-size: var(--text-input); }
-/* At these widths "Most sun" ends right at the screen's edge and nothing looks cut off, so a fade says there's more. */
-@media (min-width: 366px) and (max-width: 389px) { .ss-stay-row { padding-right: 28px; mask-image: linear-gradient(to left, transparent, black 28px); } }
-@media (min-width: 1024px) { .ss-stay-row { flex-wrap: wrap; overflow: visible; } }
+@media (min-width: 1024px) { .ss-stay-row { flex-wrap: wrap; padding-right: var(--ss-gutter); overflow: visible; mask: none; } }
 .ss-stay-badge { margin-top: 5px; font-size: var(--text-caption); color: var(--color-gold-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ss-stay-badge--empty { color: #64748b; }
 .ss-stay-compare-toggle:disabled { opacity: .45; cursor: default; }

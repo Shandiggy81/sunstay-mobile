@@ -1837,7 +1837,7 @@ const AppContent = () => {
                                     <HomeDemoLinks className="ss-home-demo-links--head" />
                                 </div>
                                 {homeMode === 'after-dark' ? afterDarkPanel : <>
-                                <div className="ss-home-list-chips" onPointerDownCapture={e => e.stopPropagation()}>
+                                <div className="ss-home-list-chips ss-swipe-row" onPointerDownCapture={e => e.stopPropagation()}>
                                     {!staysActive && <span className="ss-explore-sort">{comfortSort ? <><ClayIcon name="indoor-warmth" size={22} />{comfortSort}</> : <><ClayIcon name="sun" size={22} />Sunniest first</>}</span>}
                                     {experienceFinder}
                                     <QuickFilterChips activeFilters={activeFilters} onToggle={handleFilterToggle} onClear={handleClearFilters}
