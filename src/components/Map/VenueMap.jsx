@@ -573,7 +573,7 @@ function computeSunLight(minutes, lat, lng) {
 // preview commits only on pointer-up / cancel / blur / keyup — never the
 // live scrub path.
 function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, staleGenerationsRef, nightMode = false, isVenueSelected = false, todMinutes = null }) {
-    const { weather, error: weatherError, unavailable: weatherUnavailable, setScorePreviewMinutes } = useWeather();
+    const { weather, error: weatherError, unavailable: weatherUnavailable } = useWeather();
     // Writer-only: publishing the scrub position re-renders the microclimate
     // readouts, not this component or the map.
     const { setTodMinutes } = useMicroclimateActions();
@@ -588,6 +588,7 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
     });
     const minutesRef = useRef(sliderMinutes);
     const lightTimerRef = useRef(null);
+    const pendingScrubRef = useRef(false);
     const lastLightApplyAtRef = useRef(0);
     const panPausedRef = useRef(false);
     const publishTodRef = useRef(null);
@@ -742,33 +743,20 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
         resumeMapPan();
     }, [cancelPendingLight, resumeMapPan]);
 
-    // Publish the slider's opening position once it mounts. Minutes are
-    // Melbourne wall-clock (AEST/AEDT), matching the sun curve index and
-    // the "is this the current hour?" comparison.
+    // The thumb is clamped to the map's range, but that display position
+    // is never published as a manual pick when the visitor is following Now.
     useEffect(() => {
-        if (todMinutes != null) return;
-        setTodMinutes(minutesRef.current);
-    }, [setTodMinutes, todMinutes]);
-
-    // Sunny (and any other writer) publishes through MicroclimateContext.
-    // Keep the thumb + 3D lights in lockstep when that value changes
-    // without this slider firing the input.
-    useEffect(() => {
-        if (todMinutes == null) return;
-        if (panPausedRef.current) return;
-        const n = Number(todMinutes);
-        if (!Number.isFinite(n)) return;
+        if (pendingScrubRef.current) return;
+        const n = todMinutes ?? localTimeToSliderMinutes();
         const clamped = Math.min(DAY_END_MIN, Math.max(DAY_START_MIN, Math.round(n)));
         if (clamped === minutesRef.current) return;
         minutesRef.current = clamped;
         setSliderMinutes(clamped);
         applyLight(clamped, { castShadows: true });
-        if (typeof setScorePreviewMinutes === 'function') {
-            setScorePreviewMinutes(clamped);
-        }
-    }, [todMinutes, applyLight, setScorePreviewMinutes]);
+    }, [todMinutes, nowMinutes, applyLight]);
 
     const handleScrub = (e) => {
+        pendingScrubRef.current = true;
         const v = Number(e.target.value);
         minutesRef.current = v;
         setSliderMinutes(v);
@@ -777,14 +765,12 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
     };
 
     const settleScrub = () => {
+        pendingScrubRef.current = false;
         cancelPendingLight();
         const v = minutesRef.current;
         setSliderMinutes((prev) => (prev === v ? prev : v));
         lastLightApplyAtRef.current = performance.now();
         applyLight(v, { castShadows: true });
-        if (typeof setScorePreviewMinutes === 'function') {
-            setScorePreviewMinutes(v);
-        }
         publishTodRef.current?.cancel();
         setTodMinutes(v);
     };
@@ -795,6 +781,12 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
     };
 
     const handleRangeRelease = () => {
+        if (pendingScrubRef.current) settleScrub();
+        resumeMapPan();
+    };
+
+    const commitRangePosition = () => {
+        // Tapping the already-clamped thumb is also an explicit selection.
         settleScrub();
         resumeMapPan();
     };
@@ -809,7 +801,7 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
     });
 
     const clock = formatClock(sliderMinutes);
-    const timeLabel = describeSliderTime(sliderMinutes, nowMinutes);
+    const timeLabel = describeSliderTime(pendingScrubRef.current ? sliderMinutes : todMinutes, nowMinutes);
 
     const jumpToNow = () => {
         const v = localTimeToSliderMinutes();
@@ -818,9 +810,9 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
         setSliderMinutes(v);
         lastLightApplyAtRef.current = performance.now();
         applyLight(v, { castShadows: true });
-        if (typeof setScorePreviewMinutes === 'function') setScorePreviewMinutes(v);
+        pendingScrubRef.current = false;
         publishTodRef.current?.cancel();
-        setTodMinutes(v);
+        setTodMinutes(null);
     };
 
     const selectPresetMinutes = (minutes) => {
@@ -842,8 +834,11 @@ function TimeOfDayLight({ mapRef, mapLoaded, generation, mapGenerationRef, stale
             min: DAY_START_MIN, max: DAY_END_MIN, step: TOD_SLIDER_STEP_MIN,
             value: sliderMinutes, onChange: handleScrub,
             onPointerDown: handleRangePointerDown, onFocus: pauseMapPan,
-            onPointerUp: handleRangeRelease, onPointerCancel: handleRangeRelease,
-            onBlur: handleRangeRelease, onKeyUp: settleScrub,
+            onPointerUp: commitRangePosition, onPointerCancel: handleRangeRelease,
+            onBlur: handleRangeRelease, onKeyUp: (event) => {
+                if (event.key === 'Home' || event.key === 'End') commitRangePosition();
+                else if (pendingScrubRef.current) settleScrub();
+            },
         }}
     />;
 }

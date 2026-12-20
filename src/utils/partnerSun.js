@@ -8,7 +8,6 @@ import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from './outs
 import { skyNow } from './skyNow.js';
 import { outdoorSunDay, sunMomentsFromDay } from './sunMoments.js';
 import { roundedSunDay } from './sunWindowsCard.js';
-import { localTimeToSliderMinutes } from './todMinutes.js';
 import { venueCardSunSection } from './venueCardSunFlow.js';
 import { windChip } from './venueConditionChips.js';
 import { sunSentence, venueFeelsLike, venueSunForecast } from './venueSun.js';
@@ -83,7 +82,6 @@ export function partnerDayModel({ venue, weather = null, weatherUnavailable = fa
             windSource: dayWind.factor?.source ?? null,
         },
         selectedMinutes,
-        nowSliderMinutes: localTimeToSliderMinutes(now),
     }) : null;
     // The same inputs the guest card hands its wind section.
     const wind = windTodayInputs({ dayWind, windNow, feelsLike, venue });

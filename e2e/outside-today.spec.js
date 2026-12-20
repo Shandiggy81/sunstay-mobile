@@ -400,6 +400,10 @@ test('list rows carry the strip in miniature, and a stay shows the building and 
   await expect(building.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
   await expect(sideRows.filter({ hasText: 'West side' })).toHaveAttribute('data-lit', 'true');
   await expect(sideRows.filter({ hasText: 'East side' })).not.toHaveAttribute('data-lit', 'true');
+  await building.getByRole('slider', { name: 'Time of day' }).fill('11');
+  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('11am');
+  await building.getByRole('button', { name: 'Back to now', exact: true }).click();
+  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('Now');
   // Only the sunniest side is open in full until the guest asks for the rest.
   const more = card.getByRole('button', { name: /^Show all 4 sides in full$/ });
   await expect(more).toHaveAttribute('aria-expanded', 'false');

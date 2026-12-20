@@ -24,7 +24,7 @@ import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
 import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
 import { clayScene, sceneInputs } from '../utils/clayScene.js';
-import { localTimeToSliderMinutes, melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
+import { melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
 import { windTodayInputs } from '../utils/windToday.js';
 import ClayIcon from './common/ClayIcon';
@@ -496,18 +496,9 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     unavailable: weatherUnavailableFlag,
     getSunScoreResult,
     fetchedAt: weatherFetchedAt,
-    setScorePreviewMinutes,
   } = useWeather();
-  const { setTodMinutes } = useMicroclimateActions();
-  // The card's slider moves the app's one time of day: the same minutes the
-  // map pins, the list and this card's score read. The map normally forwards
-  // them to the weather score; the card does it too in case the map never loaded.
-  // "Now" is the slider's own position for the current time, as the map's Now button sets it.
-  const selectOutsideMinutes = useCallback((minutes) => {
-    const value = minutes == null ? localTimeToSliderMinutes(new Date()) : minutes;
-    setTodMinutes(value);
-    if (typeof setScorePreviewMinutes === 'function') setScorePreviewMinutes(value);
-  }, [setTodMinutes, setScorePreviewMinutes]);
+  // These controls share one selection with the map and list. Null follows the clock.
+  const { setTodMinutes: selectOutsideMinutes } = useMicroclimateActions();
   const weatherData = contextWeather ?? weather ?? null;
   const weatherUnavailable = Boolean(
     weatherUnavailableFlag || weatherError || weatherData?.unavailable || weatherData?.source === 'demo',
@@ -662,7 +653,6 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     // What the tiles show for this moment, so "now" cannot disagree with them.
     live: { sunKind: (outdoorSummary ?? forecast.now)?.kind ?? null, rain: skyNowView?.rain ?? null, sunFraction: resolveSunFraction(microclimateEntry, null), windKmh: windNow?.kmh ?? null, feelsLike, windFrom: dayWind.direction, windSource: dayWind.factor?.source ?? null },
     selectedMinutes: todMinutes,
-    nowSliderMinutes: localTimeToSliderMinutes(now),
   }) : null;
   const windInputs = useMemo(
     () => windTodayInputs({ dayWind, windNow, feelsLike, venue }),

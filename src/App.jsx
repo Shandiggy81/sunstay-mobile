@@ -18,7 +18,7 @@ import { venueTypeLabel } from './utils/venueTypeLabel';
 import { filterChoiceKey } from './utils/filterRefit';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from './utils/balconySunEngine';
 import { miniStrip, outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
-import { localTimeToSliderMinutes, melbourneMinutesNow, skyMinutes } from './utils/todMinutes.js';
+import { melbourneMinutesNow, skyMinutes } from './utils/todMinutes.js';
 import OutsideMiniStrip from './components/OutsideMiniStrip.jsx';
 import { activeSunMoments, createSunMomentsJob, isSunMomentFilter, sameSunMomentInputs, SUN_MOMENT_FILTERS, sunMomentEmptyState, sunMomentsByVenue, venueMatchesSunMoments } from './utils/sunMomentFilters';
 import { runWhenIdle } from './utils/idleJob';
@@ -289,7 +289,6 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         shade: shadeByHour({ curve: microEntry?.sun_hour_fraction ?? null, timeZone: rowTimeZone }),
         windRows: rowWind.rows,
         selectedMinutes: todMinutes,
-        nowSliderMinutes: localTimeToSliderMinutes(new Date()),
     })) : null), [rowWind, sunForecast, microEntry, rowTimeZone, todMinutes]);
     const cafeSunLine = cafeSun ? rowSunLine(rowSun) : null;
     const hover = (type) => (event) => {

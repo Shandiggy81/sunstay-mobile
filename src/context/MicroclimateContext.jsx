@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useWeather } from './WeatherContext.jsx';
 import { useVenuesInBbox } from '../hooks/useVenuesInBbox';
 import { useScoreNow } from '../hooks/useCafeRowSun.js';
 import { lookupMicroclimateEntry, readMicroclimate } from '../utils/microclimate';
@@ -48,6 +49,7 @@ export const MicroclimateProvider = ({ children }) => {
     // null means "whatever the server resolved for now"; a number is the
     // Melbourne wall-clock minute the user has scrubbed to.
     const [todMinutes, setTodMinutesState] = useState(null);
+    const { setScorePreviewMinutes } = useWeather();
 
     const { byId, heldById, isLoading, error, source, count, newestComputedAt } = useVenuesInBbox(viewportBbox, { area: fallbackBbox });
 
@@ -60,13 +62,11 @@ export const MicroclimateProvider = ({ children }) => {
     }, []);
 
     const setTodMinutes = useCallback((minutes) => {
-        setTodMinutesState((prev) => {
-            if (minutes == null) return null;
-            const n = Number(minutes);
-            if (!Number.isFinite(n)) return prev;
-            return n === prev ? prev : n;
-        });
-    }, []);
+        const value = minutes == null ? null : Number(minutes);
+        if (value !== null && !Number.isFinite(value)) return;
+        setTodMinutesState(value);
+        setScorePreviewMinutes(value);
+    }, [setScorePreviewMinutes]);
 
     // Stable for the provider's lifetime, so writers never re-render.
     const actions = useMemo(

@@ -56,14 +56,12 @@ export function melbourneMinutesNow(date = new Date()) {
 export function describeSliderTime(sliderMinutes, nowRawMinutes, {
     min = TOD_DAY_START_MIN,
     max = TOD_DAY_END_MIN,
-    step = TOD_SLIDER_STEP_MIN,
 } = {}) {
-    const nowClamped = Math.min(max, Math.max(min, nowRawMinutes));
-    const atNow = Math.abs(sliderMinutes - nowClamped) < step;
+    const atNow = sliderMinutes == null;
     if (atNow && nowRawMinutes < min) return { label: 'Before sunrise', atNow: true };
     if (atNow && nowRawMinutes > max) return { label: 'After 8 pm', atNow: true };
     if (atNow) return { label: 'Sun right now', atNow: true };
-    return { label: sliderMinutes > nowClamped ? 'Later today' : 'Earlier today', atNow: false };
+    return { label: sliderMinutes === nowRawMinutes ? 'Selected time' : sliderMinutes > nowRawMinutes ? 'Later today' : 'Earlier today', atNow: false };
 }
 
 /**
@@ -73,6 +71,5 @@ export function describeSliderTime(sliderMinutes, nowRawMinutes, {
  * the guest picked is used as it is. No slider time yet (null) also means now.
  */
 export function skyMinutes(sliderMinutes, nowRawMinutes) {
-    if (sliderMinutes == null) return nowRawMinutes;
-    return describeSliderTime(sliderMinutes, nowRawMinutes).atNow ? nowRawMinutes : sliderMinutes;
+    return sliderMinutes ?? nowRawMinutes;
 }

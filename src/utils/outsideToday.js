@@ -107,8 +107,6 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  *   it is used only when the shade is the year-round curve.
  *   `rain` is the sky-now verdict's rain: 'likely' words a rainy now as forecast, not as falling
  * @param {number|null} [input.selectedMinutes] the app's time-of-day slider (minutes past local midnight), or null for now
- * @param {number|null} [input.nowSliderMinutes] where that slider sits for "now" (todMinutes.localTimeToSliderMinutes).
- *   The app's slider only covers 6am to 8pm, so at night "now" is pinned to one end of it.
  * @returns {null | {
  *   isNow: boolean, nowHour: number, selectedHour: number, timeLabel: string, whenLabel: string, spoken: string,
  *   shadeSource: 'windows'|'curve'|null,
@@ -126,7 +124,7 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  * }} null when there is no hourly sky to draw
  */
 export function outsideToday(input = {}) {
-    const { forecast, shade = null, windRows = [], live = null, selectedMinutes = null, nowSliderMinutes = null } = input ?? {};
+    const { forecast, shade = null, windRows = [], live = null, selectedMinutes = null } = input ?? {};
     const sky = Array.isArray(forecast?.hours) && forecast.hours.length === HOURS_IN_DAY ? forecast.hours : null;
     const nowDecimal = finite(forecast?.nowHour);
     if (!sky || nowDecimal == null || !forecast.hasHourly) return null;
@@ -134,9 +132,8 @@ export function outsideToday(input = {}) {
     const nowHour = Math.min(HOURS_IN_DAY - 1, Math.max(0, Math.floor(nowDecimal)));
     const hourOf = minutes => Math.floor((((Math.round(minutes) % 1440) + 1440) % 1440) / 60);
     const picked = finite(selectedMinutes);
-    const pinned = finite(nowSliderMinutes);
-    // "Now" is no selection, the current hour, or the slider resting where it shows now.
-    const isNow = picked == null || hourOf(picked) === nowHour || (pinned != null && hourOf(picked) === hourOf(pinned));
+    // Only no selection follows the clock; 8 pm is still a pick after sunset.
+    const isNow = picked == null;
     const selectedHour = isNow ? nowHour : hourOf(picked);
 
     const rowByHour = new Map();
@@ -199,7 +196,11 @@ export function outsideToday(input = {}) {
     // The clay scene's state for each hour: the verdict's own, with now from the card's live reading, worked out
     // without the wind so a missing wind forecast (#338) never blanks the picture. Null where the sky isn't known.
     const hourStates = outdoorHourStates(withLive.map(withoutWind))
-        .map((state, hour) => (withLive[hour].isDaylight && !withLive[hour].skyKnown ? null : state));
+        .map((state, hour) => {
+            const entry = !isNow && hour === selectedHour ? base[hour] : withLive[hour];
+            if (entry.isDaylight && !entry.skyKnown) return null;
+            return !isNow && hour === selectedHour ? sunStates[hour] : state;
+        });
 
     // One night hour either side of the daylight, widened to hold now and the chosen hour.
     const lit = base.filter(entry => entry.isDaylight).map(entry => entry.hour);
@@ -227,8 +228,9 @@ export function outsideToday(input = {}) {
         });
     }
 
-    const at = withLive[selectedHour];
-    const result = at.isDaylight && !at.skyKnown ? null : outdoorVerdict({ hours: withLive, index: selectedHour });
+    const selectedHours = isNow ? withLive : base;
+    const at = selectedHours[selectedHour];
+    const result = at.isDaylight && !at.skyKnown ? null : outdoorVerdict({ hours: selectedHours, index: selectedHour });
     // Every daylight hour from now on that has a reading. An hour with no wind
     // forecast (#338) is a gap in the day, not its end.
     const slots = [];

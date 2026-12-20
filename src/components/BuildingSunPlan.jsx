@@ -101,7 +101,7 @@ export default function BuildingSunPlan({ day, now, forecast = null, sky = null,
     const shared = Boolean(time?.live && onSelectMinutes);
     const picked = shared ? (Number.isFinite(selectedMinutes) ? Math.floor(selectedMinutes / 60) : null) : localHour;
     const hour = time ? Math.max(time.start, Math.min(time.end, picked ?? time.nowHour)) : null;
-    const observed = Boolean(time?.live && hour === time.nowHour && (shared || picked == null));
+    const observed = Boolean(time?.live && hour === time.nowHour && picked == null);
     const kind = observed ? sky?.kind : forecastKindAt(forecast, hour * 60);
     const pale = Boolean(time?.live && onSelectMinutes && kind !== 'sun' && kind !== 'part');
     const view = day?.sides.length && buildingSunAt(day, time, now, hour,
@@ -125,11 +125,12 @@ export default function BuildingSunPlan({ day, now, forecast = null, sky = null,
                         min={time.start} max={time.end} step="1" value={hour}
                         onChange={event => {
                             const hour = Number(event.target.value);
-                            if (shared) onSelectMinutes(hour === time.nowHour ? null : hour * 60);
+                            if (shared) onSelectMinutes(hour * 60);
                             else setLocalHour(hour === time.nowHour && time.live ? null : hour);
                         }} />
                     <span aria-hidden="true">{formatHour(time.start)}</span><span aria-hidden="true">{formatHour(time.end)}</span>
                 </div>
+                {shared && picked != null && <button type="button" className="ss-outside__now" onClick={() => onSelectMinutes(null)}>Back to now</button>}
             </> : <p className="ss-building-sun__empty">Sun estimate unavailable</p>}
             {children ? children(view || null) : view ? <SideCards sides={view.sides} /> : null}
             {windLine && <p className="ss-building-sun__note ss-building-sun__wind"><ClayIcon name="windsock" size={24} />{windLine}</p>}
