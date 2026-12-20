@@ -592,6 +592,7 @@ const AppContent = () => {
     // Let useVenues start its live lookup before declaring a shared ID missing.
     const [venueLookupStarted, setVenueLookupStarted] = useState(false);
     const [linkVenueId, setLinkVenueId] = useState(() => readVenueLinkId(window.location.search));
+    const sharedFallbackId = useRef(null);
     useEffect(() => { setVenueLookupStarted(true); }, []);
     const [{ id: reportId, date: reportDate }, setReportRoute] = useState(() => readHotelSunReportRoute(window.location.search));
     const reportVenue = useMemo(() => findHotelSunReportVenue(venues, reportId), [venues, reportId]);
@@ -1105,6 +1106,7 @@ const AppContent = () => {
 
     const handleVenueSelect = useCallback((venue) => {
         if (!venue) return;
+        sharedFallbackId.current = null;
         pullRefreshRef.current?.reset?.();
         setLinkVenueId(null); // A deliberate selection replaces a pending share.
         setPreviewVenue(null);
@@ -1114,6 +1116,7 @@ const AppContent = () => {
     }, []);
 
     const handleCloseCard  = useCallback(() => {
+        sharedFallbackId.current = null;
         pullRefreshRef.current?.reset?.();
         setSelectedVenue(null);
         setVenueCardLowered(false);
@@ -1128,8 +1131,25 @@ const AppContent = () => {
         [linkVenueId, venues, venuesLoading, venueLookupStarted, venueError],
     );
     useEffect(() => {
-        if (venueLink.status === 'found') handleVenueSelect(venueLink.venue);
-    }, [venueLink, handleVenueSelect]);
+        if (venueLink.status !== 'found') return;
+        handleVenueSelect(venueLink.venue);
+        if (venueSource === 'fallback') sharedFallbackId.current = String(venueLink.venue.id);
+    }, [venueLink, handleVenueSelect, venueSource]);
+    useEffect(() => {
+        // A bundled copy can open during an outage. When the live catalogue
+        // returns, update that same open card without navigating or reopening
+        // a card the guest has already closed.
+        const id = sharedFallbackId.current;
+        if (!id || venueSource !== 'supabase') return;
+        sharedFallbackId.current = null;
+        if (!selectedVenue || String(selectedVenue.id) !== id) return;
+        const live = venues.find(venue => String(venue.id) === id);
+        if (live) setSelectedVenue(live);
+        else {
+            setLinkVenueId(id);
+            setSelectedVenue(null);
+        }
+    }, [venueSource, venues, selectedVenue]);
     const dismissVenueLink = useCallback(() => {
         window.history.replaceState({ ...window.history.state, venueCardEntry: false }, '', venueLinkUrl(window.location.href, null));
         setLinkVenueId(null);
@@ -1151,6 +1171,7 @@ const AppContent = () => {
     useEffect(() => { venuesRef.current = venues; }, [venues]);
     useEffect(() => {
         const syncCardFromUrl = () => {
+            sharedFallbackId.current = null;
             const id = readVenueLinkId(window.location.search);
             const venue = id ? venuesRef.current.find(v => String(v.id) === id) : null;
             setLinkVenueId(id && !venue ? id : null);
