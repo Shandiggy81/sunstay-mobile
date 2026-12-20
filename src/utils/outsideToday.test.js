@@ -349,22 +349,20 @@ describe('outsideToday', () => {
         for (const bad of [undefined, null, {}, { forecast: null }, { forecast: { hours: [], nowHour: 11, hasHourly: true } }]) assert.equal(outsideToday(bad), null);
     });
 
-    it('treats the slider resting on its position for now as now', () => {
+    it('follows the clock only with no selection', () => {
         const hourly = hourlyBlock();
         const rows = rowsFor(hourly);
-        // 3am: the app's slider starts at 6am, so "now" is pinned there.
-        const night = outsideToday({ forecast: forecastAt(3, hourly), windRows: rows, selectedMinutes: 360, nowSliderMinutes: 360 });
-        assert.equal(night.isNow, true);
-        assert.equal(night.selectedHour, 3);
-        assert.equal(night.verdict.state, 'dawn');
-        // 11:55am snaps to 12:00 on the slider: still now, described as the real hour.
-        const snapped = outsideToday({ forecast: forecastAt(11, hourly, 55), windRows: rows, selectedMinutes: 720, nowSliderMinutes: 720 });
-        assert.equal(snapped.isNow, true);
-        assert.equal(snapped.selectedHour, 11);
-        // Any other hour is a choice.
-        const chosen = outsideToday({ forecast: forecastAt(11, hourly), windRows: rows, selectedMinutes: 15 * 60, nowSliderMinutes: 675 });
-        assert.equal(chosen.isNow, false);
-        assert.equal(chosen.selectedHour, 15);
+        const forecast = forecastAt(21, hourly, 30);
+        const live = outsideToday({ forecast, windRows: rows });
+        const preview = outsideToday({ forecast, windRows: rows, selectedMinutes: 20 * 60 });
+        assert.equal(live.isNow, true);
+        assert.equal(live.selectedHour, 21);
+        assert.equal(preview.isNow, false);
+        assert.equal(preview.selectedHour, 20);
+
+        const early = outsideToday({ forecast: forecastAt(3, hourly), windRows: rows, selectedMinutes: 360 });
+        assert.equal(early.isNow, false);
+        assert.equal(early.selectedHour, 6);
     });
 
     it('wraps the slider minutes and leaves its inputs untouched', () => {
@@ -373,7 +371,7 @@ describe('outsideToday', () => {
         const rows = rowsFor(hourly);
         const before = JSON.stringify([forecast, rows]);
         assert.equal(outsideToday({ forecast, windRows: rows, selectedMinutes: 24 * 60 + 14 * 60 + 59 }).selectedHour, 14);
-        assert.equal(outsideToday({ forecast, windRows: rows, selectedMinutes: 11 * 60 + 5 }).isNow, true);
+        assert.equal(outsideToday({ forecast, windRows: rows, selectedMinutes: 11 * 60 + 5 }).isNow, false);
         assert.equal(outsideToday({ forecast, windRows: rows, selectedMinutes: NaN }).isNow, true);
         assert.equal(JSON.stringify([forecast, rows]), before);
     });

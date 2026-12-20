@@ -6,7 +6,8 @@ const now = new Date('2026-10-19T00:00:00Z'); // 11am Melbourne
 test('home time button follows existing presets and arbitrary preview minutes', () => {
     const label = minutes => homePreviewLabel({ minutes, now, weather: null });
     assert.equal(label(null), 'Now');
-    assert.equal(label(660), 'Now');
+    assert.equal(label(660), '11am');
+    assert.equal(homePreviewLabel({ minutes: 1200, now: new Date('2026-12-18T10:34:00Z') }), '8pm');
     assert.equal(label(720), 'Lunch');
     assert.equal(label(900), 'Arvo');
     assert.equal(label(870), '2:30pm');

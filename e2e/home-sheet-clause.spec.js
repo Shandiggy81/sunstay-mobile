@@ -15,10 +15,11 @@ const clayIcon = name => new RegExp(`/${name}-[\\w-]{8}\\.webp$`);
 /** The clause after the venue count, as shown (the peek and the open sheet both render one). */
 const clause = page => page.locator('.ss-home-sun-clause').filter({ visible: true }).first();
 
-async function boot(page, baseURL, now, forecast = weather) {
+async function boot(page, baseURL, now, forecast = weather, { ticking = false } = {}) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.clock.setFixedTime(now);
+  if (ticking) await page.clock.install({ time: now });
+  else await page.clock.setFixedTime(now);
   await page.context().routeWebSocket('**', socket => socket.close());
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -132,5 +133,118 @@ test('venue list: a fine day stays sunniest first, with no comfort reasons', asy
   await openList(page);
   await expect(list(page).locator('.ss-explore-sort')).toHaveText('Sunniest first');
   await expect(list(page).locator('.ss-vlc-moment')).toHaveCount(0);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+/** At night the sheet opens in After Dark; the venue list is one tap away in Sun. */
+const showSun = page => page.getByRole('group', { name: 'Home sheet mode', exact: true }).getByRole('button', { name: 'Sun', exact: true }).click();
+const badgedRows = page => list(page).locator('.ss-venue-list-card').filter({ has: page.locator('.ss-vlc-badge') });
+
+test('venue list: after dark the badge says Night and the line leaves After dark out', async ({ page, baseURL }, testInfo) => {
+  const errors = await boot(page, baseURL, melbourne(21));
+  await showSun(page);
+  await openList(page);
+  const first = badgedRows(page).first();
+  await expect(first.locator('.ss-vlc-badge')).toHaveText('Night');
+  await expect(first.locator('.ss-vlc-badge')).toHaveAttribute('title', 'After dark');
+  await expect(first.locator('.ss-vlc-sun-line')).not.toHaveText(/after dark/i);
+  await expect(first.getByRole('button', { name: /^Venue: / })).toHaveAttribute('aria-label', /Sun score not shown after dark/);
+  for (const row of await badgedRows(page).all()) {
+    const shown = (await row.locator('.ss-vlc-sun-line, .ss-vlc-badge').allTextContents()).join(' ');
+    expect(shown.match(/after dark|\bnight\b/gi) ?? [], shown).toHaveLength(1);
+    const name = await row.getByRole('button', { name: /^Venue: / }).getAttribute('aria-label');
+    expect(name.match(/after dark/gi) ?? [], name).toHaveLength(1);
+  }
+  const screenshot = testInfo.outputPath('night-list-390.png');
+  await page.screenshot({ path: screenshot });
+  await testInfo.attach('List after dark at 390×844', { path: screenshot, contentType: 'image/png' });
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('venue list: before sunrise the line keeps Sun up beside the Night badge', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL, melbourne(5));
+  await showSun(page);
+  await openList(page);
+  const first = badgedRows(page).first();
+  await expect(first.locator('.ss-vlc-badge')).toHaveText('Night');
+  await expect(first.locator('.ss-vlc-sun-line')).toHaveText(/^Sun up /);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+// In midsummer the sun sets about 8:40pm, after the time slider's 8pm end, so "Now" sits on 8pm all evening.
+const december = JSON.parse(JSON.stringify(weather).replaceAll('2026-10-19', '2026-12-18').replaceAll('2026-10-20', '2026-12-19'));
+for (const [when, now, night] of [
+  ['8:30pm, before sunset', new Date('2026-12-18T09:30:00Z'), false],
+  ['9:34pm, after sunset', new Date('2026-12-18T10:34:00Z'), true],
+]) {
+  test(`a December evening at ${when}: the card and the list ${night ? 'say Night' : 'keep the score'}`, async ({ page, baseURL }) => {
+    const errors = await boot(page, baseURL, now, december);
+    if (night) await showSun(page);
+    await openList(page);
+    await list(page).getByRole('button', { name: /^Venue: / }).first().click();
+    const card = page.getByRole('dialog', { name: /details$/ });
+    // There is no map in this build to set the time, so the card's slider does: away from now, then back.
+    await card.getByRole('slider', { name: 'Time of day', exact: true }).press('Home');
+    await card.getByRole('button', { name: 'Back to now', exact: true }).click();
+    const score = card.locator('.ss-venue-score-pair');
+    if (night) await expect(score).toContainText('Night');
+    else await expect(score.getByRole('img', { name: /^Sun score \d+/ })).toBeVisible();
+
+    await card.getByRole('button', { name: 'Close venue details', exact: true }).first().click();
+    await openList(page);
+    if (night) await expect(badgedRows(page).first().locator('.ss-vlc-badge')).toHaveText('Night');
+    else {
+      await expect(list(page).locator('.ss-vlc-score-ring').first()).toBeVisible();
+      await expect(badgedRows(page)).toHaveCount(0);
+    }
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
+}
+
+test('a list left open past sunset moves to Night as a whole, badge and line together', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL, new Date('2026-12-18T09:30:00Z'), december, { ticking: true }); // 8:30pm
+  await showSun(page); // Chosen by hand, so the sheet stays on venues when the sun goes down.
+  await openList(page);
+  const row = list(page).locator('.ss-venue-list-card').first();
+  await expect(row.locator('.ss-vlc-score-ring')).toBeVisible();
+  await expect(row.locator('.ss-vlc-sun-line')).toHaveText(/^Sunny until 8:4\dpm/);
+
+  await page.clock.fastForward(20 * 60_000); // 8:50pm, sunset was about 8:41pm
+  await expect(row.locator('.ss-vlc-badge')).toHaveText('Night');
+  const badges = await badgedRows(page).count();
+  expect(badges).toBeGreaterThan(1);
+  await expect(badgedRows(page).filter({ has: page.locator('.ss-vlc-badge', { hasText: 'Night' }) })).toHaveCount(badges);
+  // Every row, not just the first: rows that were on screen before sunset stay mounted.
+  expect((await badgedRows(page).getByRole('button', { name: /^Venue: / }).evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label'))))
+    .filter(name => /Sunny until/.test(name))).toEqual([]);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('manual 8pm stays a daytime preview after sunset until Back to now', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL, new Date('2026-12-18T10:34:00Z'), december);
+  await showSun(page);
+  await openList(page);
+  await list(page).getByRole('button', { name: /^Venue: / }).first().click();
+  const card = page.getByRole('dialog', { name: /details$/ });
+  const slider = card.getByRole('slider', { name: 'Time of day', exact: true });
+  const wind = card.getByRole('slider', { name: 'Wind hour', exact: true });
+  const score = card.locator('.ss-venue-score-pair');
+  await expect(slider).toHaveValue('21');
+  await expect(score).toContainText('Night');
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveValue('20');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^8pm/);
+  await expect(wind).toHaveValue('20');
+  await expect(score).not.toContainText('Night');
+
+  await card.getByRole('button', { name: 'Close venue details', exact: true }).first().click();
+  await openList(page);
+  await expect(list(page).locator('.ss-vlc-badge').filter({ hasText: 'Night' })).toHaveCount(0);
+  await list(page).getByRole('button', { name: /^Venue: / }).first().click();
+  await expect(slider).toHaveValue('20');
+  await card.getByRole('button', { name: 'Back to now', exact: true }).click();
+  await expect(slider).toHaveValue('21');
+  await expect(wind).toHaveValue('21');
+  await expect(score).toContainText('Night');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });

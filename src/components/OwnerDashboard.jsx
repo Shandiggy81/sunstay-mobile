@@ -17,7 +17,6 @@ import { usePartnerTools } from '../hooks/usePartnerTools.js';
 import { useVenueSunProfile } from '../hooks/useVenueSunProfile.js';
 import { lookupMicroclimateEntry } from '../utils/microclimate.js';
 import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
-import { localTimeToSliderMinutes } from '../utils/todMinutes.js';
 import { ownerSwitchDefaults } from '../utils/venueFeaturePin.js';
 import { partnerServiceHours, partnerTodayTasks, venueDateLabel } from '../utils/partnerToday.js';
 import { partnerClock, upcomingPartnerEvents } from '../utils/partnerTools.js';
@@ -179,20 +178,14 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
 
     // The Sun tab's day is the guest card's "Today outside" scene: the same
     // forecast, venue reading and time of day, so the two move together.
-    const { weather, error: weatherError, unavailable: weatherUnavailable, setScorePreviewMinutes } = useWeather();
+    const { weather, error: weatherError, unavailable: weatherUnavailable } = useWeather();
     const { todMinutes, byId } = useMicroclimateState();
-    const { setTodMinutes } = useMicroclimateActions();
+    const { setTodMinutes: selectMinutes } = useMicroclimateActions();
     const { horizon, geometryConfidence } = useVenueSunProfile(service ? venueId : null);
     const microclimate = lookupMicroclimateEntry(byId, venueId);
     const day = useMemo(() => (service ? partnerDayModel({ venue: guestVenue, weather, weatherUnavailable: Boolean(weatherUnavailable || weatherError),
         microclimate, horizon, now, selectedMinutes: todMinutes }) : null),
     [service, guestVenue, weather, weatherUnavailable, weatherError, microclimate, horizon, now, todMinutes]);
-    // VenueCard's selectOutsideMinutes: null is now.
-    const selectMinutes = useCallback(minutes => {
-        const value = minutes == null ? localTimeToSliderMinutes(new Date()) : minutes;
-        setTodMinutes(value);
-        if (typeof setScorePreviewMinutes === 'function') setScorePreviewMinutes(value);
-    }, [setTodMinutes, setScorePreviewMinutes]);
     const space = partnerOutdoorSpace(venue, previewedTags);
     const sunLine = partnerSunLine({ space, summary: day?.summary ?? null });
     const sunSource = service ? sunSourceConfidence({ horizon, geometryConfidence, dataSource: venue.data_source }) : null;

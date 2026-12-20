@@ -1,6 +1,6 @@
 import React, { useId, useMemo } from 'react';
 import { ArrowUp } from 'lucide-react';
-import { DayChartSlider, pickHour } from './DayChart.jsx';
+import { DayChartSlider } from './DayChart.jsx';
 import { goodTimes, windTodayChart, windTodayLine } from '../utils/windToday.js';
 import './WindToday.css';
 
@@ -70,7 +70,7 @@ function WindHourChart({ chart }) {
     );
 }
 
-function GoodTimes({ times, model, onSelectMinutes }) {
+function GoodTimes({ times, nowHour, onSelectMinutes }) {
     const timesId = useId();
     return (
         <div className="ss-wind-today__block" data-wind-times>
@@ -86,7 +86,7 @@ function GoodTimes({ times, model, onSelectMinutes }) {
                 {times.pills.map(pill => (
                     <li key={pill.hour}>
                         <button type="button" aria-pressed={pill.pressed} data-best={pill.best || undefined}
-                            onClick={() => pickHour(model, onSelectMinutes, pill.hour)}>
+                            onClick={() => onSelectMinutes(pill.hour === nowHour ? null : pill.hour * 60)}>
                             <strong>{pill.label}</strong>{' '}
                             {pill.kmh != null && <span>{pill.kmh} km/h</span>}
                         </button>
@@ -157,7 +157,7 @@ export default function WindToday({ model, rows, now, shelter, warning, showSun 
                     {chart.estimates.shelter && <p className="ss-wind-today__note">Paler hours use estimated shelter for a different wind direction.</p>}
                 </>
             )}
-            {times && <GoodTimes times={times} model={model} onSelectMinutes={onSelectMinutes} />}
+            {times && <GoodTimes times={times} nowHour={model.nowHour} onSelectMinutes={onSelectMinutes} />}
             {shelter && <WindShelter shelter={shelter} />}
         </Wrapper>
     );
