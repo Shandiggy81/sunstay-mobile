@@ -495,7 +495,7 @@ const ChatWidget = ({
               onChange={event => setInputValue(event.target.value)}
               placeholder="Ask Sunny anything..."
             />
-            <button type="submit" disabled={!inputValue.trim()} className="ss-action ss-action--primary ss-sunny-send" aria-label="Send">
+            <button type="submit" disabled={!inputValue.trim()} className="ss-action ss-action--primary ss-action--icon" aria-label="Send">
               <Send size={18} aria-hidden="true" />
             </button>
           </form>

@@ -59,6 +59,7 @@
   mask: linear-gradient(to left, transparent, black var(--ss-swipe-fade)) top / 100% calc(100% - 1px) no-repeat, linear-gradient(black, black) bottom / 100% 1px no-repeat;
 }
 .ss-swipe-row::-webkit-scrollbar { display: none; }
+.ss-swipe-row > .ss-action { flex-shrink: 0; }
 
 /* One switch, for two or three choices that swap what's on screen: a white pill on a cream track.
    The chosen side is aria-pressed or aria-selected. After Dark sets the four colours to its own. */
@@ -101,6 +102,8 @@
   box-shadow: var(--shadow-e2);
 }
 
+/* One set of buttons. --primary is the main thing to do, --secondary comes second, and --tertiary is a small
+   action: words alone, still big enough to tap. --icon is a button with a picture and no words. */
 .ss-action:is(button, a) {
   display: inline-flex;
   align-items: center;
@@ -108,7 +111,7 @@
   gap: var(--ss-space-2);
   min-inline-size: var(--ss-hit);
   min-block-size: var(--ss-hit);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   font-size: var(--text-body);
   font-weight: 700;
   line-height: 1.25;
@@ -117,8 +120,14 @@
   transition: background-color var(--ss-motion-fast) var(--ss-ease), opacity var(--ss-motion-fast) var(--ss-ease);
 }
 
-.ss-action.ss-action--primary { background: var(--color-ink); color: white; }
-.ss-action.ss-action--secondary { background: var(--color-gold-soft); color: var(--color-gold-text); }
+.ss-action.ss-action--primary { padding: var(--ss-space-2) var(--ss-space-4); background: var(--color-ink); color: white; }
+.ss-action.ss-action--secondary { padding: var(--ss-space-2) var(--ss-space-4); border: 1px solid var(--color-warm-edge); background: white; color: var(--color-gold-text); }
 .ss-action.ss-action--tertiary { background: transparent; color: var(--color-gold-text); }
+.ss-action.ss-action--icon { flex: 0 0 var(--ss-hit); inline-size: var(--ss-hit); padding: 0; }
+@media (hover: hover) {
+  .ss-action.ss-action--primary:not(:disabled):hover { background: #1e293b; }
+  .ss-action.ss-action--secondary:not(:disabled):hover { background: #fffbeb; }
+  .ss-action.ss-action--tertiary:not(:disabled):hover { text-decoration: underline; text-underline-offset: 2px; }
+}
 .ss-action:not(:disabled):active { filter: brightness(.94); }
 .ss-action:disabled { cursor: default; opacity: .58; }

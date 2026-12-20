@@ -284,10 +284,10 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
     <div ref={dialog} className="ss-sun-report" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
       <div className="ss-sun-report__toolbar ss-sun-report__screen-only">
         <div className="ss-sun-report__toolbar-inner">
-          <button className="ss-sun-report__button" type="button" onClick={onClose}><ArrowLeft size={18} aria-hidden="true" />Back</button>
+          <button className="ss-action ss-action--secondary" type="button" onClick={onClose}><ArrowLeft size={18} aria-hidden="true" />Back</button>
           <div className="ss-sun-report__actions">
-            <button className="ss-sun-report__button ss-sun-report__button--icon" type="button" onClick={() => window.print()} disabled={!report} aria-label="Print"><Printer size={18} aria-hidden="true" /></button>
-            {venue?.id != null && <button className="ss-sun-report__button ss-sun-report__button--primary" type="button" onClick={share}><Share2 size={18} aria-hidden="true" />Share</button>}
+            <button className="ss-action ss-action--secondary ss-action--icon" type="button" onClick={() => window.print()} disabled={!report} aria-label="Print"><Printer size={18} aria-hidden="true" /></button>
+            {venue?.id != null && <button className="ss-action ss-action--primary" type="button" onClick={share}><Share2 size={18} aria-hidden="true" />Share</button>}
           </div>
         </div>
       </div>

@@ -21,7 +21,7 @@ export default function StaySunPicker({ moment, date, onMoment, onDate, compareC
       </div>
       {/* The name starts with the date it shows, so a speech user can say it (WCAG 2.5.3). */}
       <button type="button" className="ss-chip ss-chip--selectable" aria-label={`${selectedStayDateLabel(date)}, choose stay date`} aria-expanded={datesOpen} onClick={() => setDatesOpen(!datesOpen)}><ClayIcon name="clock" size={26} />{selectedStayDateLabel(date)} ▾</button>
-      {comparing && <button type="button" className="ss-chip ss-chip--selectable" onClick={onCompare}>Compare ({compareCount}/3)</button>}
+      {comparing && <button type="button" className="ss-action ss-action--secondary" onClick={onCompare}>Compare ({compareCount}/3)</button>}
     </div>
     {datesOpen && <div className="ss-stay-dates">
       {[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['saturday', 'This Saturday']].map(([id, label]) => <button key={id} type="button" className="ss-chip ss-chip--selectable" onClick={() => { onDate(id === 'today' ? null : id); setDatesOpen(false); }}>{label}</button>)}

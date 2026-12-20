@@ -7,6 +7,11 @@ const WARM_EDGE = '1px solid rgb(236, 230, 217)';
 const INK = 'rgb(15, 23, 42)', WHITE = 'rgb(255, 255, 255)', GOLD_WORDS = 'rgb(146, 64, 14)';
 const CHIP_OFF = { background: WHITE, edge: WARM_EDGE, words: INK, text: '14px 600', height: 44, round: true, shadow: 'none' };
 const CHIP_ON = { ...CHIP_OFF, background: 'rgb(254, 243, 199)', edge: '1px solid rgb(251, 191, 36)', words: GOLD_WORDS };
+// The black button is the main thing to do, the white one comes second, and a small action is gold-brown words alone.
+const MAIN = { background: INK, edge: 'none', words: WHITE, text: '14px 700', round: true, tall: true };
+const SECOND = { ...MAIN, background: WHITE, edge: WARM_EDGE, words: GOLD_WORDS };
+const SMALL = { ...MAIN, background: 'rgba(0, 0, 0, 0)', words: GOLD_WORDS };
+const WARM_LINE = '1px solid rgb(241, 236, 226)';
 const GOLD_PILL = 'rgb(252, 211, 77)';
 const SWITCH = { track: 'rgb(246, 241, 230)', pill: [WHITE], sides: [`rgba(0, 0, 0, 0) ${INK} 14px 700 44px`] };
 
@@ -50,6 +55,12 @@ async function expectLook(controls, expected, where) {
   for (let i = 0; i < count; i++) {
     expect.soft(await look(controls.nth(i)), `${where}: ${(await controls.nth(i).innerText()).replace(/\s+/g, ' ')}`).toEqual(expected);
   }
+}
+
+/** Buttons are 44px, or 52px at the foot of a sheet, so their height only has to be enough to tap. */
+async function expectButton(control, expected, where) {
+  const { background, edge, words, text, round, height } = await look(control);
+  expect.soft({ background, edge: edge.startsWith('0px') ? 'none' : edge, words, text, round, tall: height >= 44 }, where).toEqual(expected);
 }
 
 /** A switch's track, the pill on its chosen side, and how its sides look (one line when they all match). */
@@ -154,6 +165,68 @@ for (const width of [390, 320]) {
     expect(seen).toEqual({ rows: 1, sideways: 0 });
     await sheet(page).getByRole('button', { name: 'Compare', exact: true }).first().click();
     await expect(row.getByRole('button', { name: 'Compare (1/3)', exact: true })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('main buttons, second buttons and small actions look the same', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL);
+  await page.getByRole('button', { name: 'Ask Sunny', exact: true }).click();
+  const chat = page.getByRole('dialog', { name: 'Ask Sunny', exact: true });
+  await chat.getByRole('textbox', { name: 'Message Sunny' }).fill('Hi');
+  await expectButton(chat.getByRole('button', { name: 'Send', exact: true }), MAIN, "Sunny's Send");
+  await chat.getByRole('button', { name: /^Close/ }).click();
+
+  await openStays(page);
+  await sheet(page).getByRole('button', { name: 'Compare', exact: true }).first().click();
+  await expectButton(sheet(page).getByRole('button', { name: 'Compare (1/3)', exact: true }), SECOND, 'Stays, Compare (1/3)');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const filters = page.getByRole('dialog', { name: /Filters/ });
+  await expectButton(filters.getByRole('button', { name: /^Show \d+ venues?/ }), MAIN, 'Filters, Show venues');
+  await expectButton(filters.getByRole('button', { name: 'Clear all', exact: true }), SMALL, 'Filters, Clear all');
+
+  await page.goto('/?venue=dv-20');
+  const venue = page.getByRole('article', { name: 'Mr Tulk', exact: true });
+  await expectButton(venue.getByRole('link', { name: 'Get directions', exact: true }), MAIN, 'Venue, Get directions');
+  await expectButton(venue.locator('.ss-venue-footer').getByRole('link', { name: 'Website', exact: true }), SECOND, 'Venue, Website');
+
+  await page.goto('/?venue=dv-melb-stay-01');
+  const stay = page.getByRole('article', { name: 'Pullman Melbourne City Centre', exact: true });
+  await expectButton(stay.getByRole('link', { name: /^Visit property website/ }), MAIN, 'Stay, Visit property website');
+  await expectButton(stay.getByRole('link', { name: /^Get directions/ }), SMALL, 'Stay, Get directions');
+
+  await page.goto('/?report=dv-melb-stay-01');
+  const report = page.getByRole('dialog', { name: 'Pullman Melbourne City Centre', exact: true });
+  await expectButton(report.getByRole('button', { name: 'Share', exact: true }), MAIN, 'Sun report, Share');
+  await expectButton(report.getByRole('button', { name: 'Back', exact: true }), SECOND, 'Sun report, Back');
+  await expectButton(report.getByRole('button', { name: 'Print', exact: true }), SECOND, 'Sun report, Print');
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('one thin warm line parts rows and sections', async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  const expectLine = async (part, where, side = 'bottom') => expect.soft(await part.evaluate((el, name) => {
+    const css = getComputedStyle(el);
+    return ['width', 'style', 'color'].map(part => css.getPropertyValue(`border-${name}-${part}`)).join(' ');
+  }, side), where).toBe(WARM_LINE);
+  await openList(page);
+  await expectLine(sheet(page).locator('.ss-home-list-chips'), 'Under the chips');
+  await expectLine(sheet(page).locator('.ss-venue-list-card').first(), 'Between venues', 'top');
+  await page.goto('/?venue=dv-20');
+  const panel = await openManager(page, 'Mr Tulk');
+  await expectLine(panel.locator('.ss-partner-header'), "Under the manager's name");
+  await expectLine(panel.locator('.ss-partner-tabs-bar'), "Under the manager's tabs");
+});
+
+for (const width of [390, 320]) {
+  test(`the weather card keeps its icons inside its rounded corners at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await boot(page, baseURL);
+    const card = page.locator('.ss-home-weather-card');
+    const room = await card.evaluate(el => {
+      const edge = el.getBoundingClientRect();
+      return Math.min(...[...el.querySelectorAll('img')].flatMap(img => { const box = img.getBoundingClientRect(); return [box.top - edge.top, edge.bottom - box.bottom]; }));
+    });
+    expect(room, 'space above and below the icons').toBeGreaterThanOrEqual(4);
   });
 }
 
@@ -277,6 +350,7 @@ test.describe('on a computer', () => {
     await experiences(column).getByRole('button', { name: /^Sunset drinks/ }).click();
     await expectLook(experiences(column).getByRole('button', { name: /^Sunset drinks/ }), CHIP_ON, 'Experiences, chosen');
     await expectLook(column.getByRole('button', { name: 'Clear experience', exact: true }), CHIP_OFF, 'Clearing');
+    await expectButton(column.getByRole('button', { name: 'Clear all', exact: true }), SMALL, 'Clear all');
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
 

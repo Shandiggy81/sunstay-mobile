@@ -52,5 +52,4 @@
 .ss-sunny-form { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-inline: 16px; }
 .ss-sunny-form input { flex: 1; min-width: 0; height: 44px; padding-inline: 16px; border: 1px solid var(--color-slate-200); border-radius: var(--radius-pill); background: white; color: var(--color-slate-800); font-size: var(--text-input); }
 .ss-sunny-form input::placeholder { color: var(--color-slate-500); }
-.ss-sunny-send { flex: 0 0 44px; height: 44px; }
 .ss-sunny-sheet :is(button, input, .ss-sunny-conversation):focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: -2px; }

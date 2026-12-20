@@ -112,7 +112,7 @@ const TopBar = ({ weather, onFiltersOpen, comfort, searchQuery = '', onSearchCha
                     <button ref={weatherButton} type="button" onClick={() => setOpen(value => !value)} disabled={!summary.details.length}
                         aria-label={[summary.temperature, summary.condition, summary.details.length ? describeWind(windView.speedKmh) : null, summary.details.length ? windView.speedLabel : null].filter(Boolean).join(', ')}
                         aria-expanded={weatherOpen} aria-controls={detailsId} className="ss-home-weather-card">
-                        <ClayIcon name={weatherClayIcon(summary.condition, { isNight: weather?.isDay === false })} size={28} />
+                        <ClayIcon name={weatherClayIcon(summary.condition, { isNight: weather?.isDay === false })} size={22} />
                         {/* The {' '} keeps words apart for the Label in Name check; grid and flex layout don't draw them. */}
                         <span className="ss-home-weather-copy"><strong>{summary.temperature}</strong>{' '}<span>{summary.condition}</span></span>
                         {summary.details.length > 0 && <>{' '}<span className="ss-home-weather-divider" /><ClayIcon name="windsock" size={22} />

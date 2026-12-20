@@ -1096,11 +1096,11 @@ const AppContent = () => {
     const canClear = activeFilters.length > 0 || Boolean(searchQuery.trim() || areaBounds || comfortSort);
     const homeClause = useMemo(() => homeSheetClause({ venues: listVenues, condition: listCondition, summary: homeSummary, night: cityNight, rain: citySky?.rain ?? null, features: liveVenueFeatures }), [listVenues, listCondition, homeSummary, cityNight, citySky, liveVenueFeatures]);
     const peekDragged = useRef(false);
-    const showAllChip = (className) => (
+    const showAllAction = (className = '') => (
         <button
             type="button"
             onClick={(e) => { e.stopPropagation(); handleShowAllAreas(); }}
-            className={`inline-flex min-h-11 items-center rounded-pill px-3 text-secondary font-semibold text-amber-700 underline-offset-2 hover:underline touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${className}`}
+            className={`ss-action ss-action--tertiary ${className}`}
         >
             Show all
         </button>
@@ -1546,7 +1546,7 @@ const AppContent = () => {
                         <div className="ss-sidebar-count" id="desktop-discovery-results" tabIndex={-1}>
                             <span className="inline-flex items-center gap-2">
                                 {areaBounds ? areaCountLabel(matchingCount) : nearPlace ? placeCountLabel(matchingCount, placeForQuery, nearPlace.radiusM) : `${matchingCount} venue${matchingCount !== 1 ? 's' : ''}`}
-                                {areaBounds ? showAllChip('-my-3') : null}
+                                {areaBounds ? showAllAction('-my-3') : null}
                                 {ENABLE_MANUAL_VENUE_REFRESH ? (
                                     <VenueRefreshButton
                                         onRefresh={requestRefresh}
@@ -1560,7 +1560,7 @@ const AppContent = () => {
                                     <span className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</span>
                                 ) : null}
                                 {canClear && (
-                                    <button onClick={handleClearFilters} className="ss-sidebar-clear">Clear all</button>
+                                    <button onClick={handleClearFilters} className="ss-action ss-action--tertiary">Clear all</button>
                                 )}
                             </span>
                         </div>
@@ -1791,7 +1791,7 @@ const AppContent = () => {
                         <HomeSheetSummary mode={homeMode} onModeChange={handleHomeMode} count={homeCount} clause={homeClause?.text} clauseIcon={homeClause?.icon}
                             slim={weatherMapOpen} onExpand={() => { setPreviewVenue(null); setMobileSheetState('expanded'); }} />
                         {!weatherMapOpen && <>
-                            {areaBounds && homeMode === 'sun' ? showAllChip() : null}
+                            {areaBounds && homeMode === 'sun' ? showAllAction() : null}
                             {homeMode === 'sun' && ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
                             {homeMode === 'after-dark' ? <p className="ss-home-night-source">Events within 3 km · Events from Ticketmaster</p> : discoveryInfo}
                             <HomeDemoLinks />
@@ -1830,7 +1830,7 @@ const AppContent = () => {
                                     <HomeSheetSummary mode={homeMode} onModeChange={handleHomeMode} count={homeCount} clause={homeClause?.text} clauseIcon={homeClause?.icon} />
                                     {homeMode === 'sun' && <>
                                         <span id="home-list-context" className="sr-only">{experienceContext}. {dataLabel}</span>
-                                        {areaBounds ? showAllChip() : null}
+                                        {areaBounds ? showAllAction() : null}
                                         {ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
                                         {isRefreshing ? <p className="ss-venue-refresh-status">Updating…</p> : refreshFailureVisible(refreshStatus) ? <p className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</p> : null}
                                     </>}

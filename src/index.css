@@ -1573,22 +1573,6 @@ body,
   color: #64748b;
 }
 
-.ss-sidebar-clear {
-  min-height: var(--ss-hit);
-  min-width: var(--ss-hit);
-  font-size: var(--text-caption);
-  font-weight: 700;
-  color: var(--color-gold-text);
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: color var(--ss-motion-fast) var(--ss-ease);
-}
-
-.ss-sidebar-clear:hover {
-  color: #78350f;
-}
-
 .ss-venue-list {
   flex: 1;
   min-height: 0;
@@ -4939,9 +4923,9 @@ body,
 .ss-filter-row > span:not(.ss-filter-icon) { min-width: 0; flex: 1; }
 .ss-filter-row .ss-filter-icon { width: 28px; height: 28px; }
 .ss-filter-sheet-footer { display: flex; align-items: center; gap: var(--ss-space-3); flex-shrink: 0; padding: var(--ss-space-3) var(--ss-gutter) calc(var(--ss-space-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-warm-rule); background: var(--ss-surface-overlay); }
-.ss-filter-sheet-clear { min-height: 44px; min-width: 76px; padding: 8px; border: 0; background: white; color: var(--color-gold-text); font-size: var(--text-body); font-weight: 700; }
+.ss-filter-sheet-clear { padding: 8px; }
 .ss-filter-sheet-clear:disabled { color: #64748b; cursor: default; }
-.ss-filter-sheet-apply { display: flex; align-items: center; justify-content: space-between; gap: var(--ss-space-2); flex: 1; min-width: 0; min-height: 52px; padding: var(--ss-space-3) var(--ss-space-4); border: 0; }
+.ss-filter-sheet-apply { flex: 1; }
 .ss-filter-sheet button:focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: 2px; }
 
 
@@ -5541,7 +5525,7 @@ body,
 .ss-stay-table th, .ss-stay-table td { min-width: 0; padding: 0 var(--ss-space-1); text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: normal; }
 .ss-stay-table caption { padding: 0 4px 4px; text-align: left; font-size: var(--text-caption); color: #64748b; }
 .ss-stay-table thead th { padding-bottom: var(--ss-space-3); background: var(--color-warm); }
-.ss-stay-table tbody th { border-top: 1px solid #e2e8f0; padding-top: 10px; }
+.ss-stay-table tbody th { border-top: 1px solid var(--color-warm-rule); padding-top: 10px; }
 .ss-stay-table td { padding: 4px 4px 10px; font-weight: 600; }
 .ss-stay-row-label { display: flex; align-items: center; gap: 4px; font-size: var(--text-caption); font-weight: 600; color: #64748b; }
 .ss-stay-venue-name { display: block; font-size: var(--text-body); font-weight: 800; line-height: 1.25; }
@@ -5595,7 +5579,7 @@ body,
 /* Device-local partner preview: the same warm surfaces as the venue card. */
 .ss-partner-overlay { position: fixed; inset: 0; z-index: var(--z-sheet, 9001); display: flex; justify-content: center; background: rgba(15,23,42,.35); }
 .ss-partner-panel { display: flex; flex-direction: column; width: 100%; max-width: 680px; height: 100dvh; min-height: 0; background: #fffcf7; color: var(--color-ink); font-family: var(--font-sans); box-shadow: var(--shadow-e2); }
-.ss-partner-header { display: flex; align-items: flex-start; gap: 12px; padding: 18px 16px 14px; background: white; border-bottom: 1px solid #e2e8f0; }
+.ss-partner-header { display: flex; align-items: flex-start; gap: 12px; padding: 18px 16px 14px; background: white; border-bottom: 1px solid var(--color-warm-rule); }
 .ss-partner-title { flex: 1; min-width: 0; }
 .ss-partner-title h2 { font-size: var(--text-section); line-height: 1.3; letter-spacing: 0; font-weight: 800; overflow-wrap: anywhere; }
 .ss-partner-subtitle { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: #64748b; font-size: var(--text-secondary); font-weight: 600; line-height: 1.4; }
