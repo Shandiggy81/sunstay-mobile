@@ -404,7 +404,7 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                 {/* The badge repeats what the button's name says, so it is hidden from
                     screen readers; on a stay, Compare is the column's own control. */}
                 <div className="ss-vlc-right" aria-hidden={stayRow ? undefined : 'true'}>
-                    {stayRow && <button type="button" className="ss-stay-compare-toggle" aria-pressed={compared} disabled={!compared && compareFull} onClick={e => { e.stopPropagation(); onCompare(venue.id); }}>Compare</button>}
+                    {stayRow && <button type="button" className="ss-chip ss-chip--selectable ss-stay-compare-toggle" aria-pressed={compared} disabled={!compared && compareFull} onClick={e => { e.stopPropagation(); onCompare(venue.id); }}>Compare</button>}
                     {inBadge ? (
                         // The whole list turns to Night or Rain together, from the city forecast at the chosen time.
                         <div className="ss-vlc-badge" style={{ background: '#e2e8f0', color: '#334155' }} title={rainWords ? rainWords.title : 'After dark'}>

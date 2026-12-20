@@ -54,6 +54,11 @@ async function openList(page) {
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   await expect(sheet(page).getByRole('button', { name: /^Venue: / }).first()).toBeVisible();
 }
+async function openStays(page) {
+  await openList(page);
+  await experiences(sheet(page)).getByRole('button', { name: /^Sunny stays/ }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Most sun', exact: true })).toBeVisible();
+}
 const experiences = scope => scope.getByRole('group', { name: 'Find an experience', exact: true });
 const quickFilters = scope => scope.getByRole('group', { name: 'Quick filters', exact: true });
 
@@ -84,6 +89,48 @@ test('every choice chip looks the same, on and off, on a phone', async ({ page, 
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
+test("Stays' choices are the same chips", async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL);
+  await openStays(page);
+  const choice = name => sheet(page).getByRole('button', { name, exact: true });
+  const pickDate = sheet(page).getByRole('button', { name: /, choose stay date$/ });
+  await expectLook(choice('Most sun'), CHIP_ON, 'Stays, chosen');
+  await expectLook(choice('Morning coffee'), CHIP_OFF, 'Stays');
+  await expectLook(pickDate, CHIP_OFF, 'Stays, date');
+  await pickDate.click();
+  await expectLook(choice('Tomorrow'), CHIP_OFF, 'Stays, dates');
+  await pickDate.click();
+  // Rows: one to three can be compared; after that the rest are faded and don't respond.
+  const compare = choice('Compare');
+  await expectLook(compare.first(), CHIP_OFF, 'Row');
+  for (let i = 0; i < 3; i++) await compare.nth(i).click();
+  await expectLook(compare.first(), CHIP_ON, 'Row, chosen');
+  await expect(sheet(page).getByRole('button', { name: 'Compare', exact: true, disabled: true }).first()).toHaveCSS('opacity', '0.45');
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+for (const width of [390, 375, 360, 320]) {
+  test(`Stays' choices share one row at ${width}px, and Compare comes into view`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await boot(page, baseURL);
+    await openStays(page);
+    const row = sheet(page).locator('.ss-stay-row');
+    await expect(row.getByRole('button')).toHaveText(['Morning', 'Sunset', 'Most sun', /^Today · .+/]);
+    const seen = await row.evaluate(el => {
+      const edge = el.getBoundingClientRect().right, chips = [...el.querySelectorAll('button')].map(chip => chip.getBoundingClientRect());
+      return {
+        rows: new Set(chips.map(box => Math.round(box.top))).size,
+        // Something has to say there is more to the right: a chip cut by the edge, or a fade.
+        more: chips.some(box => box.left < edge - 4 && box.right > edge + 4) || getComputedStyle(el).maskImage !== 'none',
+        sideways: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    expect(seen).toEqual({ rows: 1, more: true, sideways: 0 });
+    await sheet(page).getByRole('button', { name: 'Compare', exact: true }).first().click();
+    await expect(row.getByRole('button', { name: 'Compare (1/3)', exact: true })).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test("Sunny's replies are the same chips", async ({ page, baseURL }) => {
   const errors = await boot(page, baseURL);
   await page.getByRole('button', { name: 'Ask Sunny', exact: true }).click();
@@ -113,6 +160,8 @@ test('a chip reached with the keyboard shows its whole focus ring', async ({ pag
   await boot(page, baseURL);
   await openList(page);
   await expectWholeRings(page, sheet(page).locator('.ss-home-list-chips'));
+  await experiences(sheet(page)).getByRole('button', { name: /^Sunny stays/ }).click();
+  await expectWholeRings(page, sheet(page).locator('.ss-stay-row'));
 });
 
 test("Sunny's replies show their whole focus ring too", async ({ page, baseURL }) => {
@@ -158,5 +207,17 @@ test.describe('on a computer', () => {
     await expectLook(experiences(column).getByRole('button', { name: /^Sunset drinks/ }), CHIP_ON, 'Experiences, chosen');
     await expectLook(column.getByRole('button', { name: 'Clear experience', exact: true }), CHIP_OFF, 'Clearing');
     expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
+
+  test("every one of Stays' choices shows without swiping", async ({ page, baseURL }) => {
+    await boot(page, baseURL);
+    const column = page.locator('.ss-sidebar');
+    await experiences(column).getByRole('button', { name: /^Sunny stays/ }).click();
+    const row = column.locator('.ss-stay-row');
+    await expectLook(row.getByRole('button', { name: 'Most sun', exact: true }), CHIP_ON, 'Stays, chosen');
+    await column.getByRole('button', { name: 'Compare', exact: true }).first().click();
+    await expect(row.getByRole('button')).toHaveCount(5);
+    const hidden = await row.evaluate(el => el.scrollWidth - el.clientWidth);
+    expect(hidden, 'hidden to the right').toBe(0);
   });
 });
