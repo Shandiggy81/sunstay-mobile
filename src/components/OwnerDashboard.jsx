@@ -394,7 +394,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
             <div className="ss-partner-body" data-view={view}>
             <div ref={contentRef} className="ss-partner-content">
                 <div ref={tabsBarRef} className="ss-partner-tabs-bar" hidden={Boolean(sheet)}>
-                    <div className="ss-partner-tabs" role="tablist" aria-label="Partner preview sections">
+                    <div className="ss-switch" role="tablist" aria-label="Partner preview sections">
                         {tabs.map(entry => <button key={entry.key} ref={element => { tabRefs.current[entry.key] = element; }} type="button" role="tab"
                             id={`partner-tab-${entry.key}`} data-partner-tab={entry.key} aria-selected={tab === entry.key} aria-controls={`partner-panel-${entry.key}`}
                             tabIndex={tab === entry.key ? 0 : -1} onClick={() => selectTab(entry.key)} onKeyDown={onTabKey}>{entry.label}</button>)}
@@ -501,9 +501,11 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                     stayDate={profile.lead !== 'service' && stayDate !== stayRange.today ? stayDate : null} />
             </div>
             </div>
-            <div className="ss-partner-viewbar" role="group" aria-label="Partner preview view">
-                <button ref={editButtonRef} type="button" aria-pressed={view === 'edit'} onClick={() => showView('edit')}><PencilLine size={18} aria-hidden="true" />Edit</button>
-                <button type="button" aria-pressed={view === 'guest'} onClick={() => showView('guest')}><Eye size={18} aria-hidden="true" />Guest view</button>
+            <div className="ss-partner-viewbar">
+                <div className="ss-switch" role="group" aria-label="Partner preview view">
+                    <button ref={editButtonRef} type="button" aria-pressed={view === 'edit'} onClick={() => showView('edit')}><PencilLine size={18} aria-hidden="true" />Edit</button>
+                    <button type="button" aria-pressed={view === 'guest'} onClick={() => showView('guest')}><Eye size={18} aria-hidden="true" />Guest view</button>
+                </div>
             </div>
         </motion.section>
     </div>, document.body);

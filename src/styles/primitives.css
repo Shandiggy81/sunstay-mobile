@@ -45,6 +45,47 @@
 
 .ss-chip.ss-chip--preview { background: var(--color-gold-soft); color: var(--color-gold-text); }
 
+/* One switch, for two or three choices that swap what's on screen: a white pill on a cream track.
+   The chosen side is aria-pressed or aria-selected. After Dark sets the four colours to its own. */
+.ss-switch {
+  --ss-switch-track: #f6f1e6;
+  --ss-switch-pill: white;
+  --ss-switch-words: var(--color-ink);
+  --ss-switch-on-words: var(--color-ink);
+  display: flex;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--ss-switch-track);
+}
+.ss-switch > button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--ss-hit);
+  min-height: var(--ss-hit);
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  color: var(--ss-switch-words);
+  font-size: var(--text-body);
+  font-weight: 700;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.ss-switch > button:is([aria-pressed="true"], [aria-selected="true"]) { color: var(--ss-switch-on-words); }
+.ss-switch > button:is([aria-pressed="true"], [aria-selected="true"])::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  background: var(--ss-switch-pill);
+  box-shadow: var(--shadow-e2);
+}
+
 .ss-action:is(button, a) {
   display: inline-flex;
   align-items: center;

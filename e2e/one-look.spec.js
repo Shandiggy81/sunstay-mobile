@@ -7,6 +7,8 @@ const WARM_EDGE = '1px solid rgb(236, 230, 217)';
 const INK = 'rgb(15, 23, 42)', WHITE = 'rgb(255, 255, 255)', GOLD_WORDS = 'rgb(146, 64, 14)';
 const CHIP_OFF = { background: WHITE, edge: WARM_EDGE, words: INK, text: '14px 600', height: 44, round: true, shadow: 'none' };
 const CHIP_ON = { ...CHIP_OFF, background: 'rgb(254, 243, 199)', edge: '1px solid rgb(251, 191, 36)', words: GOLD_WORDS };
+const GOLD_PILL = 'rgb(252, 211, 77)';
+const SWITCH = { track: 'rgb(246, 241, 230)', pill: [WHITE], sides: [`rgba(0, 0, 0, 0) ${INK} 14px 700 44px`] };
 
 async function boot(page, baseURL, path = '/') {
   const errors = [];
@@ -20,7 +22,8 @@ async function boot(page, baseURL, path = '/') {
     return route.abort('blockedbyclient');
   });
   await page.goto(path);
-  await expect(page.getByText('23°', { exact: true }).first()).toBeVisible();
+  // A shared venue link opens its card over the header, so there's no temperature to wait for.
+  if (path === '/') await expect(page.getByText('23°', { exact: true }).first()).toBeVisible();
   return errors;
 }
 
@@ -49,7 +52,35 @@ async function expectLook(controls, expected, where) {
   }
 }
 
+/** A switch's track, the pill on its chosen side, and how its sides look (one line when they all match). */
+const switchLook = control => control.evaluate(el => {
+  const sides = [...el.querySelectorAll('button')];
+  return {
+    track: getComputedStyle(el).backgroundColor,
+    pill: sides.filter(side => side.matches('[aria-pressed=true], [aria-selected=true]')).map(side => getComputedStyle(side, '::before').backgroundColor),
+    sides: [...new Set(sides.map(side => {
+      const css = getComputedStyle(side);
+      return `${css.backgroundColor} ${css.color} ${css.fontSize} ${css.fontWeight} ${Math.round(side.getBoundingClientRect().height)}px`;
+    }))],
+  };
+});
+/** How far any side's icon and words come to its edges: below zero means they poke out. */
+const switchRoom = control => control.evaluate(el => Math.min(...[...el.querySelectorAll('button')].map(side => {
+  const inside = document.createRange();
+  inside.selectNodeContents(side);
+  const words = inside.getBoundingClientRect(), box = side.getBoundingClientRect();
+  return Math.min(words.left - box.left, box.right - words.right);
+})));
+const homeSwitch = scope => scope.getByRole('group', { name: 'Home sheet mode', exact: true });
+
 const sheet = page => page.locator('.ss-mobile-sheet');
+async function openManager(page, name) {
+  const card = page.getByRole('article', { name, exact: true });
+  await card.getByRole('button', { name: new RegExp(`^Run ${name}\\?`) }).click();
+  const panel = page.getByRole('dialog', { name, exact: true });
+  await expect(panel.getByRole('tab', { name: 'Today' })).toBeVisible();
+  return panel;
+}
 async function openList(page) {
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   await expect(sheet(page).getByRole('button', { name: /^Venue: / }).first()).toBeVisible();
@@ -187,6 +218,32 @@ test('the time menu keeps its choices inside, in two rows, on the narrowest phon
   expect(rows.size, 'rows').toBe(2);
 });
 
+test('every switch looks the same', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL, '/?venue=dv-20');
+  const panel = await openManager(page, 'Mr Tulk');
+  expect.soft(await switchLook(panel.getByRole('tablist', { name: 'Partner preview sections' })), "The manager's tabs").toEqual(SWITCH);
+  expect.soft(await switchLook(panel.getByRole('group', { name: 'Partner preview view' })), 'Edit and Guest view').toEqual(SWITCH);
+  await page.goto('/');
+  expect.soft(await switchLook(homeSwitch(page.locator('.ss-home-sheet-peek'))), 'Home, list closed').toEqual(SWITCH);
+  await openList(page);
+  expect.soft(await switchLook(homeSwitch(sheet(page))), 'Home, list open').toEqual(SWITCH);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+for (const width of [390, 375, 320]) {
+  test(`After Dark fits inside its switch at ${width}px, and keeps its gold pill`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await boot(page, baseURL);
+    expect.soft(await switchRoom(homeSwitch(page.locator('.ss-home-sheet-peek'))), 'Sun, list closed').toBeGreaterThanOrEqual(4);
+    await openList(page);
+    expect.soft(await switchRoom(homeSwitch(sheet(page))), 'Sun, list open').toBeGreaterThanOrEqual(4);
+    await homeSwitch(sheet(page)).getByRole('button', { name: 'After Dark', exact: true }).click();
+    const dark = homeSwitch(page.locator('.ss-mobile-sheet--after-dark'));
+    expect.soft(await switchRoom(dark), 'After Dark').toBeGreaterThanOrEqual(4);
+    expect((await switchLook(dark)).pill).toEqual([GOLD_PILL]);
+  });
+}
+
 test.describe('on a computer', () => {
   test.use({ viewport: { width: 1280, height: 1000 }, isMobile: false, hasTouch: false });
 
@@ -207,6 +264,16 @@ test.describe('on a computer', () => {
     await expectLook(experiences(column).getByRole('button', { name: /^Sunset drinks/ }), CHIP_ON, 'Experiences, chosen');
     await expectLook(column.getByRole('button', { name: 'Clear experience', exact: true }), CHIP_OFF, 'Clearing');
     expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
+
+  test('every switch looks the same', async ({ page, baseURL }) => {
+    await boot(page, baseURL, '/?venue=dv-20');
+    const home = homeSwitch(page.locator('.ss-sidebar'));
+    expect.soft(await switchLook(home), 'Home').toEqual(SWITCH);
+    const widths = await home.getByRole('button').evaluateAll(sides => sides.map(side => Math.round(side.getBoundingClientRect().width)));
+    expect.soft(widths[0], 'two equal halves').toBe(widths[1]);
+    const panel = await openManager(page, 'Mr Tulk');
+    expect.soft(await switchLook(panel.getByRole('tablist', { name: 'Partner preview sections' })), "The manager's tabs").toEqual(SWITCH);
   });
 
   test("every one of Stays' choices shows without swiping", async ({ page, baseURL }) => {

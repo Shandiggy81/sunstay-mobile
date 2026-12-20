@@ -39,6 +39,6 @@ export default function HomeSheetSummary({ mode, onModeChange, count, clause, cl
         {onExpand ? <button type="button" className="ss-home-summary-copy" aria-label={homeSummaryLabel({ mode, count, clause: words })}
             onClick={event => { event.stopPropagation(); onExpand(); }}>{copy}{slim && <ChevronUp size={20} aria-hidden="true" />}</button>
             : <div className="ss-home-summary-copy" role="heading" aria-level={2} aria-describedby={mode === 'sun' ? 'home-list-context' : undefined} id="mobile-discovery-results" tabIndex={-1}>{copy}</div>}
-        {!slim && <HomeSheetMode mode={mode} onChange={onModeChange} size="compact" />}
+        {!slim && <HomeSheetMode mode={mode} onChange={onModeChange} />}
     </div>;
 }
