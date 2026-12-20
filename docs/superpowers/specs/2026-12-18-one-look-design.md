@@ -1,6 +1,6 @@
 # One look across SunStay: design
 
-20 Dec 2026 · waiting for Shannon's OK · pictures of every pick are in [`2026-12-18-one-look/`](2026-12-18-one-look/)
+20 Dec 2026 · approved by Shannon the same day ("Start building") · pictures of every pick are in [`2026-12-18-one-look/`](2026-12-18-one-look/)
 
 ## Why
 
@@ -131,7 +131,7 @@ Still no sign-in, still saved on this device, still three tabs.
    "Forecast · just now" and the live and forecast badges. "Modelled", "Estimated" and "Demo" stay: they say where a
    number comes from, not how old it is.
 
-## My calls, for Shannon to check
+## My calls, approved with the rest
 
 1. **The weather refreshes itself.** Today it loads once, so an app left open since morning still shows the morning. I'd
    load it again every 30 minutes while the app is on screen, and on coming back to it after that long. If that fails,
