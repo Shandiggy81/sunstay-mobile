@@ -49,7 +49,6 @@ import {
 } from './VenueCardSections';
 import { useOpenAQ } from '../hooks/useOpenAQ';
 import { useTomorrowRain } from '../hooks/useTomorrowRain';
-import { useOpenUV } from '../hooks/useOpenUV';
 import { useDeferredForecastReady } from '../hooks/useDeferredForecastReady';
 import { checkIsAccommodation } from '../utils/accommodation';
 import { useWeather } from '../context/WeatherContext';
@@ -570,7 +569,6 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const uvIndex = finite(liveWeather?.uvi ?? liveWeather?.uvIndex);
 
   const { aqLabel } = useOpenAQ(lat, lng, { enabled: auxEnabled });
-  useOpenUV(lat, lng, { enabled: auxEnabled });
   const { rainArrivalMins, rainArrivalLabel } = useTomorrowRain(lat, lng, { enabled: auxEnabled });
 
   const offerings = useMemo(() => venueOfferings(venue), [venue]);

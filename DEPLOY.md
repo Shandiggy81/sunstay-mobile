@@ -25,8 +25,6 @@ Variables currently consumed by source code:
 
 - `VITE_MAPBOX_TOKEN` — required for live map behavior. Use a public Mapbox `pk.` token and restrict allowed URLs/domains in Mapbox.
 - `VITE_OPENWEATHER_KEY` — optional OpenWeather cloud tile layer. Currently client-side; vulnerable to quota abuse until proxied server-side.
-- `VITE_OPENAQ_API_KEY` — optional OpenAQ air-quality provider. Currently client-side; vulnerable to quota abuse until proxied server-side.
-- `VITE_OPENUV_API_KEY` — optional OpenUV UV/safe-exposure hook. Currently client-side; vulnerable to quota abuse until proxied server-side.
 - `VITE_TOMORROW_API_KEY` — optional Tomorrow.io rain-nowcasting hook. Currently client-side; vulnerable to quota abuse until proxied server-side.
 - `VITE_SUPABASE_URL` — optional Supabase browser client URL. Public by design.
 - `VITE_SUPABASE_ANON_KEY` — optional Supabase browser anon key. Public by design, but production requires RLS and authenticated owner-write policies.

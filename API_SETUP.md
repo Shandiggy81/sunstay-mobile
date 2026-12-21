@@ -28,8 +28,6 @@ These names were verified from `import.meta.env.VITE_*` references in `src/`.
 | --- | --- | --- |
 | `VITE_MAPBOX_TOKEN` | Required for live Mapbox GL map paths and static map fallback. | Use a public `pk.` token only. Restrict allowed URLs/domains in Mapbox. |
 | `VITE_OPENWEATHER_KEY` | Optional OpenWeather cloud tile layer on the map. | Currently used client-side and vulnerable to quota abuse; move behind a server-side function before production scale. |
-| `VITE_OPENAQ_API_KEY` | Optional OpenAQ air-quality provider. | Currently used client-side and vulnerable to quota abuse; move behind a server-side function before production scale. |
-| `VITE_OPENUV_API_KEY` | Optional OpenUV UV/safe-exposure hook. | Currently used client-side and vulnerable to quota abuse; move behind a server-side function before production scale. |
 | `VITE_TOMORROW_API_KEY` | Optional Tomorrow.io rain-nowcasting hook. | Currently used client-side and vulnerable to quota abuse; move behind a server-side function before production scale. |
 | `VITE_SUPABASE_URL` | Optional Supabase browser client URL. | Public by design; production requires Supabase Row Level Security. |
 | `VITE_SUPABASE_ANON_KEY` | Optional Supabase browser anon key. | Anon keys are public by design; production requires RLS and authenticated owner-write policies. Never use `SUPABASE_SERVICE_ROLE_KEY` in Vite/browser code. |
