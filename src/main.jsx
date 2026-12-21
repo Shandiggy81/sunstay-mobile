@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react'
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig } from 'framer-motion'
 // Latin normal faces; preserve browser matching for 900 and synthetic italics.
@@ -60,6 +60,8 @@ watchSessionCrashes({
 })
 
 const container = document.getElementById('root')
+const showBookingPreview = new URLSearchParams(window.location.search).get('bookingPreview') === '1'
+const BookingPreview = lazy(() => import('./components/BookingPreview.jsx'))
 
 try {
     const root = createRoot(container)
@@ -69,7 +71,9 @@ try {
                 follow it. "user" does, so every motion component in the app skips its
                 movement when the guest has asked for less motion. */}
             <MotionConfig reducedMotion="user">
-                <App />
+                {showBookingPreview
+                    ? <Suspense fallback={<p role="status">Opening the SunStay booking preview…</p>}><BookingPreview /></Suspense>
+                    : <App />}
             </MotionConfig>
         </StrictMode>,
     )
