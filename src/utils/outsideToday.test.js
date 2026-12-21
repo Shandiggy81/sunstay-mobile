@@ -547,3 +547,20 @@ describe('miniStrip', () => {
         for (const bad of [null, undefined, {}, { lanes: [] }]) assert.equal(miniStrip(bad), null);
     });
 });
+
+it('classifies the current reading and hourly apparent heat without changing chart facts', () => {
+    const hourly = hourlyBlock({ wind: () => 8 });
+    const temperatures = new Map([[11, 22], [12, 33.9], [13, 34], [14, 39], [15, null]]);
+    const rows = rowsFor(hourly).map(row => temperatures.has(row.hour)
+        ? { ...row, comfort: row.hour === 12 ? { level: 'hot' } : null, feelsLike: row.hour === 12 ? 34 : temperatures.get(row.hour) } : row);
+    const forecast = forecastAt(11, hourly);
+    const input = { forecast, windRows: rows, live: { feelsLike: 37, windKmh: 7 } };
+    const live = outsideToday(input);
+    const picked = outsideToday({ ...input, selectedMinutes: 14 * 60 });
+    assert.deepEqual(live.extremeHeatHours, [11, 13, 14]);
+    assert.deepEqual(picked.extremeHeatHours, live.extremeHeatHours);
+    assert.equal(live.readout.feelsLike, 37);
+    assert.equal(picked.readout.feelsLike, 39);
+    assert.equal(lane(picked, 14).sky, 'sun');
+    assert.equal(lane(picked, 14).windKmh, lane(live, 14).windKmh);
+});

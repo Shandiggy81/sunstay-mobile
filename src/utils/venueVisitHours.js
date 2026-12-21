@@ -33,12 +33,29 @@ export function venueVisitHours(venue, now) {
 }
 
 /** Clip only visit suggestions. The chart still receives the unmodified day. */
-export function visitSunDay(daily, hours, now) {
-    if (!hours) return daily;
-    if (!daily || daily.date !== hours.date || daily.timeZone !== hours.timeZone) return null;
-    const { end: midnight } = venueDayBounds(hours.date, hours.timeZone);
-    const at = minute => minute === 1440 ? midnight.getTime() : venueTimeAt(hours.date, minute / 60, hours.timeZone).getTime();
-    const bounds = hours.windows.map(w => [at(w.start), at(w.end)]);
+export function visitSunDay(daily, hours, now, extremeHeatHours = []) {
+    if (!hours && !extremeHeatHours.length) return daily;
+    if (!daily || (hours && (daily.date !== hours.date || daily.timeZone !== hours.timeZone))) return null;
+    const { date, timeZone } = daily;
+    const { end: midnight } = venueDayBounds(date, timeZone);
+    const at = minute => minute === 1440 ? midnight.getTime() : venueTimeAt(date, minute / 60, timeZone).getTime();
+    const tradingMinutes = hours?.windows ?? [{ start: 0, end: 1440 }];
+    const heat = new Set(extremeHeatHours);
+    // Work in local-clock minutes so an excluded hour can split a trading window.
+    const allowed = tradingMinutes.flatMap(w => {
+        const runs = [];
+        for (let hour = Math.floor(w.start / 60); hour < Math.ceil(w.end / 60); hour++) {
+            if (heat.has(hour)) continue;
+            const start = Math.max(w.start, hour * 60);
+            const end = Math.min(w.end, (hour + 1) * 60);
+            if (end <= start) continue;
+            const last = runs.at(-1);
+            if (last && last.end === start) last.end = end;
+            else runs.push({ start, end });
+        }
+        return runs;
+    });
+    const bounds = allowed.map(w => [at(w.start), at(w.end)]);
     const windows = (daily.windows ?? []).flatMap(w => bounds.flatMap(([from, to]) => {
         const start = Math.max(new Date(w.start).getTime(), from, new Date(now).getTime());
         const end = Math.min(new Date(w.end).getTime(), to);

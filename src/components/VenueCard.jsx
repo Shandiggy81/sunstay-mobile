@@ -627,10 +627,6 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const partnerEvents = upcomingPartnerEvents(partnerTools?.events, partnerClockNow);
   const partnerOutdoor = outdoorChips(partnerTools?.outdoor);
   const visitHours = venueVisitHours(venue, now);
-  const suggestionDay = visitSunDay(outdoorDay, visitHours, now);
-  const suggestionMoments = visitHours
-    ? (suggestionDay ? sunMomentsFromDay({ daily: suggestionDay, forecast, timeZone: venueTimeZone }) : null)
-    : outdoorMoments;
   const hoursView = visitHours?.note
     ? { verified: true, text: visitHours.note, sourceUrl: ESPY_HOURS_URL }
     : venueHoursView(venue);
@@ -654,6 +650,9 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
     live: { sunKind: (outdoorSummary ?? forecast.now)?.kind ?? null, rain: skyNowView?.rain ?? null, sunFraction: resolveSunFraction(microclimateEntry, null), windKmh: windNow?.kmh ?? null, feelsLike, windFrom: dayWind.direction, windSource: dayWind.factor?.source ?? null },
     selectedMinutes: todMinutes,
   }) : null;
+  const suggestionDay = visitSunDay(outdoorDay, visitHours, now, dayModel?.extremeHeatHours);
+  const suggestionMoments = suggestionDay === outdoorDay ? outdoorMoments
+    : (suggestionDay ? sunMomentsFromDay({ daily: suggestionDay, forecast, timeZone: venueTimeZone }) : null);
   const windInputs = useMemo(
     () => windTodayInputs({ dayWind, windNow, feelsLike, venue }),
     [dayWind, windNow?.kmh, feelsLike, venue],

@@ -16,7 +16,7 @@ import { windBand, windWord } from './venueConditionChips.js';
 import { venueHour, venueTimeParts } from './venueTime.js';
 import { rowWindKmh } from './windComfortView.js';
 import { venueDayBounds } from './balconySunEngine.js';
-import { generateHourlyForecast, getVenueWindExposure, getWindWarning, measuredWindOptions, readWindSpeed, resolveVenueWindFactor } from '../data/windIntelligence.js';
+import { generateHourlyForecast, getComfortZone, getVenueWindExposure, getWindWarning, measuredWindOptions, readWindSpeed, resolveVenueWindFactor } from '../data/windIntelligence.js';
 
 const HOURS_IN_DAY = 24;
 const WIND_LEVELS = Object.freeze(['green', 'light', 'yellow', 'orange', 'red']);
@@ -119,6 +119,7 @@ function applyLiveSun(entry, sunKind, sunFraction, rainLikely = false) {
  *   raining: boolean, rain falling now (the live reading says so), not forecast rain,
  *   readout: { windWord: string|null, windKmh: number|null, feelsLike: number|null, rainChance: number|null, estimated: boolean,
  *     windFrom: number|null, windPoint: string|null }, `windFrom` in degrees and `windPoint` its compass point ('SW'),
+ *   extremeHeatHours: number[], hours from now classified extreme by the comfort scale (visit advice only),
  *   slots: Array<{ hour: number, label: string, words: string, good: boolean }>, from now to the end of the day
  *     (dark, dawn and unknown-sky hours left out, and hours with no wind forecast skipped),
  * }} null when there is no hourly sky to draw
@@ -272,6 +273,13 @@ export function outsideToday(input = {}) {
             windFrom: at.windFrom,
             windPoint: compassPoint(at.windFrom),
         },
+        // Forecast rows carry the comfort category calculated before rounding.
+        // For the live hour, prefer the card's live reading when present.
+        extremeHeatHours: withLive.slice(nowHour).filter(entry => {
+            const liveReading = entry.hour === nowHour && finite(live?.feelsLike) != null;
+            const category = liveReading ? null : rowByHour.get(entry.hour)?.comfort?.level;
+            return (category ?? getComfortZone(entry.feelsLike).level) === 'extreme';
+        }).map(entry => entry.hour),
         slots,
     };
 }
