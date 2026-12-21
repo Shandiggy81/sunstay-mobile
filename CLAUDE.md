@@ -61,7 +61,8 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   only fresh rows (under 60 minutes old), so look venues up in it and never add a freshness check in a
   component. Pass `useScoreNow()` as the time, not `new Date()`. `heldById` keeps stale rows, for wording only.
 - `src/components/VenueCard.jsx` is wrapped in `VenueDetailErrorBoundary` and `ForecastErrorBoundary`,
-  defers forecast fetching (`useDeferredForecastReady`), and calls the OpenAQ, Tomorrow.io and OpenUV hooks.
+  defers forecast fetching (`useDeferredForecastReady`), and calls `useOpenAQ` (Open-Meteo air quality through
+  the `weather` function, despite its name) and `useTomorrowRain`.
 
 ## Map lifecycle (src/components/Map/VenueMap.jsx)
 Read [`docs/agents/map-lifecycle.md`](docs/agents/map-lifecycle.md) before editing the map or its helpers
@@ -124,7 +125,7 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
   Holds `CLIENTID_CLIENTSECRET` (or `ID:SECRET`); `VITE_XWEATHER_ID` + `VITE_XWEATHER_SECRET` may be set
   instead. Parsed by `src/utils/xweatherKey.js`; both layers are skipped when no id/secret pair is found.
 - `VITE_OPENWEATHER_KEY` — OpenWeatherMap cloud tile layer on the map
-- `VITE_OPENAQ_API_KEY`, `VITE_OPENUV_API_KEY`, `VITE_TOMORROW_API_KEY` — optional detail-card data
+- `VITE_TOMORROW_API_KEY` — optional detail-card rain arrival (`useTomorrowRain`)
 - Keyless: Open-Meteo forecast and air quality.
 - Netlify Edge Function `netlify/edge-functions/venue-preview.js` (logic and tests in
   `src/utils/venuePreviewMeta.js`): for crawler user agents only, it fills a `/?venue=<id>` link's

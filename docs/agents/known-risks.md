@@ -3,7 +3,7 @@
 Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified or closed.
 
 ### Verified repository facts
-- Third-party keys (Mapbox, Xweather, OpenWeatherMap, OpenAQ, OpenUV, Tomorrow.io) are `VITE_*`
+- Third-party keys (Mapbox, Xweather, OpenWeatherMap, Tomorrow.io) are `VITE_*`
   variables and ship in the client bundle; they are not proxied server-side.
 - `OwnerDashboard` has no sign-in gate and cannot persist owner edits; `sunstay-admin` has sign-in
   but no venue editing. Real owner editing needs an authenticated, server-side write path.
@@ -45,6 +45,9 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
   the daily cap fails open, and the function logs show `daily cap check skipped http_404`.
 - Whether the Mapbox token is URL-restricted and whether keys from Git history have been rotated.
 - Whether `VITE_SENTRY_DSN` is set in Netlify so Sentry events are actually sent.
+- Whether `VITE_OPENUV_API_KEY` and `VITE_OPENAQ_API_KEY` are deleted from Netlify and both keys revoked.
+  The app stopped using them on 2026-12-21: the OpenUV result was never shown, and nothing imported
+  the OpenAQ hook.
 
 ### Not currently verified in the repository
 - Stripe, Airtable integration, and Supabase Auth in the main app.

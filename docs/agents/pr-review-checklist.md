@@ -18,8 +18,8 @@ Files: `src/utils/balconySunEngine.js`, `stayRanking.js`, `roomProfiles.js`,
 - The list row, map pin and venue card still show the same score for the same venue and time.
 
 ## Weather data
-Files: `src/utils/openMeteoClient.js`, `weatherService.js`, `WeatherContext`, the OpenAQ, OpenUV and
-Tomorrow.io hooks, `supabase/functions/weather`.
+Files: `src/utils/openMeteoClient.js`, `weatherService.js`, `WeatherContext`, the `useOpenAQ` and
+`useTomorrowRain` hooks, `supabase/functions/weather`.
 - Forecast calls go through `openMeteoClient.js`; no new direct calls to a weather host.
 - The weather-unavailable and loading states still render and stay readable.
 - The icon matches the condition, including rain and night.
