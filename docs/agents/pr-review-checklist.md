@@ -45,6 +45,8 @@ Tomorrow.io hooks, `supabase/functions/weather`.
 - No secrets, tokens or `.env` files in the diff or in screenshots and logs.
 - No service-role or `sb_secret_` key in `src/` or any `VITE_*` variable; `src/lib/supabase.js` guards are intact.
 - New tables have RLS enabled; new functions and tables have grants revoked from `public, anon, authenticated` by name.
+  `src/utils/migrationGrants.test.js` checks SECURITY DEFINER functions, tables and views; it reads only
+  top-level statements, so review SQL built inside `DO` blocks or function bodies by hand.
 - No new write path to `venues` from the browser.
 
 ## Deployment
