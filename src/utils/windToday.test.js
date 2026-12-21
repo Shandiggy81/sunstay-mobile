@@ -358,3 +358,23 @@ describe('windTodayInputs', () => {
         assert.equal(windTodayInputs({ dayWind: dayWindFor(venue), windNow: { kmh: 6 }, venue }).shelter.illustrative, true);
     });
 });
+
+describe('extreme heat in visit advice', () => {
+    it('does not recommend a hot Now or run a good stretch across hot hours', () => {
+        const hot = modelWith(slotsGoodAt([11, 12, 13, 14, 15, 16, 17]), { extremeHeatHours: [11, 14] });
+        const advice = goodTimes(hot, ALL_DAY);
+        assert.equal(advice.best.range, '3pm – 6pm');
+        assert.deepEqual(advice.pills.map(pill => pill.hour), [12, 13, 15, 16, 17]);
+    });
+
+    it('gives a heat explanation only when it rules out otherwise good trading hours', () => {
+        const hot = modelWith(slotsGoodAt([12, 13, 14, 15, 16, 17]), { extremeHeatHours: [12, 13, 14, 15, 16, 17] });
+        const open = goodTimes(hot, ALL_DAY, { minuteNow: 11 * 60, windows: [{ start: 720, end: 1020 }] });
+        assert.equal(open.best, null);
+        assert.match(open.empty, /extreme heat/i);
+        assert.deepEqual(open.pills, []);
+        const closed = goodTimes(hot, ALL_DAY, { minuteNow: 11 * 60, windows: [{ start: 1080, end: 1380 }] });
+        assert.equal(closed.best, null);
+        assert.doesNotMatch(closed.empty, /extreme heat/i);
+    });
+});

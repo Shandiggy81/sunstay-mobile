@@ -27,6 +27,7 @@ const GUSTS_WORTH_SAYING_KMH = 20;
 const ADVICE_LEVELS = new Set(['orange', 'red']);
 const NO_WIND_NOW = 'Wind forecast unavailable here now.';
 const NO_GOOD_TIME = 'No more hours in today’s forecast are sunny and not too windy.';
+const EXTREME_HEAT = 'No outdoor time recommended. Extreme heat is forecast during otherwise sunny, less windy hours.';
 const NO_FORECAST_LATER = 'No wind forecast for later today.';
 
 const round3 = value => Math.round(value * 1000) / 1000;
@@ -208,13 +209,13 @@ export function windTodayLine(model, chart, warning = null) {
 
 /**
  * Good times to sit outside: the day model's slots from now to the end of the
- * day (a slot is good in full sun with a comfortable wind), the longest run of
+ * day (full sun, a comfortable wind and no extreme heat), the longest run of
  * them as the best stretch (the earlier one when two tie), and a pill for now
  * and for each good hour after it. When now is the only hour it can judge and
  * later daylight hours have no wind forecast, it names no best stretch and
  * says the forecast is missing rather than that no hour is good.
  *
- * @param {{ nowHour: number, isNow: boolean, selectedHour: number, slots?: Array<{ hour: number, good: boolean }> }} model
+ * @param {{ nowHour: number, isNow: boolean, selectedHour: number, extremeHeatHours?: number[], slots?: Array<{ hour: number, good: boolean }> }} model
  * @param {ReturnType<typeof windTodayChart>} chart
  * @returns {null | {
  *   best: null | { start: number, end: number, range: string, why: string },
@@ -227,12 +228,18 @@ export function goodTimes(model, chart, visitHours = null) {
     const { nowHour, isNow, selectedHour } = model;
     const byHour = new Map(columnsOf(chart).map(column => [column.hour, column]));
     const slots = Array.isArray(model.slots) ? model.slots : [];
-    const good = slots.filter(slot => slot?.good && Number.isInteger(slot.hour));
+    const extremeHeat = new Set(model.extremeHeatHours);
+    const sunnyAndLessWindy = slots.filter(slot => slot?.good && Number.isInteger(slot.hour));
+    const good = sunnyAndLessWindy.filter(slot => !extremeHeat.has(slot.hour));
+    const withinVisitHours = (start, end) => !visitHours || visitHours.windows.some(w =>
+        end * 60 > w.start && start * 60 < w.end && end * 60 > visitHours.minuteNow);
+    const heatBlocked = sunnyAndLessWindy.some(({ hour }) =>
+        extremeHeat.has(hour) && withinVisitHours(hour, hour + 1));
     // Nothing after now to compare with, while the day still has daylight hours
     // with no wind forecast: "best" and "none" would both speak for hours it can't see.
     const blind = !slots.some(slot => slot?.hour > nowHour)
         && columnsOf(chart).some(column => column.hour > nowHour && !column.night && column.kmh == null
-            && (!visitHours || visitHours.windows.some(w => column.hour * 60 < w.end && (column.hour + 1) * 60 > w.start)));
+            && withinVisitHours(column.hour, column.hour + 1));
 
     // Runs of consecutive good hours; `end` is the hour after the last one.
     const runs = [];
@@ -274,7 +281,7 @@ export function goodTimes(model, chart, visitHours = null) {
 
     const kmhAt = hour => finite(byHour.get(hour)?.kmh);
     const pills = [
-        ...(canVisitAt(visitHours ? visitHours.minuteNow / 60 : nowHour) ? [
+        ...(!extremeHeat.has(nowHour) && canVisitAt(visitHours ? visitHours.minuteNow / 60 : nowHour) ? [
             { hour: nowHour, label: 'Now', kmh: kmhAt(nowHour), best: inBest(visitHours ? visitHours.minuteNow / 60 : nowHour), pressed: Boolean(isNow) },
         ] : []),
         ...good.filter(slot => slot.hour > nowHour && canVisitAt(slot.hour)).map(slot => ({
@@ -285,7 +292,7 @@ export function goodTimes(model, chart, visitHours = null) {
             pressed: !isNow && slot.hour === selectedHour,
         })),
     ];
-    return { best, pills, empty: blind ? NO_FORECAST_LATER : !visitHours
+    return { best, pills, empty: blind ? NO_FORECAST_LATER : !best && heatBlocked ? EXTREME_HEAT : !visitHours
         ? (good.length ? null : NO_GOOD_TIME)
         : (visitHours.unknownClose ? 'Check the venue’s website for today’s holiday hours.'
             : 'No more sunny, comfortable times within today’s trading hours.') };

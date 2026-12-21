@@ -532,3 +532,61 @@ test('Espy shows its outdoor weather before opening but starts visit advice at n
   await expect(card.getByText(/Best for.*morning/i)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+function heatForecast(isHot) {
+  return forecastWith(w => {
+    Object.assign(w.current, { wind_speed_10m: 4, wind_gusts_10m: 6 });
+    w.hourly.wind_speed_10m.fill(4);
+    w.hourly.wind_gusts_10m.fill(6);
+    w.hourly.temperature_2m = w.hourly.time.map(stamp => isHot(Number(stamp.slice(11, 13))) ? 39 : 23);
+    w.hourly.apparent_temperature = [...w.hourly.temperature_2m];
+  });
+}
+
+for (const [scenario, isHot] of [
+  ['hot throughout the open daytime hours', hour => hour >= 12],
+  ['one hot hour between cooler ones', hour => hour === 14],
+]) {
+  test(`Espy heat advice: ${scenario}`, async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(10, 55), {
+      horizon: Array(36).fill(0), forecast: heatForecast(isHot),
+    });
+    await page.goto('/?venue=dv-21');
+    const card = page.getByRole('article', { name: 'The Espy', exact: true });
+    const times = card.locator('[data-wind-times]');
+    await expect(times).toBeVisible();
+    await expect(times.getByText(/^(Now|11am|2pm)$/)).toHaveCount(0);
+    await expect(card.locator('[data-clay-scene]')).toBeVisible();
+    await expect(card.locator('[data-wind-chart]')).toBeVisible();
+    await card.getByRole('slider', { name: 'Wind hour', exact: true }).fill('14');
+    await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveValue('14');
+    await expect(card.locator('[data-wind-readout]')).toContainText(/feels like (?:3[4-9]|[45]\d)°/i);
+    if (scenario.startsWith('hot throughout')) {
+      await expect(times.locator('[data-wind-best]')).toHaveCount(0);
+      await expect(times.locator('[data-wind-times-empty]')).toContainText(/extreme heat/i);
+      await expect(times.getByRole('button')).toHaveCount(0);
+      await expect(card.locator('[data-cafe-best-for]')).toHaveCount(0);
+    } else {
+      await expect(times.getByText('1pm', { exact: true })).toBeVisible();
+      await expect(times.getByText('3pm', { exact: true })).toBeVisible();
+      await expect(times.locator('[data-wind-best] strong')).toHaveText(/^3pm – /);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+// Buildings everywhere except the east (60°–120°): morning sun only.
+const MORNING_HORIZON = Array.from({ length: 36 }, (_, i) => (i >= 6 && i < 12 ? 0 : 75));
+
+// A venue without trading hours keeps describing its own sun when the afternoon is hot;
+// only the Espy's visit advice leaves hot hours out of Best for.
+for (const [scenario, isHot] of [['a mild day', () => false], ['a hot afternoon', hour => hour >= 12]]) {
+  test(`a beer garden keeps its Best for on ${scenario}`, async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(10, 55), {
+      horizon: MORNING_HORIZON, forecast: heatForecast(isHot),
+    });
+    const card = await openVenue(page);
+    await expect(card.locator('[data-cafe-best-for]')).toHaveText(/^Best for morning sun/);
+    expect(errors).toEqual([]);
+  });
+}
