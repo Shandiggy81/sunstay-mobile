@@ -24,7 +24,6 @@ In Netlify Dashboard -> Site settings -> Build & deploy -> Environment variables
 Variables currently consumed by source code:
 
 - `VITE_MAPBOX_TOKEN` — required for live map behavior. Use a public Mapbox `pk.` token and restrict allowed URLs/domains in Mapbox.
-- `OPENWEATHER_KEY` — not a `VITE_` variable: give it the **Functions** scope. The Edge Function `netlify/edge-functions/cloud-tiles.js` uses it to serve the map's "Cloud cover" tiles, so the key never reaches the browser. Without it the layer stays blank. `netlify.toml` sets `VITE_CLOUD_TILES = "1"` to show the layer.
 - `VITE_TOMORROW_API_KEY` — optional Tomorrow.io rain-nowcasting hook. Currently client-side; vulnerable to quota abuse until proxied server-side.
 - `VITE_SUPABASE_URL` — optional Supabase browser client URL. Public by design.
 - `VITE_SUPABASE_ANON_KEY` — optional Supabase browser anon key. Public by design, but production requires RLS and authenticated owner-write policies.

@@ -18,7 +18,7 @@ A premium, weather-driven mobile web app for discovering Melbourne's best outdoo
 
 - Node.js 16+ and npm
 - Mapbox public access token for live map functionality ([Get one here](https://account.mapbox.com/))
-- Optional OpenWeather/Tomorrow.io/Supabase values for related integrations
+- Optional Tomorrow.io/Supabase values for related integrations
 
 ### Installation
 
@@ -186,7 +186,6 @@ Variables currently consumed by source code are documented in [`.env.example`](.
 | Variable | Current use | Safety note |
 | --- | --- | --- |
 | `VITE_MAPBOX_TOKEN` | Live map behavior and static map fallback. | Use a public `pk.` token and restrict allowed URLs/domains in Mapbox. |
-| `OPENWEATHER_KEY` (not `VITE_`) | Cloud cover map tiles, through the Edge Function `netlify/edge-functions/cloud-tiles.js`. | Server-side only: Netlify Functions scope. `VITE_CLOUD_TILES=1` (set in `netlify.toml`) shows the layer. |
 | `VITE_TOMORROW_API_KEY` | Optional Tomorrow.io rain-nowcasting hook. | Currently client-side and vulnerable to quota abuse; move server-side before production scale. |
 | `VITE_SUPABASE_URL` | Optional Supabase browser client URL. | Public by design; production requires Supabase RLS. |
 | `VITE_SUPABASE_ANON_KEY` | Optional Supabase browser anon key. | Public by design; production requires RLS and authenticated owner-write policies. Never use `SUPABASE_SERVICE_ROLE_KEY` in Vite/browser code. |

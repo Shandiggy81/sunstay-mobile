@@ -19,7 +19,6 @@ import { areaPromptNeeded } from '../../utils/searchArea';
 import { filterRefitNeeded } from '../../utils/filterRefit';
 import { parseXweatherCredentials } from '../../utils/xweatherKey';
 import { createWeatherLayerHost } from '../../utils/weatherLayerHost.js';
-import { cloudTileTemplate } from '../../utils/cloudTiles.js';
 import { nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerStatus } from '../../utils/weatherLayers.js';
 import { presentWind } from '../../utils/presentWind.js';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -463,9 +462,6 @@ const LAYER_INSERT_BEFORE = 'aeroway-polygon';
 const HEATMAP_SOURCE_ID = 'comfort-heatmap-src';
 const HEATMAP_LAYER_ID  = 'comfort-heatmap-lyr';
 
-// Cloud tiles come through the same-origin proxy (netlify/edge-functions/cloud-tiles.js),
-// which holds the OpenWeatherMap key; netlify.toml turns the layer on for Netlify builds.
-const CLOUD_TILES_ON = import.meta.env.VITE_CLOUD_TILES === '1';
 const XWEATHER_CREDENTIALS = parseXweatherCredentials(
     import.meta.env.VITE_XWEATHER_KEY,
     import.meta.env.VITE_XWEATHER_ID,
@@ -483,8 +479,6 @@ function loadMapsGl() {
 }
 // Where the layers menu has to scroll, it opens at its end: Rain and Wind, at the top, are in the header too.
 const showMenuEnd = menu => menu?.scrollTo({ top: menu.scrollHeight, behavior: 'instant' });
-const CLOUD_SOURCE_ID = 'openweathermap-cloud';
-const CLOUD_LAYER_ID  = 'openweathermap-cloud-layer';
 
 const CLUSTER_SOURCE_ID = 'venues-cluster-src';
 const CLUSTER_LAYER_ID  = 'venues-cluster-lyr';
@@ -494,46 +488,6 @@ const CLUSTER_LAYER_ID  = 'venues-cluster-lyr';
 const AMBIENT_LIGHT_ID     = 'sunstay-ambient';
 const DIRECTIONAL_LIGHT_ID = 'sunstay-sun';
 
-function addOrUpdateCloudLayer(map) {
-    if (!map || !CLOUD_TILES_ON) return;
-    try {
-        if (!map.getSource(CLOUD_SOURCE_ID)) {
-            map.addSource(CLOUD_SOURCE_ID, {
-                type: 'raster',
-                // Absolute, because Mapbox fetches tiles from a worker.
-                tiles: [cloudTileTemplate(window.location.origin)],
-                tileSize: 256,
-                minzoom: 0,
-                maxzoom: 12,
-                attribution: 'OpenWeatherMap',
-            });
-            const insertBefore = map.getLayer(LAYER_INSERT_BEFORE) ? LAYER_INSERT_BEFORE : undefined;
-            map.addLayer({
-                id: CLOUD_LAYER_ID,
-                type: 'raster',
-                source: CLOUD_SOURCE_ID,
-                maxzoom: 13,
-                paint: {
-                    'raster-opacity': 0.65,
-                    'raster-fade-duration': 150,
-                },
-            }, insertBefore);
-        }
-    } catch (e) {
-        console.warn('[VenueMap] addOrUpdateCloudLayer error:', e?.message);
-    }
-}
-
-function removeCloudLayer(map) {
-    if (!map) return;
-    try {
-        if (map.getLayer(CLOUD_LAYER_ID))   map.removeLayer(CLOUD_LAYER_ID);
-        if (map.getSource(CLOUD_SOURCE_ID)) map.removeSource(CLOUD_SOURCE_ID);
-    } catch (e) {
-        console.warn('[VenueMap] removeCloudLayer error:', e?.message);
-    }
-}
-
 function isSuppressedMapError(msg) {
     if (!msg) return false;
     const lower = msg.toLowerCase();
@@ -541,9 +495,7 @@ function isSuppressedMapError(msg) {
         lower.includes('zoom level') ||
         lower.includes('not supported') ||
         lower.includes(HEATMAP_SOURCE_ID) ||
-        lower.includes(HEATMAP_LAYER_ID) ||
-        lower.includes(CLOUD_SOURCE_ID) ||
-        lower.includes(CLOUD_LAYER_ID)
+        lower.includes(HEATMAP_LAYER_ID)
     );
 }
 
@@ -912,7 +864,6 @@ const VenueMap = forwardRef(({
     const [cooldownNow, setCooldownNow] = useState(() => Date.now());
 
     const [comfortMapOn, setComfortMapOn] = useState(false);
-    const [cloudOn,      setCloudOn]      = useState(false);
     const [weatherHostStatus, setWeatherHostStatus] = useState(null);
     const reducedMotion = useReducedMotion();
     const [layersOpen,   setLayersOpen]   = useState(false);
@@ -1468,10 +1419,10 @@ const VenueMap = forwardRef(({
             // own analytical layers/sources before disposing the map.
             if (map.current?.isStyleLoaded?.()) {
                 try {
-                    [CLOUD_LAYER_ID, HEATMAP_LAYER_ID, CLUSTER_LAYER_ID].forEach((id) => {
+                    [HEATMAP_LAYER_ID, CLUSTER_LAYER_ID].forEach((id) => {
                         if (map.current.getLayer(id)) map.current.removeLayer(id);
                     });
-                    [CLOUD_SOURCE_ID, HEATMAP_SOURCE_ID, CLUSTER_SOURCE_ID].forEach((id) => {
+                    [HEATMAP_SOURCE_ID, CLUSTER_SOURCE_ID].forEach((id) => {
                         if (map.current.getSource(id)) map.current.removeSource(id);
                     });
                 } catch (err) {
@@ -1554,16 +1505,6 @@ const VenueMap = forwardRef(({
     };
 
 
-
-    // ── Cloud toggle ────────────────────────────────────────────────
-    useEffect(() => {
-        if (!mapLoaded || !map.current || recovery.phase === 'resuming') return;
-        if (cloudOn) {
-            addOrUpdateCloudLayer(map.current);
-        } else {
-            removeCloudLayer(map.current);
-        }
-    }, [cloudOn, mapLoaded, recovery.phase, recovery.resumeAttempts, recovery.generation]);
 
     // ── Cluster source + GPU comfort heatmap ─────────────────────────
     useEffect(() => {
@@ -2186,9 +2127,6 @@ const VenueMap = forwardRef(({
         { id: 'radar', icon: 'rain', label: 'Rain radar', on: weatherLayer === 'rain', disabled: false, toggle: () => toggleWeatherLayer('rain') },
         { id: 'wind', icon: 'windsock', label: 'Wind map', on: weatherLayer === 'wind', disabled: false, toggle: () => toggleWeatherLayer('wind') },
         { id: 'comfort', icon: 'thermometer', label: 'Comfort heatmap', on: comfortMapOn, disabled: !mapLoaded, toggle: () => setComfortMapOn(on => !on) },
-        ...(CLOUD_TILES_ON
-            ? [{ id: 'cloud', icon: 'cloud', label: 'Cloud cover', on: cloudOn, disabled: !mapLoaded, toggle: () => setCloudOn(on => !on) }]
-            : []),
     ];
     const activeLayerCount = layerOptions.filter(option => option.on).length;
 

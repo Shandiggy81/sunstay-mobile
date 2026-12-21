@@ -124,10 +124,6 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
 - `VITE_XWEATHER_KEY` — Xweather rain radar and wind map via `@xweather/mapsgl`, loaded with dynamic `import()` in VenueMap.
   Holds `CLIENTID_CLIENTSECRET` (or `ID:SECRET`); `VITE_XWEATHER_ID` + `VITE_XWEATHER_SECRET` may be set
   instead. Parsed by `src/utils/xweatherKey.js`; both layers are skipped when no id/secret pair is found.
-- `VITE_CLOUD_TILES` — `1` (set for every Netlify build in `netlify.toml`) shows the map's "Cloud cover" layer.
-  Its tiles come from the Edge Function `netlify/edge-functions/cloud-tiles.js` (logic and tests in
-  `src/utils/cloudTiles.js`), which reads `OPENWEATHER_KEY` (Netlify Functions scope, never `VITE_`),
-  serves only tiles near greater Melbourne, and lets the Netlify CDN keep each tile for 10 minutes.
 - `VITE_TOMORROW_API_KEY` — optional detail-card rain arrival (`useTomorrowRain`)
 - Keyless: Open-Meteo forecast and air quality.
 - Netlify Edge Function `netlify/edge-functions/venue-preview.js` (logic and tests in
