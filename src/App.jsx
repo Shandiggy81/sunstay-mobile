@@ -609,6 +609,12 @@ const AppContent = () => {
         window.history.pushState({ ...window.history.state, hotelSunReportEntry: true }, '', url);
         setReportRoute(readHotelSunReportRoute(window.location.search));
     }, []);
+    const changeSunReportDate = useCallback((venue, date) => {
+        const url = hotelSunReportUrl(window.location.href, venue.id, date);
+        if (url === window.location.href) return;
+        window.history.replaceState(window.history.state, '', url);
+        setReportRoute(readHotelSunReportRoute(window.location.search));
+    }, []);
     const closeSunReport = useCallback(() => {
         if (window.history.state?.hotelSunReportEntry) {
             window.history.back();
@@ -1852,7 +1858,7 @@ const AppContent = () => {
             </div>
             {reportId !== null && (
                 <Suspense fallback={null}>
-                    <HotelSunReport key={`${reportId}:${reportDate ?? ''}`} venue={reportVenue} date={reportDate}
+                    <HotelSunReport key={reportId} venue={reportVenue} date={reportDate} onDateChange={changeSunReportDate}
                         loading={!reportVenue && (!venueLookupStarted || venuesLoading)} onClose={closeSunReport} />
                 </Suspense>
             )}

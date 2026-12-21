@@ -146,3 +146,20 @@
   background: #fff9e8;
 }
 .ss-sun-report__side-toggle .ss-building-sun__status { display: block; }
+
+.ss-sun-report__outlook { margin-top: 22px; padding: 14px; border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); background: #fff; }
+.ss-sun-report__outlook-head, .ss-sun-report__outlook-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ss-sun-report__outlook-head { justify-content: space-between; }
+.ss-sun-report__outlook-head > label { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; }
+.ss-sun-report__outlook-controls input { min-height: 44px; max-width: 100%; padding: 6px 10px; border: 1px solid #94a3b8; border-radius: var(--radius-control); background: white; color: var(--color-ink); font-size: var(--text-input); }
+.ss-sun-report__outlook-controls .ss-sun-report__button:disabled { cursor: default; }
+.ss-sun-report__outlook-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-warm-rule); }
+.ss-sun-report__outlook-row > img { flex: none; }
+.ss-sun-report__outlook-row h2 { font-size: var(--text-body); margin-bottom: 4px; }
+.ss-sun-report__outlook-row p, .ss-sun-report__outlook-row a { font-size: var(--text-secondary); line-height: 1.5; }
+.ss-sun-report__outlook-row a { color: var(--color-gold-text); text-decoration: underline; }
+
+@media print {
+  .ss-sun-report__outlook { break-inside: avoid; }
+  .ss-sun-report__outlook .ss-sun-report__screen-only { display: none !important; }
+}
