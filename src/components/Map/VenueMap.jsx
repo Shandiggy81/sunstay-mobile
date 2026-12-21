@@ -19,6 +19,7 @@ import { areaPromptNeeded } from '../../utils/searchArea';
 import { filterRefitNeeded } from '../../utils/filterRefit';
 import { parseXweatherCredentials } from '../../utils/xweatherKey';
 import { createWeatherLayerHost } from '../../utils/weatherLayerHost.js';
+import { cloudTileTemplate } from '../../utils/cloudTiles.js';
 import { nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerStatus } from '../../utils/weatherLayers.js';
 import { presentWind } from '../../utils/presentWind.js';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -462,7 +463,9 @@ const LAYER_INSERT_BEFORE = 'aeroway-polygon';
 const HEATMAP_SOURCE_ID = 'comfort-heatmap-src';
 const HEATMAP_LAYER_ID  = 'comfort-heatmap-lyr';
 
-const WEATHER_API_KEY = (import.meta.env.VITE_OPENWEATHER_KEY || '').trim();
+// Cloud tiles come through the same-origin proxy (netlify/edge-functions/cloud-tiles.js),
+// which holds the OpenWeatherMap key; netlify.toml turns the layer on for Netlify builds.
+const CLOUD_TILES_ON = import.meta.env.VITE_CLOUD_TILES === '1';
 const XWEATHER_CREDENTIALS = parseXweatherCredentials(
     import.meta.env.VITE_XWEATHER_KEY,
     import.meta.env.VITE_XWEATHER_ID,
@@ -492,12 +495,13 @@ const AMBIENT_LIGHT_ID     = 'sunstay-ambient';
 const DIRECTIONAL_LIGHT_ID = 'sunstay-sun';
 
 function addOrUpdateCloudLayer(map) {
-    if (!map || !WEATHER_API_KEY) return;
+    if (!map || !CLOUD_TILES_ON) return;
     try {
         if (!map.getSource(CLOUD_SOURCE_ID)) {
             map.addSource(CLOUD_SOURCE_ID, {
                 type: 'raster',
-                tiles: [`https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=${WEATHER_API_KEY}`],
+                // Absolute, because Mapbox fetches tiles from a worker.
+                tiles: [cloudTileTemplate(window.location.origin)],
                 tileSize: 256,
                 minzoom: 0,
                 maxzoom: 12,
@@ -2182,7 +2186,7 @@ const VenueMap = forwardRef(({
         { id: 'radar', icon: 'rain', label: 'Rain radar', on: weatherLayer === 'rain', disabled: false, toggle: () => toggleWeatherLayer('rain') },
         { id: 'wind', icon: 'windsock', label: 'Wind map', on: weatherLayer === 'wind', disabled: false, toggle: () => toggleWeatherLayer('wind') },
         { id: 'comfort', icon: 'thermometer', label: 'Comfort heatmap', on: comfortMapOn, disabled: !mapLoaded, toggle: () => setComfortMapOn(on => !on) },
-        ...(WEATHER_API_KEY
+        ...(CLOUD_TILES_ON
             ? [{ id: 'cloud', icon: 'cloud', label: 'Cloud cover', on: cloudOn, disabled: !mapLoaded, toggle: () => setCloudOn(on => !on) }]
             : []),
     ];

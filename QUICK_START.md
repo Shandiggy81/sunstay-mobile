@@ -48,8 +48,10 @@ Already set up with demo keys that work.
 Create a `.env` file in your deployment:
 ```text
 VITE_MAPBOX_TOKEN=your_real_token
-VITE_OPENWEATHER_KEY=your_real_key
 ```
+
+The map's Cloud cover layer needs `OPENWEATHER_KEY` in Netlify (Functions scope, not `VITE_`);
+see [DEPLOY.md](./DEPLOY.md).
 
 Get free keys:
 - **Mapbox**: https://account.mapbox.com/auth/signup/

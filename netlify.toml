@@ -5,6 +5,10 @@
 [build.environment]
   NODE_VERSION = "22"
   VITE_SKYLINE_PILOT = "0"
+  # Shows the map's "Cloud cover" layer, whose tiles come from the edge proxy
+  # (netlify/edge-functions/cloud-tiles.js). The proxy reads OPENWEATHER_KEY,
+  # a Netlify variable with the Functions scope; without it the layer is blank.
+  VITE_CLOUD_TILES = "1"
 
 [context.production.environment]
   VITE_SKYLINE_PILOT = "1"

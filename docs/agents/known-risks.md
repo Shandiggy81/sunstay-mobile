@@ -3,8 +3,12 @@
 Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified or closed.
 
 ### Verified repository facts
-- Third-party keys (Mapbox, Xweather, OpenWeatherMap, Tomorrow.io) are `VITE_*`
-  variables and ship in the client bundle; they are not proxied server-side.
+- Third-party keys (Mapbox, Xweather, Tomorrow.io) are `VITE_*` variables and ship in the client
+  bundle; they are not proxied server-side. OpenWeatherMap's key is server-side since 2026-12-21:
+  the cloud tiles come through `netlify/edge-functions/cloud-tiles.js` (`OPENWEATHER_KEY`).
+  It serves only the 1,918 tiles (zoom 0-12) near greater Melbourne and refuses query strings, so a
+  deliberate sweep costs at most about that many upstream calls per CDN cache lifetime (10 minutes),
+  per Netlify edge node. That is a cap, not a rate limit.
 - `OwnerDashboard` has no sign-in gate and cannot persist owner edits; `sunstay-admin` has sign-in
   but no venue editing. Real owner editing needs an authenticated, server-side write path.
 - `chat-sunny` accepts the public anon key as its bearer token. Its limits (`limits.js`) are per
@@ -48,6 +52,9 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
 - Whether `VITE_OPENUV_API_KEY` and `VITE_OPENAQ_API_KEY` are deleted from Netlify and both keys revoked.
   The app stopped using them on 2026-12-21: the OpenUV result was never shown, and nothing imported
   the OpenAQ hook.
+- Whether `OPENWEATHER_KEY` is set in Netlify with the Functions scope (without it, Cloud cover is
+  blank), whether `VITE_OPENWEATHER_KEY` is deleted, and whether the old key, which shipped in the
+  bundle, has been rotated.
 
 ### Not currently verified in the repository
 - Stripe, Airtable integration, and Supabase Auth in the main app.

@@ -27,7 +27,7 @@ These names were verified from `import.meta.env.VITE_*` references in `src/`.
 | Variable | Current use | Production-safety note |
 | --- | --- | --- |
 | `VITE_MAPBOX_TOKEN` | Required for live Mapbox GL map paths and static map fallback. | Use a public `pk.` token only. Restrict allowed URLs/domains in Mapbox. |
-| `VITE_OPENWEATHER_KEY` | Optional OpenWeather cloud tile layer on the map. | Currently used client-side and vulnerable to quota abuse; move behind a server-side function before production scale. |
+| `VITE_CLOUD_TILES` | `1` shows the map's "Cloud cover" layer; `netlify.toml` sets it for Netlify builds. | Not a secret. The tiles come from the Edge Function `netlify/edge-functions/cloud-tiles.js`, which holds `OPENWEATHER_KEY` (Netlify Functions scope, never `VITE_`). |
 | `VITE_TOMORROW_API_KEY` | Optional Tomorrow.io rain-nowcasting hook. | Currently used client-side and vulnerable to quota abuse; move behind a server-side function before production scale. |
 | `VITE_SUPABASE_URL` | Optional Supabase browser client URL. | Public by design; production requires Supabase Row Level Security. |
 | `VITE_SUPABASE_ANON_KEY` | Optional Supabase browser anon key. | Anon keys are public by design; production requires RLS and authenticated owner-write policies. Never use `SUPABASE_SERVICE_ROLE_KEY` in Vite/browser code. |
