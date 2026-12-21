@@ -44,7 +44,6 @@ import {
   VenueSunCaption,
   VibeSection,
   AccessSection,
-  formatScore,
   SECTION_TITLE,
 } from './VenueCardSections';
 import { useOpenAQ } from '../hooks/useOpenAQ';
@@ -59,15 +58,13 @@ import { formatHour } from '../utils/sunForecastState';
 import { canUsePointerTilt } from '../utils/canUsePointerTilt';
 import { resolveOverviewScore } from '../utils/resolveOverviewScore';
 import { errorBoundaryRemountKey, resetVenueDetailScroller, venueOverlayPresenceKey } from '../utils/venueDetailTabs';
-import { venueIcon, weatherIconName } from '../utils/clayIcons';
+import { venueIcon } from '../utils/clayIcons';
 import { venueStatTiles } from '../utils/venueStatTiles.js';
-import ScoreRing from './common/ScoreRing.jsx';
+import { AFTER_DARK, sunCondition } from '../utils/sunCondition.js';
 import { venueCardSunSection } from '../utils/venueCardSunFlow.js';
 import { canShowHotelSunReport } from '../utils/hotelSunReportRoute.js';
 import { hourlyStrip, isNightAt, sunSentence, venueFeelsLike, venueSunForecast } from '../utils/venueSun';
 import { skyNow } from '../utils/skyNow.js';
-import { forecastKindAt } from '../utils/venueFilters';
-import { scoreDisplayState } from '../utils/scoreDisplay.js';
 import { venueAccessFacts } from '../utils/venueAccess.js';
 import { liveWarmthNote } from '../utils/venueFeaturePin.js';
 import { venueShareMessage, venueShareUrl } from '../utils/venueLink.js';
@@ -86,7 +83,7 @@ import { venueTypeLabel } from '../utils/venueTypeLabel';
 
 const MICRO_LABEL = 'text-caption font-semibold text-slate-600';
 
-// Keep the name and score visible once the compact top row scrolls away.
+// Keep the name and sun condition visible once the compact top row scrolls away.
 const COMPACT_HEADER_AT = 140;
 
 const finite = (value) => {
@@ -554,14 +551,10 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const sentence = sunSentence(forecast);
   // The sky now (rain in the reading, rain likely, cloud), worded the same on every part of the card.
   const skyNowView = skyNow(forecast);
-  const nowIcon = hours[0]?.icon ?? weatherIconName(null, { isNight: !forecast.isSunUp });
-  // Sun down at the score's time (the scrubber, like the list): show "Night", not 0.
+  // Sun down at the chosen time (the scrubber, like the list): the header says "After dark" even without a forecast.
   const skyAtMinutes = skyMinutes(todMinutes, melbourneMinutesNow(now));
   const nightAtScoreTime = isNightAt(forecast, skyAtMinutes);
   const publicToilet = usePublicAccessibleToilet(venue);
-  // Raining at the score's time: the direct-sun number is near 0, so say "Rain".
-  const skyAtScoreTime = forecastKindAt(forecast, skyAtMinutes);
-  const scoreState = scoreDisplayState({ isNight: nightAtScoreTime, skyKind: skyAtScoreTime });
 
   // Sheltered feels-like and wind remain the same values as the list.
   const feelsLike = venueFeelsLike(venue, liveWeather, microclimateEntry);
@@ -631,7 +624,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const description = [venue?.venue_description, venue?.description, venue?.about]
     .find((d) => typeof d === 'string' && d.trim())?.trim() ?? null;
 
-  const statTiles = venueStatTiles({ venue, microclimate: microclimateEntry, weather: liveWeather, forecast, score, scoreLoading: overviewScore.loading, feelsLike, sunNow: outdoorSummary, isNight: nightAtScoreTime, skyKindAtScore: skyAtScoreTime });
+  const statTiles = venueStatTiles({ venue, microclimate: microclimateEntry, weather: liveWeather, forecast, feelsLike, sunNow: outdoorSummary });
   // Sun and wind together: the sky from this card's forecast, the venue's own
   // shade and the day's wind rows, lined up by local hour (utils/outsideToday.js).
   // The wind section uses the day model on every card, including stays.
@@ -662,15 +655,17 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const scene = useMemo(() => outside ? clayScene(outside, sceneInputs({
     venue, lat, lng, daily: outdoorDay, forecast, dayKey: todayKey, timeZone: venueTimeZone,
   })) : null, [outside, venue, lat, lng, outdoorDay, forecast, todayKey, venueTimeZone]);
-  // The wind word beside the sun score: the chosen hour's, or now's.
-  const scoreWindWord = outside ? outside.readout.windWord : windNow?.text ?? null;
+  // The sticky header's words for the chosen hour: the scene title's state, so it can't disagree with the card.
+  const headerCondition = showStay ? null
+    : outside ? sunCondition(outside, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone })
+    : nightAtScoreTime ? AFTER_DARK : null;
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
   const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
   // The weather row follows the chosen hour.
   const outsideTiles = outside && !outside.isNow ? [
     statTiles[0],
     { ...statTiles[1], value: outside.readout.windWord ?? 'Unavailable', note: outside.readout.windKmh != null ? `${outside.readout.windKmh} km/h` : null },
-    { ...statTiles[2], value: outside.readout.feelsLike != null ? `${outside.readout.feelsLike}°` : '–' },
+    { ...statTiles[2], value: outside.readout.feelsLike != null ? `${outside.readout.feelsLike}°C` : '–' },
   ] : statTiles;
   const cardSun = outdoorDay ? cardSunWindows(outdoorDay) : null;
   // Stay cards can show another date's rooms, so today's rain only goes on outdoor sun cards.
@@ -721,6 +716,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
         <motion.article
           {...articleMotionProps}
           aria-label={displayName}
+          // The reading behind the condition, for tests that check the list, pins and card agree. Never shown.
+          data-sun-reading={showStay || !Number.isFinite(score) ? undefined : Math.round(score)}
           onClick={e => e.stopPropagation()}
           style={{
             ...(enableTilt ? { rotateX, rotateY, transformStyle: 'preserve-3d', perspective: 1200 } : null),
@@ -731,7 +728,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
           onPointerMove={enableTilt ? handlePointerMove : undefined}
           onPointerLeave={enableTilt ? handlePointerLeave : undefined}
         >
-          {/* Compact header: name + score stay visible once the hero scrolls away. */}
+          {/* Compact header: name + sun condition stay visible once the hero scrolls away. */}
           <div
             className={`absolute inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-slate-900/[0.06] bg-white px-4 py-1.5 shadow-e2 transition-[opacity,transform] duration-200 ${compact ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'}`}
             aria-hidden={!compact}
@@ -746,18 +743,18 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
             >
               <X size={19} strokeWidth={2.5} />
             </button>
-            <span className="min-w-0 flex-1 truncate text-section font-extrabold tracking-normal text-slate-900">{displayName}</span>
-            {showStay ? null : !overviewScore.loading && scoreState === 'score' && Number.isFinite(score) ? (
-              <ScoreRing score={score} size={38} />
-            ) : (
-              <span className="flex shrink-0 items-center gap-1.5 rounded-pill bg-amber-50 py-1 pl-1.5 pr-3">
-                <ClayIcon name={nowIcon} size={24} />
-                <span className="text-body font-extrabold tabular-nums text-slate-700">
-                  {overviewScore.loading ? '…' : scoreState === 'night' ? 'Night' : scoreState === 'rain' ? 'Rain' : formatScore(score)}
-                </span>
-                <span className="sr-only">{overviewScore.loading ? 'Sun score' : scoreState === 'night' ? 'Sun score not shown after dark' : scoreState === 'rain' ? 'Sun score not shown while it rains' : 'Sun score'}</span>
+            {/* Two lines in the close button's height, so a long name keeps its room at 320px. */}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-section font-extrabold leading-tight tracking-normal text-slate-900">{displayName}</span>
+              {headerCondition ? (
+                <span className="block truncate text-secondary font-bold leading-snug text-gold-text" data-header-condition={headerCondition.state} title={headerCondition.text}>{headerCondition.text}</span>
+              ) : null}
+            </span>
+            {headerCondition?.icon ? (
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-amber-50">
+                <ClayIcon name={headerCondition.icon} size={28} />
               </span>
-            )}
+            ) : null}
           </div>
 
           <div
@@ -784,17 +781,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                 onClose={onClose}
               >
                 <div className="ss-venue-card-content">
-                  <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle}>
-                    {/* The score rates one point on the map, not a stay's rooms. */}
-                    {showStay ? null : <span className="ss-venue-score-pair">
-                      {!overviewScore.loading && scoreState === 'score' && Number.isFinite(score) ? <ScoreRing score={score} size={56} /> : <span className="ss-venue-score-state">
-                        <ClayIcon name={nowIcon} size={28} />
-                        <strong>{overviewScore.loading ? '…' : scoreState === 'night' ? 'Night' : scoreState === 'rain' ? 'Rain' : formatScore(score)}</strong>
-                        <span className="sr-only">{overviewScore.loading ? 'Sun score loading' : scoreState === 'night' ? 'Sun score not shown after dark' : scoreState === 'rain' ? 'Sun score not shown while it rains' : 'Sun score'}</span>
-                      </span>}
-                      {scoreWindWord ? <small data-score-wind><span className="sr-only">Wind: </span>{scoreWindWord}</small> : null}
-                    </span>}
-                  </VenueInfoHeader>
+                  {/* No score beside the name: the verdict and scene title just below say the sun and wind for the chosen hour. */}
+                  <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
                   {liveNote ? <div role="status" className="ss-venue-live-note"><ClayIcon name="fireplace" size={28} /><span>{liveNote}<small>Set by the venue</small></span></div> : null}
 
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>

@@ -147,8 +147,8 @@ test('a row’s wind is the wind at the venue, or the regional wind without an e
 });
 
 test('the feels-like gap is only mentioned when it is worth a sentence', () => {
-    assert.equal(feelsLikeGap(20, 12), 'Feels 8° cooler than the 20° air');
-    assert.equal(feelsLikeGap(20, 23), 'Feels 3° warmer than the 20° air');
+    assert.equal(feelsLikeGap(20, 12), 'Feels 8°C cooler than the 20°C air');
+    assert.equal(feelsLikeGap(20, 23), 'Feels 3°C warmer than the 20°C air');
     assert.equal(feelsLikeGap(20, 19), null);
     assert.equal(feelsLikeGap(null, 12), null);
 });

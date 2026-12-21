@@ -81,21 +81,21 @@ describe('outdoorVerdict sun sentences', () => {
         it(sentence, () => {
             const hours = fractions.map((sunFraction, index) => hourEntry({ hour: 10 + index, sunFraction }));
             const result = outdoorVerdict({ hours, index: 0 });
-            assert.equal(result.detail, `${sentence} Feels 21\u00b0 with 7 km/h from the north.`);
+            assert.equal(result.detail, `${sentence} Feels 21\u00b0C with 7 km/h from the north.`);
             assert.equal(result.changeHour, changeHour);
         });
     }
 
     it('describes night even when the sun fraction is high', () => {
         const result = outdoorVerdict({ hours: [hourEntry({ isDaylight: false })], index: 0 });
-        assert.equal(result.detail, 'The sun is down. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'The sun is down. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, null);
     });
 
     it('counts sunset as a state change', () => {
         const hours = [hourEntry({ hour: 19 }), hourEntry({ hour: 20, isDaylight: false })];
         assert.equal(at(hours, 19).changeHour, 20);
-        assert.equal(at(hours, 19).detail, 'Full sun until 8pm. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(at(hours, 19).detail, 'Full sun until 8pm. Feels 21\u00b0C with 7 km/h from the north.');
     });
 
     it('ignores wind-only changes when finding the next sun state', () => {
@@ -111,13 +111,13 @@ describe('outdoorVerdict sun sentences', () => {
         const result = outdoorVerdict({ hours, index: 0 });
         assert.equal(result.changeHour, 14);
         assert.equal(result.slots.length, 6);
-        assert.equal(result.detail, 'Full sun until 2pm. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'Full sun until 2pm. Feels 21\u00b0C with 7 km/h from the north.');
     });
 
     it('does not promise tomorrow morning sun after sunset', () => {
         const hours = [hourEntry({ hour: 19, sunFraction: 0 }), hourEntry({ hour: 20, isDaylight: false }), hourEntry({ hour: 6 })];
         const result = outdoorVerdict({ hours, index: 0 });
-        assert.equal(result.detail, 'No more sun here today. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'No more sun here today. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, 20);
     });
 });
@@ -149,31 +149,31 @@ describe('outdoorVerdict wind sentences', () => {
     ]) {
         it(`names wind from ${windFrom} degrees as ${direction}`, () => {
             const result = outdoorVerdict({ hours: [hourEntry({ windFrom })], index: 0 });
-            assert.ok(result.detail.endsWith(`Feels 21\u00b0 with 7 km/h from the ${direction}.`));
+            assert.ok(result.detail.endsWith(`Feels 21\u00b0C with 7 km/h from the ${direction}.`));
         });
     }
 
     it('handles a null direction and rounds the supplied feels-like and km/h numbers', () => {
         const result = outdoorVerdict({ hours: [hourEntry({ windFrom: null, feelsLike: 15.6, windKmh: 29.8 })], index: 0 });
-        assert.equal(result.detail, 'Full sun for the rest of the day. Feels 16\u00b0 with 30 km/h of wind.');
+        assert.equal(result.detail, 'Full sun for the rest of the day. Feels 16\u00b0C with 30 km/h of wind.');
     });
 
     it('accepts zero wind and a negative feels-like temperature', () => {
         const result = outdoorVerdict({ hours: [hourEntry({ windKmh: 0, feelsLike: -2 })], index: 0 });
-        assert.ok(result.detail.endsWith('Feels -2\u00b0 in still air.'));
+        assert.ok(result.detail.endsWith('Feels -2\u00b0C in still air.'));
     });
 
     it('describes still air with a null direction', () => {
         const result = outdoorVerdict({ hours: [hourEntry({ windKmh: 0, windFrom: null })], index: 0 });
-        assert.equal(result.detail, 'Full sun for the rest of the day. Feels 21\u00b0 in still air.');
+        assert.equal(result.detail, 'Full sun for the rest of the day. Feels 21\u00b0C in still air.');
     });
 
     it('uses still-air copy exactly when the rounded wind speed is zero', () => {
         for (const windFrom of [null, 350]) {
             const still = outdoorVerdict({ hours: [hourEntry({ windKmh: 0.49, windFrom })], index: 0 });
-            assert.ok(still.detail.endsWith('Feels 21\u00b0 in still air.'));
+            assert.ok(still.detail.endsWith('Feels 21\u00b0C in still air.'));
             const breeze = outdoorVerdict({ hours: [hourEntry({ windKmh: 0.5, windFrom })], index: 0 });
-            assert.ok(breeze.detail.includes('Feels 21\u00b0 with 1 km/h'));
+            assert.ok(breeze.detail.includes('Feels 21\u00b0C with 1 km/h'));
         }
     });
 });
@@ -215,9 +215,9 @@ describe('outdoorVerdict slots', () => {
         assert.deepEqual(at(FIXTURE_A, 21), {
             state: 'dark',
             verdict: 'After dark, calm',
-            detail: 'The sun is down. Feels 14\u00b0 with 7 km/h from the south-west.',
+            detail: 'The sun is down. Feels 14\u00b0C with 7 km/h from the south-west.',
             sunSentence: 'The sun is down.',
-            feelsSentence: 'Feels 14\u00b0 with 7 km/h from the south-west.',
+            feelsSentence: 'Feels 14\u00b0C with 7 km/h from the south-west.',
             changeHour: null,
             slots: [{ hour: 21, label: '9pm', words: 'After dark \u00b7 Calm', good: false }],
         });
@@ -292,7 +292,7 @@ describe('outdoorVerdict cloud', () => {
                 const result = outdoorVerdict({ hours, index: 0 });
                 assert.equal(result.state, 'cloud');
                 assert.equal(result.verdict, verdict);
-                assert.equal(result.detail, 'No direct sun expected here today. Feels 21\u00b0 with 7 km/h from the north.');
+                assert.equal(result.detail, 'No direct sun expected here today. Feels 21\u00b0C with 7 km/h from the north.');
                 const windWords = { green: 'Calm', yellow: 'Breezy', orange: 'Windy', red: 'Very windy' };
                 assert.deepEqual(result.slots, [{ hour: 11, label: '11am', words: `Cloudy \u00b7 ${windWords[windLevel]}`, good: false }]);
             });
@@ -344,9 +344,9 @@ describe('outdoorVerdict cloud', () => {
             hourEntry({ hour: 17, isDaylight: false }),
         ];
         const cloud = at(hours, 11);
-        assert.equal(cloud.detail, 'Sun from 3pm. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(cloud.detail, 'Sun from 3pm. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(cloud.changeHour, 13);
-        assert.equal(at(hours, 13).detail, 'Sun from 3pm. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(at(hours, 13).detail, 'Sun from 3pm. Feels 21\u00b0C with 7 km/h from the north.');
     });
 
     it('has no direct sun expected when cloud lasts all day through nightfall', () => {
@@ -354,7 +354,7 @@ describe('outdoorVerdict cloud', () => {
             hour: 10 + index, skyClearness: 0.1, isDaylight: index < 10,
         }));
         const result = at(hours, 10);
-        assert.equal(result.detail, 'No direct sun expected here today. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'No direct sun expected here today. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, 20);
         assert.ok(result.slots.every(slot => !slot.good));
     });
@@ -366,7 +366,7 @@ describe('outdoorVerdict cloud', () => {
             hourEntry({ hour: 13, isDaylight: false }),
         ];
         const result = at(hours, 11);
-        assert.equal(result.detail, 'No more sun here today. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'No more sun here today. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, 12);
     });
 
@@ -395,14 +395,14 @@ describe('outdoorVerdict before sunrise', () => {
             const result = at(hours, 5);
             assert.equal(result.state, 'dawn');
             assert.equal(result.verdict, `Before sunrise, ${windWords}`);
-            assert.equal(result.detail, 'Sun from 8am. Feels 21\u00b0 with 7 km/h from the north.');
+            assert.equal(result.detail, 'Sun from 8am. Feels 21\u00b0C with 7 km/h from the north.');
             assert.equal(result.changeHour, 7);
             assert.equal(result.slots[0].words, `Before sunrise \u00b7 ${windWords[0].toUpperCase()}${windWords.slice(1)}`);
             assert.equal(result.slots[0].good, false);
             assert.equal(result.slots[1].words, 'Before sunrise \u00b7 Calm');
             assert.equal(result.slots[4].words, 'After dark \u00b7 Calm');
             assert.equal(at(hours, 6).state, 'dawn');
-            assert.equal(at(hours, 9).detail, 'The sun is down. Feels 21\u00b0 with 7 km/h from the north.');
+            assert.equal(at(hours, 9).detail, 'The sun is down. Feels 21\u00b0C with 7 km/h from the north.');
         });
     }
 
@@ -414,7 +414,7 @@ describe('outdoorVerdict before sunrise', () => {
             hourEntry({ hour: 8, isDaylight: false }),
         ];
         const result = at(hours, 5);
-        assert.equal(result.detail, 'Sun from 7am. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'Sun from 7am. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, 6);
     });
 
@@ -428,7 +428,7 @@ describe('outdoorVerdict before sunrise', () => {
             ];
             const result = at(hours, 5);
             assert.equal(result.state, 'dawn');
-            assert.equal(result.detail, 'Daylight from 6am. Feels 21\u00b0 with 7 km/h from the north.');
+            assert.equal(result.detail, 'Daylight from 6am. Feels 21\u00b0C with 7 km/h from the north.');
             assert.equal(result.changeHour, 6);
         });
     }
@@ -439,7 +439,7 @@ describe('outdoorVerdict before sunrise', () => {
         }));
         const result = at(hours, 0);
         assert.equal(result.state, 'dawn');
-        assert.equal(result.detail, 'Sun from 7am. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'Sun from 7am. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, 7);
         assert.equal(result.slots.length, 6);
         assert.ok(result.slots.every(slot => slot.words === 'Before sunrise \u00b7 Calm' && !slot.good));
@@ -449,7 +449,7 @@ describe('outdoorVerdict before sunrise', () => {
         const hours = [hourEntry({ hour: 23, isDaylight: false }), hourEntry({ hour: 6 })];
         const result = at(hours, 23);
         assert.equal(result.state, 'dark');
-        assert.equal(result.detail, 'The sun is down. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'The sun is down. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, null);
         assert.equal(result.slots.length, 1);
     });
@@ -473,9 +473,9 @@ describe('outdoorVerdict before sunrise', () => {
 
 describe('outdoorVerdict fixtures', () => {
     for (const [hour, verdict, detail, changeHour] of [
-        [11, 'Sunny, a bit breezy', 'Full sun until 4pm. Feels 16\u00b0 with 30 km/h from the north.', 16],
-        [14, 'Sunny but windy', 'Full sun until 4pm. Feels 20\u00b0 with 40 km/h from the north.', 16],
-        [17, 'Part sun and calm', 'Part sun until 7pm. Feels 17\u00b0 with 14 km/h from the south-west.', 19],
+        [11, 'Sunny, a bit breezy', 'Full sun until 4pm. Feels 16\u00b0C with 30 km/h from the north.', 16],
+        [14, 'Sunny but windy', 'Full sun until 4pm. Feels 20\u00b0C with 40 km/h from the north.', 16],
+        [17, 'Part sun and calm', 'Part sun until 7pm. Feels 17\u00b0C with 14 km/h from the south-west.', 19],
     ]) {
         it(`matches Fixture A at ${hour}:00`, () => {
             const result = at(FIXTURE_A, hour);
@@ -491,7 +491,7 @@ describe('outdoorVerdict fixtures', () => {
         const result = at(FIXTURE_B, 11);
         assert.equal(result.state, 'sun');
         assert.equal(result.verdict, 'Sunny and calm');
-        assert.equal(result.detail, 'Full sun until 5pm. Feels 21\u00b0 with 7 km/h from the north.');
+        assert.equal(result.detail, 'Full sun until 5pm. Feels 21\u00b0C with 7 km/h from the north.');
         assert.equal(result.changeHour, 17);
         assert.equal(result.slots.length, 6);
         assert.equal(at(FIXTURE_B, 17).state, 'part');
@@ -555,7 +555,7 @@ describe('outdoorVerdict light wind, rain and the split sentences', () => {
         ];
         const result = outdoorVerdict({ hours, index: 0 });
         assert.equal(result.state, 'rain');
-        assert.equal(result.detail, 'Sun from 1pm. Feels 21° with 7 km/h from the north.');
+        assert.equal(result.detail, 'Sun from 1pm. Feels 21°C with 7 km/h from the north.');
         assert.equal(result.changeHour, 13);
         assert.deepEqual(result.slots.map(slot => slot.words), ['Rain · Calm', 'Rain · Calm', 'Sunny · Calm']);
     });
@@ -575,7 +575,7 @@ describe('outdoorVerdict light wind, rain and the split sentences', () => {
     it('returns the two sentences that make up the detail', () => {
         const result = at(FIXTURE_A, 11);
         assert.equal(result.sunSentence, 'Full sun until 4pm.');
-        assert.equal(result.feelsSentence, 'Feels 16° with 30 km/h from the north.');
+        assert.equal(result.feelsSentence, 'Feels 16°C with 30 km/h from the north.');
         assert.equal(result.detail, `${result.sunSentence} ${result.feelsSentence}`);
     });
 
@@ -590,7 +590,7 @@ describe('outdoorVerdict light wind, rain and the split sentences', () => {
             shade: 'Some sun through the cloud from 3pm.',
             overcast: 'Some sun through the cloud from 3pm.',
         });
-        assert.equal(outdoorVerdict({ hours: afternoon(cloudy(14)), index: 0 }).detail, 'Some sun through the cloud for the rest of the day. Feels 21° with 7 km/h from the north.');
+        assert.equal(outdoorVerdict({ hours: afternoon(cloudy(14)), index: 0 }).detail, 'Some sun through the cloud for the rest of the day. Feels 21°C with 7 km/h from the north.');
         // Until the cloud closes in, the building shades the spot, or the rain comes.
         const ends = { overcast: cloudy(16, 0), shade: hourEntry({ hour: 16, sunFraction: 0.2, skyClearness: 0, forecastShare: 0.375 }), rain: hourEntry({ hour: 16, rain: true, forecastShare: 0 }) };
         for (const [why, next] of Object.entries(ends)) {

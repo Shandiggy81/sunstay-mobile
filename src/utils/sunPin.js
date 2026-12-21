@@ -1,11 +1,11 @@
 /**
  * Map pins show the venue's own clay icon, large and on its own: the pin's
  * colour carries the sun level (a sunflower fill for full sun, a gold edge for
- * part sun, a grey edge for low), and the score number lives in the list and
- * on the card. A venue condition (heaters on, cozy, rain, cold, windy) still
- * shows its marker beside the icon, which the partner preview relies on to
- * show a status change, and night shows a moon. The numeric score stays in
- * the accessible label except in After Dark mode.
+ * part sun, a grey edge for low). A venue condition (heaters on, cozy, rain,
+ * cold, windy) still shows its marker beside the icon, which the partner
+ * preview relies on to show a status change, and night shows a moon. Guests
+ * never get the number: the accessible label says the same level in words
+ * ("In the sun", "Part sun", "Little direct sun", "After dark").
  *
  * Pure, so the look of every pin state is testable without a map.
  */
@@ -26,6 +26,12 @@ const CONDITION_GLYPHS = Object.freeze({
     cold: '🥶',
     windy: '💨',
 });
+
+// The pin's level in words, from the same tiers as its colour (sunTier), so the
+// label never says more than the pin shows. The list and card say the hour's
+// condition from the day model, with their own thresholds (outdoorVerdict.js).
+const TIER_WORDS = Object.freeze({ full: 'In the sun', part: 'Part sun', low: 'Little direct sun' });
+const UNKNOWN_WORDS = 'Forecast unavailable';
 
 export function sunTier(score) {
     if (!Number.isFinite(score)) return 'unknown';
@@ -57,7 +63,7 @@ export function sunPinView({ pinKey = 'default', score = null, emoji = null, ico
         bg: style.bg,
         border: style.border,
         text: style.text,
-        label: nightMode ? 'After dark' : n == null ? 'Sun score unknown' : night ? `After dark. Sun score ${n}` : `Sun score ${n}`,
+        label: nightMode || (night && n != null) ? 'After dark' : n == null ? UNKNOWN_WORDS : TIER_WORDS[sunTier(n)],
         // A selected or highlighted pin also gets a ring, so the cue is a
         // shape and not colour alone; highlighted also grows a little.
         ring: Boolean(selected || highlighted),
@@ -88,8 +94,8 @@ export function clusterSize(count) {
 
 /**
  * A venue pin's accessible name: the venue, any sun-moment badge, then the
- * pin's sun label ("Sun score 82", or "After dark" in After Dark mode). With
- * the venue first, a screen reader can tell the pins apart.
+ * pin's sun label ("In the sun", or "After dark" at night). With the venue
+ * first, a screen reader can tell the pins apart.
  */
 export function pinAccessibleName({ venueName = null, momentBadge = null, label = null } = {}) {
     return [venueName, momentBadge?.label, label]

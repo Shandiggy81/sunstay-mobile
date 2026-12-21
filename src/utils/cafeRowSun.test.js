@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createLruCache, rowSunAxis, rowSunDay, rowSunKey, rowSunLine } from './cafeRowSun.js';
+import { createLruCache, rowClearDayLine, rowSunAxis, rowSunDay, rowSunKey } from './cafeRowSun.js';
 import { outdoorSunDay } from './sunMoments.js';
 import { cardSunWindows, roundedSunDay } from './sunWindowsCard.js';
 import { layoutSunWindows } from './sunWindowsGraph.js';
@@ -31,17 +31,17 @@ describe('rowSunDay', () => {
         const row = rowSunDay(input);
         assert.equal(row.totalLabel, '10h 24m');
         assert.equal(row.windowCount, 2);
-        assert.equal(rowSunLine(row), '10h 24m sun today');
+        assert.equal(rowClearDayLine(row), 'Clear day: 10h 24m sun');
     });
 
     it('says no direct sun for a fully shaded spot and null without a horizon', () => {
         const shaded = rowSunDay({ ...input, horizon: Array.from({ length: 36 }, () => 85) });
         assert.equal(shaded.windowCount, 0);
-        assert.equal(rowSunLine(shaded), 'No direct sun today');
+        assert.equal(rowClearDayLine(shaded), 'Clear day: no direct sun');
         assert.equal(rowSunDay({ ...input, horizon: null }), null);
         assert.equal(rowSunDay({ ...input, horizon: [1, 2, 3] }), null);
         assert.equal(rowSunDay({ ...input, lat: 'x' }), null);
-        assert.equal(rowSunLine(null), null);
+        assert.equal(rowClearDayLine(null), null);
     });
 });
 

@@ -28,10 +28,14 @@ export function rowSunDay({ lat, lng, horizon, date, timeZone }) {
     return { sun, totalMinutes: layout.totalMinutes, totalLabel: layout.totalLabel, windowCount: layout.windowCount };
 }
 
-/** "3h 3m sun today", "No direct sun today", or null without a result. */
-export function rowSunLine(rowSun) {
+/**
+ * The row's clear-day sun, labelled as such so it is never read as the forecast:
+ * "Clear day: 3h 3m sun", "Clear day: no direct sun", or null without a result.
+ * The forecast for the chosen hour is the row's condition line (utils/sunCondition.js).
+ */
+export function rowClearDayLine(rowSun) {
     if (!rowSun) return null;
-    return rowSun.windowCount > 0 ? `${rowSun.totalLabel} sun today` : 'No direct sun today';
+    return rowSun.windowCount > 0 ? `Clear day: ${rowSun.totalLabel} sun` : 'Clear day: no direct sun';
 }
 
 /** Cache key: one result per venue per venue-local date. */

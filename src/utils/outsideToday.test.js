@@ -124,7 +124,7 @@ describe('outsideToday', () => {
         assert.equal(model.verdict.state, 'sun');
         assert.equal(model.verdict.headline, 'Sunny with a light wind');
         assert.equal(model.verdict.sunSentence, 'Full sun until 8pm.');
-        assert.match(model.verdict.feelsSentence, /^Feels \d+° with 11 km\/h from the north\.$/);
+        assert.match(model.verdict.feelsSentence, /^Feels \d+°C with 11 km\/h from the north\.$/);
         assert.equal(model.spoken, 'Now: Sunny with a light wind');
         assert.equal(model.readout.rainChance, 5);
     });
@@ -271,7 +271,7 @@ describe('outsideToday', () => {
         assert.equal(now.readout.windWord, 'Windy');
         assert.equal(now.readout.feelsLike, 12);
         assert.equal(now.verdict.headline, 'Sunny but windy');
-        assert.equal(now.verdict.feelsSentence, 'Feels 12° with 34 km/h from the south.');
+        assert.equal(now.verdict.feelsSentence, 'Feels 12°C with 34 km/h from the south.');
         const later = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), live, selectedMinutes: 15 * 60 });
         assert.equal(later.readout.windKmh, 33);
         assert.equal(later.verdict.headline, 'Sunny but windy');
@@ -329,7 +329,7 @@ describe('outsideToday', () => {
         // The card's own reading for this moment is enough for a verdict.
         const live = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly), live: { sunKind: 'sun', windKmh: 8, feelsLike: 19, windFrom: null } });
         assert.equal(live.verdict.headline, 'Sunny with a light wind');
-        assert.equal(live.verdict.feelsSentence, 'Feels 19° with 8 km/h of wind.');
+        assert.equal(live.verdict.feelsSentence, 'Feels 19°C with 8 km/h of wind.');
     });
 
     it('keeps the sun strip when the wind is missing, without inventing a verdict', () => {

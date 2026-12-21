@@ -5,7 +5,7 @@ import { comfortSortLabel, homeConditions, rankForConditions, rowComfortReason }
 import React, { useState, useRef, useCallback, useMemo, useEffect, Suspense, lazy, memo } from 'react';
 import { WeatherProvider, useWeather } from './context/WeatherContext';
 import { MicroclimateProvider, MicroclimateReadingsProvider, useVenueMicroclimate, useMicroclimateActions, useMicroclimateState } from './context/MicroclimateContext';
-import { lookupMicroclimateEntry, markerScoreFromMicroclimate, readMicroclimate } from './utils/microclimate';
+import { lookupMicroclimateEntry, markerScoreFromMicroclimate, readMicroclimate, resolveSunFraction } from './utils/microclimate';
 import { forecastKindAt, isVenueInDirectSun, matchesTagFilters, rainAt } from './utils/venueFilters';
 import { scoreDisplayState } from './utils/scoreDisplay.js';
 import { rainBadge } from './utils/skyNow.js';
@@ -26,7 +26,6 @@ import { useSunHorizons } from './hooks/useSunHorizons';
 import { withServerSkylinePilot } from './utils/skylinePilot.js';
 import { useServerSkylinePilot } from './hooks/useServerSkylinePilot.js';
 import AfterDarkPanel from './components/AfterDarkPanel.jsx';
-import ScoreRing from './components/common/ScoreRing.jsx';
 import HomeSheetMode from './components/HomeSheetMode.jsx';
 import HomeSheetSummary, { HomeDiscoveryInfo } from './components/HomeSheetSummary.jsx';
 import { mapCaptionProvenance } from './utils/microclimateProvenance.js';
@@ -73,7 +72,7 @@ import { getComfortLevel } from './utils/weatherService';
 import { getSunData } from './utils/getSunData';
 import { sortVenuesBySunstayScore } from './utils/sortVenuesBySunstayScore';
 import { venueDisplayScore } from './utils/venueDisplayScore';
-import { citySkyNow, isNightAt, listSunStatus, MELBOURNE_CBD, venueFeelsLike, venueSunForecast } from './utils/venueSun';
+import { citySkyNow, isNightAt, MELBOURNE_CBD, venueFeelsLike, venueSunForecast } from './utils/venueSun';
 import { venueConditionChips } from './utils/venueConditionChips';
 import { keyAmenities, venueMatchesAmenityFilter } from './utils/venueAmenities';
 import { venueIcon } from './utils/clayIcons';
@@ -94,8 +93,9 @@ import { areaCountLabel, venueInBounds } from './utils/searchArea';
 import SunWindowsGraph from './components/SunWindowsGraph.jsx';
 import { isCafeVenue } from './utils/cafeCardTiles.js';
 import { FILTER_COZY, FILTER_SUNNY } from './utils/filterIds.js';
-import { rowSunAxis, rowSunLine } from './utils/cafeRowSun.js';
+import { rowClearDayLine, rowSunAxis } from './utils/cafeRowSun.js';
 import { listRowSunLine } from './utils/listRowSunLine.js';
+import { venueSunCondition } from './utils/sunCondition.js';
 import { venueRowLabel } from './utils/venueRowLabel.js';
 import { isHoverPointer, isKeyboardFocus, nextHighlightedVenueId, sameVenueId } from './utils/listMapPairing.js';
 import { ROW_SUN_FAILED, setCafeRowSunScrolling, useCafeRowSun, useMinuteNow, useScoreNow } from './hooks/useCafeRowSun.js';
@@ -210,16 +210,6 @@ const getMarkerWeatherColor = (weather, venue) => {
     return 'sunny';
 };
 
-// ── Sunstay Score visual ramp ────────────────────────────────────────
-// Same thresholds as the venue card's score, so a number reads the same in
-// the list and in the card.
-// Amber for good sun, slate for little, with text dark enough for 4.5:1 on the tint.
-const getSunstayScoreVisual = (score) => {
-    if (score >= 75) return { color: '#F59E0B', text: '#92400E' };
-    if (score >= 50) return { color: '#FBBF24', text: '#92400E' };
-    return { color: '#64748B', text: '#334155' };
-};
-
 // ── VenueListCard ──────────────────────────────────────────────────────
 // The café row's unlabeled mini sun graph. Its own component so only café
 // rows re-render when the shared minute clock moves the Now marker.
@@ -256,8 +246,7 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         () => venueSunForecast({ venue, weather: liveWeather }),
         [venue, liveWeather, scoreNow, isNight],
     );
-    const sunStatus = useMemo(() => listSunStatus(sunForecast), [sunForecast]);
-    // Sun, wind and outdoor-space chips with pictures (utils/venueConditionChips).
+    // Wind and outdoor-space chips with pictures (utils/venueConditionChips).
     const chips = useMemo(
         () => venueConditionChips({ venue, forecast: sunForecast, weather: liveWeather, microclimate: microEntry }),
         [venue, sunForecast, liveWeather, microEntry],
@@ -265,9 +254,8 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
     // Wheelchair, pram, dog and hidden-gem icons after the chips (utils/venueAmenities).
     const amenities = useMemo(() => keyAmenities(venue).slice(0, 3), [venue]);
     const momentMatch = matchedMomentLabel(momentKeys, activeFilters);
-    // Cafés with a building horizon show today's sun from the same rounded day
-    // as their detail card, in place of the open-sky "Now: sun" chip, which
-    // could disagree with the building shade.
+    // Cafés with a building horizon read today's sun from the same rounded day
+    // as their detail card, so the row's condition follows the building shade.
     const cafeHorizon = isCafeVenue(venue) ? horizon : null;
     const rowSun = useCafeRowSun({
         venueId: venue.id, lat: venue.lat, lng: venue.lng, horizon: cafeHorizon,
@@ -290,7 +278,21 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         windRows: rowWind.rows,
         selectedMinutes: todMinutes,
     })) : null), [rowWind, sunForecast, microEntry, rowTimeZone, todMinutes]);
-    const cafeSunLine = cafeSun ? rowSunLine(rowSun) : null;
+    // The hour's sun in words, from the card's own day model and inputs (utils/sunCondition.js):
+    // guests never see the 0–100 reading. It follows the time control, and the Night
+    // and Rain badges, which read the city forecast at that time.
+    const condition = useMemo(() => venueSunCondition({
+        forecast: sunForecast,
+        curve: microEntry?.sun_hour_fraction ?? null,
+        sunDay: cafeSun ? rowSun?.sun ?? null : null,
+        sunFraction: resolveSunFraction(microEntry, null),
+        selectedMinutes: todMinutes,
+        timeZone: rowTimeZone,
+        night: isNight,
+        rain: isRain ? (rainKind === 'raining' ? 'raining' : 'likely') : null,
+    }), [sunForecast, microEntry, cafeSun, rowSun, todMinutes, rowTimeZone, isNight, isRain, rainKind]);
+    // A café's clear-day sun, labelled apart from the forecast (utils/cafeRowSun).
+    const clearDayLine = cafeSun ? rowClearDayLine(rowSun) : null;
     const hover = (type) => (event) => {
         const wanted = type === 'focus' ? isKeyboardFocus(event.currentTarget) : isHoverPointer(event);
         if (wanted) onVenueHover?.(venue.id, 'enter');
@@ -299,10 +301,11 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         if (type === 'blur' || isHoverPointer(event)) onVenueHover?.(venue.id, 'leave');
     };
 
-    // Per-venue Sunstay Score — same RPC microclimate score as the map pin
-    // and the detail sheet, so scrubbing TOD cannot show 84 on the card and
-    // 4 on the marker. Venues with no profile row fall back to the direct-sun
-    // calculateSunScore (sun height × cloud × exposure), not the comfort index.
+    // Per-venue sun reading: the same RPC microclimate reading as the map pin
+    // and the detail sheet, so scrubbing TOD cannot move one and not the other.
+    // Venues with no profile row fall back to the direct-sun calculateSunScore
+    // (sun height × cloud × exposure), not the comfort index. It ranks the list
+    // and colours the pins; guests see the condition words, never the number.
     const sunstayScore = useMemo(() => {
         const profileScore = markerScoreFromMicroclimate(micro);
         if (profileScore != null) return profileScore;
@@ -311,21 +314,20 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
     }, [micro, calculateSunScore, venue]);
     const badgeState = scoreDisplayState({ isNight, skyKind: isRain ? 'rain' : null });
     const rainWords = badgeState === 'rain' ? rainBadge(rainKind) : null;
-    const scoreVisual = useMemo(
-        () => (sunstayScore != null ? getSunstayScoreVisual(sunstayScore) : null),
-        [sunstayScore]
-    );
 
     const isStay = isStayVenue(venue);
     const stayRow = Boolean(stayMoment && isStay);
+    const inBadge = !stayRow && badgeState !== 'score';
+    // A café still loading its building windows, or a sun-moment line, leaves the condition out
+    // rather than guess from the open sky.
+    const conditionHidden = (cafeSun && !rowSun) || Boolean(momentMatch);
     const sunLine = listRowSunLine({
-        rowSunLine: cafeSunLine,
-        sunText: chips.find(chip => chip.key === 'sun')?.text ?? sunStatus.text,
+        condition,
         windText: chips.find(chip => chip.key === 'wind')?.text,
-        openSkyHidden: cafeSun || Boolean(momentMatch),
-        rainInBadge: Boolean(scoreVisual) && !stayRow && badgeState === 'rain',
-        nightInBadge: Boolean(scoreVisual) && !stayRow && badgeState === 'night',
+        hidden: conditionHidden,
+        inBadge,
     });
+    const conditionTile = !stayRow && !inBadge && !conditionHidden && condition.icon ? condition : null;
 
     // `typeLabel` and `vibe` are both nullable in the venues table, so the
     // subtitle is joined from present parts only — never " · Fitzroy".
@@ -339,10 +341,11 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         sunLine: stayRow ? null : sunLine,
         notes: [liveNote, comfort?.text, momentMatch?.text],
         stayBadge: stayRow ? stayMomentBadge(venue, stayMoment) : null,
-        clearDaySun: !stayRow && Boolean(cafeSunLine),
+        clearDay: stayRow ? null : clearDayLine,
         windKmh: stayRow ? null : chips.find(chip => chip.key === 'wind')?.kmh ?? null,
         outdoor: stayRow ? [] : chips.filter(chip => chip.key === 'outdoor').map(chip => chip.text),
-        score: sunstayScore != null && !stayRow ? { state: badgeState, value: sunstayScore, rain: rainKind } : null,
+        // The badge's words always; otherwise only when the line shows the condition.
+        condition: stayRow || (conditionHidden && !inBadge) ? null : condition,
         feelsLike: stayRow ? null : feelsLike,
         amenities: amenities.map(amenity => amenity.label),
     });
@@ -366,7 +369,10 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
             <div className="ss-vlc-top">
                 {/* The {' '} between parts keeps their words apart for the Label in Name
                     check (utils/labelInName); flex layout doesn't draw the spaces. */}
-                <button type="button" className="ss-vlc-open" aria-label={rowLabel} onFocus={hover('focus')} onBlur={unhover('blur')}>
+                {/* data-sun-reading: the reading behind the words, for tests that check the list,
+                    pins and card agree. Never shown or announced. */}
+                <button type="button" className="ss-vlc-open" aria-label={rowLabel} onFocus={hover('focus')} onBlur={unhover('blur')}
+                    data-sun-reading={stayRow || sunstayScore == null ? undefined : sunstayScore}>
                     <span className="ss-vlc-icon" aria-hidden="true">
                         <VenueIcon icon={venueIcon(venue)} size={40} />
                     </span>{' '}
@@ -380,24 +386,29 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                         {momentMatch && <>{' '}<span className="ss-vlc-moment"><ClayIcon name={momentMatch.icon} size={18} /><span>{momentMatch.text}</span></span></>}
                     </span>
                 </button>
-                {/* The score repeats what the button's name says, so it is hidden from
+                {/* The badge repeats what the button's name says, so it is hidden from
                     screen readers; on a stay, Compare is the column's own control. */}
                 <div className="ss-vlc-right" aria-hidden={stayRow ? undefined : 'true'}>
                     {stayRow && <button type="button" className="ss-stay-compare-toggle" aria-pressed={compared} disabled={!compared && compareFull} onClick={e => { e.stopPropagation(); onCompare(venue.id); }}>Compare</button>}
-                    {scoreVisual && !stayRow && (badgeState !== 'score' ? (
-                        // After dark every score is 0, and in rain it is near 0: both read like a bad venue.
+                    {inBadge ? (
+                        // The whole list turns to Night or Rain together, from the city forecast at the chosen time.
                         <div className="ss-vlc-badge" style={{ background: '#e2e8f0', color: '#334155' }} title={rainWords ? rainWords.title : 'After dark'}>
                             <ClayIcon name={badgeState === 'rain' ? 'rain' : 'night'} size={18} />
                             <span>{rainWords ? rainWords.word : 'Night'}</span>
                         </div>
-                    ) : (
-                        <ScoreRing score={sunstayScore} size={48} stroke={4} className="ss-vlc-score-ring" />
-                    ))}
+                    ) : conditionTile ? (
+                        // The condition's clay picture, no number: its words are in the line beside it.
+                        <div className={`ss-vlc-condition ss-vlc-condition--${conditionTile.state}`} title={conditionTile.text} data-condition={conditionTile.state}>
+                            <ClayIcon name={conditionTile.icon} size={32} />
+                        </div>
+                    ) : null}
                 </div>
             </div>
             {!cafeSun && !stayRow ? <OutsideMiniStrip strip={outsideStrip} /> : null}
             {cafeSun && (
                 <div className="ss-vlc-sun" data-row-sun={rowSun ? 'ready' : 'pending'} aria-hidden="true">
+                    {/* Labelled potential, kept apart from the forecast line above; the button's name says it too. */}
+                    <p className="ss-vlc-clear-day">{clearDayLine ?? '\u00a0'}</p>
                     {rowSun ? <CafeRowSunGraph sun={rowSun.sun} /> : <span className="ss-vlc-sun-graph ss-vlc-sun-graph--pending" />}
                 </div>
             )}

@@ -27,10 +27,6 @@
 .ss-outside .ss-venue-weather-now { padding: 4px 0 0; }
 .ss-outside__note { font-size: var(--text-caption); font-weight: 600; line-height: 1.5; color: #64748b; }
 
-/* The wind word that pairs with the sun score in the card header. */
-.ss-venue-score-pair { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; }
-.ss-venue-score-pair > small { font-size: var(--text-caption); font-weight: 700; line-height: 1.3; color: #475569; white-space: nowrap; }
-
 /* The illustrated forecast has its own slider skin. Wind hour keeps the shared defaults. */
 .ss-outside__scene-description {
     display: flex;

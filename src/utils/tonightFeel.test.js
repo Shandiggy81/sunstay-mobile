@@ -24,7 +24,7 @@ test('jacket verdict covers 12 to below 18 without rounding across a boundary', 
         const result = view(payload(temperature));
         assert.equal(result.verdict, 'Jacket weather outside');
         assert.equal(result.icon, 'jacket');
-        assert.match(result.detail, new RegExp(`Feels ${Math.round(temperature)}° `));
+        assert.match(result.detail, new RegExp(`Feels ${Math.round(temperature)}°C `));
     }
     assert.equal(view(payload(11.9)).verdict, 'Best inside tonight');
 });
@@ -54,7 +54,7 @@ test('detail text is rounded while thresholds use the raw forecast', () => {
     weather.hourly.apparent_temperature[21] = 11.4;
     const result = view(weather);
     assert.equal(result.verdict, 'Best inside tonight');
-    assert.equal(result.detail, 'Feels 11° by 9pm · light wind');
+    assert.equal(result.detail, 'Feels 11°C by 9pm · light wind');
     assert.equal(view(payload(17.6)).verdict, 'Jacket weather outside', '17.6 stays under 18 even though it shows as 18°');
 });
 
@@ -63,9 +63,9 @@ test('detail reports the actual coldest hour, peak wind and rain only at 30% or 
     weather.hourly.apparent_temperature[21] = 11;
     weather.hourly.wind_speed_10m[18] = 25;
     weather.hourly.precipitation_probability[22] = 30;
-    assert.equal(view(weather).detail, 'Feels 11° by 9pm · breezy · 30% chance of rain');
+    assert.equal(view(weather).detail, 'Feels 11°C by 9pm · breezy · 30% chance of rain');
     weather.hourly.precipitation_probability[22] = 29.9;
-    assert.equal(view(weather).detail, 'Feels 11° by 9pm · breezy');
+    assert.equal(view(weather).detail, 'Feels 11°C by 9pm · breezy');
 });
 
 test('warmth uses explicit venue offerings and heating, with no live status claim', () => {
@@ -139,7 +139,7 @@ test('remaining evening excludes elapsed hours and labels the current forecast h
     weather.hourly.apparent_temperature[22] = 16;
     const result = view(weather, {}, new Date('2026-10-19T10:30:00Z')); // 9:30pm Melbourne
     assert.equal(result.verdict, 'Jacket weather outside');
-    assert.equal(result.detail, 'Feels 13° now · light wind');
+    assert.equal(result.detail, 'Feels 13°C now · light wind');
     weather.hourly.apparent_temperature[17] = null;
     assert.ok(view(weather, {}, new Date('2026-10-19T10:30:00Z')), 'past missing samples are not required');
 });

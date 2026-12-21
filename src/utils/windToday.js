@@ -127,7 +127,7 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
     const detailParts = [
         estimated ? 'estimate' : null,
         gustKmh != null ? `gusts ${gustKmh} km/h` : null,
-        feelsLike != null ? `feels like ${feelsLike}°` : null,
+        feelsLike != null ? `feels like ${feelsLike}°C` : null,
     ].filter(Boolean).join(' · ');
     const detail = detailParts ? detailParts[0].toUpperCase() + detailParts.slice(1) : '';
     const sentence = kmh == null
@@ -270,7 +270,7 @@ export function goodTimes(model, chart, visitHours = null) {
         const hi = feels.length ? Math.max(...feels) : null;
         const why = `Sunny${wind != null ? ` and ${windWord(wind).toLowerCase()}` : ''}`
             + `${near != null ? `, gusts near ${near} km/h` : ''}.`
-            + `${lo == null ? '' : lo === hi ? ` Feels like ${lo}°.` : ` Feels like ${lo}–${hi}°.`}`;
+            + `${lo == null ? '' : lo === hi ? ` Feels like ${lo}°C.` : ` Feels like ${lo}–${hi}°C.`}`;
         best = {
             start: longest.start,
             end: longest.end,

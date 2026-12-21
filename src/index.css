@@ -1650,7 +1650,12 @@ body,
 .ss-vlc-sub { color: var(--color-slate-600); font-size: var(--text-secondary); font-weight: 600; line-height: 1.5; }
 .ss-vlc-sun-line { margin: 0; color: var(--color-gold-text); font-size: var(--text-secondary); font-weight: 700; line-height: 1.5; }
 .ss-vlc-right { display: flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 48px; min-height: 48px; }
-.ss-vlc-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: var(--radius-round); font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; }
+.ss-vlc-badge, .ss-vlc-condition { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: var(--radius-round); font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; }
+/* The hour's sun condition as a clay picture, no number; tints follow the map pins (utils/sunPin). */
+.ss-vlc-condition { background: var(--color-slate-100); }
+.ss-vlc-condition--sun { background: #FFE7A3; }
+.ss-vlc-condition--part { background: #ffffff; box-shadow: inset 0 0 0 2px #fbbf24; }
+.ss-vlc-condition--rain, .ss-vlc-condition--dawn, .ss-vlc-condition--dark { background: #e2e8f0; }
 
 /* Sun · wind · outdoor-space chips across the bottom of a list row. */
 .ss-vlc-chips {
@@ -5610,8 +5615,9 @@ body,
 .ss-vlc-moment { display: flex; align-items: center; gap: 5px; min-width: 0; margin: 0; color: var(--color-gold-text); font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; }
 .ss-vlc-moment img { flex-shrink: 0; }
 .ss-vlc-moment span { min-width: 0; overflow-wrap: anywhere; }
-/* Café rows: stable-height, full-width strips, including the loading state. */
-.ss-vlc-sun { width: 100%; min-width: 0; height: 40px; }
+/* Café rows: stable-height, full-width strips, including the loading state, under their clear-day label. */
+.ss-vlc-sun { width: 100%; min-width: 0; }
+.ss-vlc-clear-day { margin: 0 0 2px; color: var(--color-slate-600); font-size: var(--text-caption); font-weight: 700; line-height: 1.4; }
 .ss-vlc-sun-graph { width: 100%; height: 40px; border-radius: var(--radius-control); }
 .ss-vlc-sun-graph--pending { display: block; background: var(--color-slate-100); }
 .ss-venue-list-card.ss-venue-list-card--paired,

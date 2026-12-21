@@ -92,5 +92,5 @@ export function feelsLikeGap(actual, feelsLike) {
     if (air === null || feels === null) return null;
     const gap = Math.round(air - feels);
     if (Math.abs(gap) < 2) return null;
-    return `Feels ${Math.abs(gap)}° ${gap > 0 ? 'cooler' : 'warmer'} than the ${Math.round(air)}° air`;
+    return `Feels ${Math.abs(gap)}°C ${gap > 0 ? 'cooler' : 'warmer'} than the ${Math.round(air)}°C air`;
 }

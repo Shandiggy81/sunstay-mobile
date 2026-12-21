@@ -48,15 +48,19 @@ async function search(page, name) {
   return row;
 }
 
-/** "Sun score 96 out of 100" → 96, from the row's own name. */
-const rowScore = async row => Number(/Sun score (\d+)/.exec(await row.getAttribute('aria-label'))?.[1]);
+/**
+ * The reading that ranks the list and colours the pins, 0–100. Guests never see it (they get
+ * condition words), so rows and cards carry it as data-sun-reading; NaN when there is none.
+ */
+const sunReading = value => (value == null ? NaN : Number(value));
+const rowScore = async row => sunReading(await row.getAttribute('data-sun-reading'));
 
 async function cardScore(page, row, name) {
   await row.click();
   const card = page.getByRole('article', { name, exact: true });
   await expect(card).toBeVisible();
-  const ring = card.locator('.ss-venue-score-pair').getByRole('img', { name: /^Sun score \d+/ });
-  return Number(/\d+/.exec(await ring.getAttribute('aria-label'))?.[0]);
+  await expect(card).toHaveAttribute('data-sun-reading', /^\d+$/);
+  return sunReading(await card.getAttribute('data-sun-reading'));
 }
 
 async function setVisibility(page, state) {
@@ -142,10 +146,10 @@ test('coming back after an hour never flashes the fallback score', async ({ page
   await expect.poll(() => rowScore(row)).toBe(96);
   await page.evaluate(() => {
     const read = () => [...document.querySelectorAll('[aria-label^="Venue: Arbory Afloat."]')]
-      .map(element => /Sun score (\d+)/.exec(element.getAttribute('aria-label'))?.[1]);
+      .map(element => element.getAttribute('data-sun-reading') ?? undefined);
     window.scoresSeen = new Set(read());
     new MutationObserver(() => read().forEach(score => window.scoresSeen.add(score)))
-      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-label'] });
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-sun-reading', 'aria-label'] });
   });
   await setVisibility(page, 'hidden');
   await page.clock.runFor(90 * MIN);

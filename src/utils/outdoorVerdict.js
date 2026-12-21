@@ -187,8 +187,8 @@ export function outdoorVerdict(input = {}) {
     const wind = entry.windFrom === null ? 'of wind' : `from the ${directionName(entry.windFrom).toLowerCase()}`;
     const speed = Math.round(entry.windKmh);
     const feelsSentence = speed === 0
-        ? `Feels ${Math.round(entry.feelsLike)}° in still air.`
-        : `Feels ${Math.round(entry.feelsLike)}° with ${speed} km/h ${wind}.`;
+        ? `Feels ${Math.round(entry.feelsLike)}°C in still air.`
+        : `Feels ${Math.round(entry.feelsLike)}°C with ${speed} km/h ${wind}.`;
     const sun = sunSentence(state, nextChange, upcoming, entry);
 
     return {

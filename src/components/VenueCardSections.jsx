@@ -152,7 +152,7 @@ export function HourByHour({ items, forecastLabel }) {
               aria-label={`${item.isNow ? 'Now' : item.label}: ${item.temp ?? '–'} degrees${item.rainChance != null ? `, ${item.rainChance}% chance of rain` : ''}`}>
               <span className="ss-venue-hour-label">{item.label}</span>
               <ClayIcon name={item.icon} size={28} />
-              <span className="ss-venue-hour-temp">{item.temp != null ? `${item.temp}°` : '–'}</span>
+              <span className="ss-venue-hour-temp">{item.temp != null ? `${item.temp}°C` : '–'}</span>
               <span>{item.rainChance != null ? `${item.rainChance}%` : ''}</span>
             </li>
           ))}

@@ -120,8 +120,8 @@ const WindComfortPanel = ({ venue, microclimate = null, windSectionShown = false
             <dl className="ss-wind__stats">
                 <div>
                     <dt>Feels like</dt>
-                    <dd className="ss-wind__value">{data.feelsLike === null ? '–' : `${data.feelsLike}°`}</dd>
-                    <dd className="ss-wind__stat-note">Air {data.temp}°{data.humidity === null ? '' : ` · ${data.humidity}% humidity`}</dd>
+                    <dd className="ss-wind__value">{data.feelsLike === null ? '–' : `${data.feelsLike}°C`}</dd>
+                    <dd className="ss-wind__stat-note">Air {data.temp}°C{data.humidity === null ? '' : ` · ${data.humidity}% humidity`}</dd>
                 </div>
                 {!windSectionShown && (
                     <div>
@@ -139,7 +139,7 @@ const WindComfortPanel = ({ venue, microclimate = null, windSectionShown = false
                 <div
                     className="ss-wind__scale"
                     role="img"
-                    aria-label={data.feelsLike === null ? 'Comfort scale unavailable' : `Comfort scale from cold to hot. Feels like ${data.feelsLike}°: ${data.comfort.label.toLowerCase()}.`}
+                    aria-label={data.feelsLike === null ? 'Comfort scale unavailable' : `Comfort scale from cold to hot. Feels like ${data.feelsLike}°C: ${data.comfort.label.toLowerCase()}.`}
                 >
                     {scale.segments.map(segment => (
                         <span key={segment.level} data-level={segment.level} style={{ left: `${segment.start}%`, width: `${segment.end - segment.start}%` }} />
