@@ -6,9 +6,12 @@ import BuildingSunPlan from './BuildingSunPlan.jsx';
 import { DEFAULT_TIME_ZONE, formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
 import { buildStaySunReport } from '../utils/stayRoomTypes.js';
 import { reportBuildingSunDay } from '../utils/buildingSunPlan.js';
-import { hotelSunReportUrl } from '../utils/hotelSunReportRoute.js';
+import { hotelSunReportUrl, reportDateKey } from '../utils/hotelSunReportRoute.js';
 import { bestSideRows, sideRows, sidesSubtitle, defaultOpenSideId, sunniestMonthsText, seasonTable, sharedEvidence, reportTrustText, reportWords } from '../utils/sunReportLayout.js';
 import { formatHours, yearSunChart } from '../utils/yearSunChart.js';
+import { useWeather } from '../context/WeatherContext.jsx';
+import { hasCentralMelbourneOutlook, MELBOURNE_CLIMATE_URL, stayDateWeather } from '../utils/stayDateWeather.js';
+import { weatherClayIcon } from '../utils/weatherClayIcon.js';
 import '../styles/hotel-sun-report.css';
 
 const fullMonth = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' });
@@ -116,8 +119,53 @@ function RoomReport({ room, side, selected, year, sharedMax, initiallyOpen, show
   );
 }
 
+const outlookMessage = {
+  loading: 'Checking the local forecast…',
+  past: 'No live forecast is shown for past dates.',
+  future: 'Too early for a forecast for this date. You can still compare clear-day sun below.',
+  unavailable: 'No local forecast is available for this date right now.',
+  unsupported: 'No local weather forecast for this hotel yet.',
+};
+
+function ReportOutlook({ venue, date, today, onChange, labelId }) {
+  const { weather, loading, unavailable } = useWeather();
+  const forecast = stayDateWeather({ venue, date, today, weather, loading, unavailable });
+  return (
+    <section className="ss-sun-report__outlook" aria-label="Plan your stay">
+      <div className="ss-sun-report__outlook-head ss-sun-report__screen-only">
+        <label htmlFor={`${labelId}-date`}><ClayIcon name="sun-calendar" size={28} /><span>Explore a date</span></label>
+        <div className="ss-sun-report__outlook-controls">
+          <input id={`${labelId}-date`} type="date" value={date ?? ''} onChange={event => {
+            const next = reportDateKey(event.target.value);
+            if (next) onChange(venue, next);
+          }} />
+          <button type="button" className="ss-sun-report__button" disabled={date === today}
+            onClick={() => onChange(venue, null)}>Today</button>
+        </div>
+      </div>
+      <div className="ss-sun-report__outlook-row" role="status">
+        <ClayIcon name={forecast.status === 'forecast' ? weatherClayIcon(forecast.condition) : 'sun-cloud'} size={32} />
+        <div>
+          <h2>Local forecast</h2>
+          {forecast.status === 'forecast' ? <>
+            <p>{forecast.condition} · {forecast.min}–{forecast.max}°C</p>
+            <p className="ss-sun-report__section-subtitle">Central Melbourne, whole day. Not a balcony forecast.</p>
+          </> : <p>{outlookMessage[forecast.status]}</p>}
+        </div>
+      </div>
+      {hasCentralMelbourneOutlook(venue) && <div className="ss-sun-report__outlook-row">
+        <ClayIcon name="sun-calendar" size={32} />
+        <div>
+          <h2>Typical weather</h2>
+          <a href={MELBOURNE_CLIMATE_URL} target="_blank" rel="noopener noreferrer">Melbourne monthly climate averages (Bureau of Meteorology)</a>
+        </div>
+      </div>}
+    </section>
+  );
+}
+
 /** A shareable, printable view; the portal keeps app chrome outside the print document. */
-export default function HotelSunReport({ venue, date = null, onClose, loading = false }) {
+export default function HotelSunReport({ venue, date = null, onClose, onDateChange, loading = false }) {
   const dialog = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -265,6 +313,9 @@ export default function HotelSunReport({ venue, date = null, onClose, loading = 
           <p role="status" aria-live="polite">{shareStatus}</p>
           {copyLink && <label>Report link<input readOnly value={copyLink} onFocus={event => event.target.select()} /></label>}
         </div>
+
+        {venue && today && typeof onDateChange === 'function' && <ReportOutlook venue={venue} date={reportDate}
+          today={today} onChange={onDateChange} labelId={`${titleId}-outlook`} />}
 
         {busy ? <div className="ss-sun-report__notice" role="status"><ClayIcon name="sun" size={40} /><p>{loading ? 'Finding your hotel…' : 'Calculating your sun report…'}</p></div>
           : !venue ? <p className="ss-sun-report__notice">This hotel could not be found. Go back to explore stays and open a new sun report.</p>

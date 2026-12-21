@@ -170,3 +170,27 @@ test.describe('sun report at 320×568', () => {
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
 });
+
+test('date picker changes the clear-day report without inventing a forecast', async ({ page, baseURL }) => {
+  const { report, errors } = await openReport(page, baseURL);
+  const date = report.getByLabel('Explore a date');
+  const forecast = report.getByRole('status').filter({ hasText: 'Local forecast' });
+  await expect(forecast).toContainText('Clear · 15–24°C');
+  await expect(report.getByRole('link', { name: /Melbourne monthly climate averages/ })).toBeVisible();
+
+  const original = await report.locator('.ss-sun-report__side-times').first().innerText();
+  await date.fill('2027-07-15');
+  await expect(page).toHaveURL(/report=dv-melb-stay-01&reportDate=2027-07-15/);
+  await expect(forecast).toContainText('Too early for a forecast');
+  await expect(report.locator('.ss-sun-report__side-times').first()).not.toHaveText(original);
+  await expect(report.locator('[data-building-sun]')).toBeVisible();
+  await expectReportPhoneReady(page, report);
+
+  await page.reload();
+  await expect(date).toHaveValue('2027-07-15');
+  await expect(forecast).toContainText('Too early for a forecast');
+  await report.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(date).toHaveValue('2026-10-19');
+  await expect(forecast).toContainText('Clear · 15–24°C');
+  expect(errors).toEqual([]);
+});
