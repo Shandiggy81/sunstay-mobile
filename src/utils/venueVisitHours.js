@@ -32,14 +32,19 @@ export function venueVisitHours(venue, now) {
     return { date, timeZone: ESPY_ZONE, minuteNow: hour * 60 + minute, windows, note: today.note, unknownClose: today.end == null };
 }
 
-/** Clip only visit suggestions. The chart still receives the unmodified day. */
+/**
+ * Clip only visit suggestions to the venue's trading hours, from now, leaving
+ * out extreme-heat hours. The chart still receives the unmodified day.
+ * A venue without visit hours keeps the whole day, hot or not: its "Best for"
+ * describes the venue's sun, and today's heat advice is in goodTimes.
+ */
 export function visitSunDay(daily, hours, now, extremeHeatHours = []) {
-    if (!hours && !extremeHeatHours.length) return daily;
-    if (!daily || (hours && (daily.date !== hours.date || daily.timeZone !== hours.timeZone))) return null;
+    if (!hours) return daily;
+    if (!daily || daily.date !== hours.date || daily.timeZone !== hours.timeZone) return null;
     const { date, timeZone } = daily;
     const { end: midnight } = venueDayBounds(date, timeZone);
     const at = minute => minute === 1440 ? midnight.getTime() : venueTimeAt(date, minute / 60, timeZone).getTime();
-    const tradingMinutes = hours?.windows ?? [{ start: 0, end: 1440 }];
+    const tradingMinutes = hours.windows;
     const heat = new Set(extremeHeatHours);
     // Work in local-clock minutes so an excluded hour can split a trading window.
     const allowed = tradingMinutes.flatMap(w => {

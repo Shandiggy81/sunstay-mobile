@@ -533,7 +533,7 @@ test('Espy shows its outdoor weather before opening but starts visit advice at n
   expect(errors).toEqual([]);
 });
 
-function espyHeatForecast(isHot) {
+function heatForecast(isHot) {
   return forecastWith(w => {
     Object.assign(w.current, { wind_speed_10m: 4, wind_gusts_10m: 6 });
     w.hourly.wind_speed_10m.fill(4);
@@ -549,7 +549,7 @@ for (const [scenario, isHot] of [
 ]) {
   test(`Espy heat advice: ${scenario}`, async ({ page, baseURL }) => {
     const { errors } = await boot(page, baseURL, melbourne(10, 55), {
-      horizon: Array(36).fill(0), forecast: espyHeatForecast(isHot),
+      horizon: Array(36).fill(0), forecast: heatForecast(isHot),
     });
     await page.goto('/?venue=dv-21');
     const card = page.getByRole('article', { name: 'The Espy', exact: true });
@@ -571,6 +571,22 @@ for (const [scenario, isHot] of [
       await expect(times.getByText('3pm', { exact: true })).toBeVisible();
       await expect(times.locator('[data-wind-best] strong')).toHaveText(/^3pm – /);
     }
+    expect(errors).toEqual([]);
+  });
+}
+
+// Buildings everywhere except the east (60°–120°): morning sun only.
+const MORNING_HORIZON = Array.from({ length: 36 }, (_, i) => (i >= 6 && i < 12 ? 0 : 75));
+
+// A venue without trading hours keeps describing its own sun when the afternoon is hot;
+// only the Espy's visit advice leaves hot hours out of Best for.
+for (const [scenario, isHot] of [['a mild day', () => false], ['a hot afternoon', hour => hour >= 12]]) {
+  test(`a beer garden keeps its Best for on ${scenario}`, async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(10, 55), {
+      horizon: MORNING_HORIZON, forecast: heatForecast(isHot),
+    });
+    const card = await openVenue(page);
+    await expect(card.locator('[data-cafe-best-for]')).toHaveText(/^Best for morning sun/);
     expect(errors).toEqual([]);
   });
 }

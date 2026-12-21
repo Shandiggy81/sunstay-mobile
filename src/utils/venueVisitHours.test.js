@@ -66,7 +66,18 @@ test('heat splits visit suggestions without removing sun from the chart', () => 
     const isoWindow = (start, end) => [local(thursday, start).toISOString(), local(thursday, end).toISOString()];
     assert.deepEqual(times(visitSunDay(daily, venueVisitHours(ESPY, now), now, [14, 15])),
         [isoWindow('12:00', '14:00'), isoWindow('16:00', '17:45')]);
-    assert.deepEqual(times(visitSunDay(daily, null, now, [14, 15])),
-        [isoWindow('10:55', '14:00'), isoWindow('16:00', '17:45')]);
     assert.deepEqual(times(daily), [isoWindow('10:00', '17:45')]);
+});
+
+test('heat leaves the whole day for a venue without visit hours, so its Best for holds', () => {
+    const now = local(thursday, '12:00');
+    const daily = {
+        date: thursday, timeZone: zone,
+        windows: [{ start: local(thursday, '07:00'), end: local(thursday, '11:00') },
+            { start: local(thursday, '16:00'), end: local(thursday, '18:00') }],
+        totalMinutes: 360,
+    };
+    const other = venueVisitHours({ id: 'other' }, now);
+    // A hot afternoon, or one hot hour after sunset, changes nothing on a cooler day's terms.
+    for (const heat of [[], [16, 17], [21]]) assert.equal(visitSunDay(daily, other, now, heat), daily);
 });
