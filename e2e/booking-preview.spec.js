@@ -39,7 +39,10 @@ test('hotel and short-stay preview reserve nothing and use the clay sun graph', 
   await page.getByRole('button', { name: 'Short stays', exact: true }).tap();
   await expect(page.getByRole('article')).toHaveCount(2);
   await page.getByRole('button', { name: 'Preview booking: Garden Loft Stay' }).tap();
-  await expect(page.getByRole('region', { name: 'Review your demo stay' })).toContainText('Garden Loft Stay');
+  const shortStay = page.getByRole('region', { name: 'Review your demo stay' });
+  await expect(shortStay).toContainText('Garden Loft Stay');
+  await expect(shortStay.getByRole('heading')).toBeFocused();
+  await expect(shortStay.getByRole('heading')).toBeInViewport();
   const shot = testInfo.outputPath('booking-preview.png');
   await page.screenshot({ path: shot, animations: 'disabled' });
   await testInfo.attach('Short stay review at phone width', { path: shot, contentType: 'image/png' });

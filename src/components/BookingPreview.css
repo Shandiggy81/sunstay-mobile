@@ -31,7 +31,7 @@
 .ss-book-preview__card-action { flex-wrap: wrap; justify-content: space-between; margin-top: 12px; }
 .ss-book-preview__card-action small { display: block; }
 .ss-book-preview__primary { background: #111827; color: #fff; border-color: #111827; }
-.ss-book-preview__booking { padding: 16px; margin-bottom: 18px; border: 1px solid #c28a29; border-radius: var(--radius-card); background: #fff9e9; }
+.ss-book-preview__booking { scroll-margin-top: 12px; padding: 16px; margin-bottom: 18px; border: 1px solid #c28a29; border-radius: var(--radius-card); background: #fff9e9; }
 .ss-book-preview__booking dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
 .ss-book-preview__booking dt { font-weight: 800; }
 .ss-book-preview__booking dd { margin: 0; }

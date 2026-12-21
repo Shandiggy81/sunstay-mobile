@@ -65,9 +65,17 @@ function ExampleCard({ item, date, onPreview }) {
 function DemoReservation({ item, date, checkOut, guests, nights, onClose }) {
   const [confirmed, setConfirmed] = useState(false);
   const heading = useRef(null);
+  const panel = useRef(null);
   const titleId = useId();
-  useEffect(() => { heading.current?.focus(); }, [confirmed]);
-  return <section className="ss-book-preview__booking" aria-labelledby={titleId}>
+  useEffect(() => {
+    // Move to the new step after the mobile scroller settles its layout.
+    const frame = requestAnimationFrame(() => {
+      panel.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      heading.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [confirmed]);
+  return <section ref={panel} className="ss-book-preview__booking" aria-labelledby={titleId}>
     <div className="ss-book-preview__booking-head"><ClayIcon name="sun-calendar" size={42} />
       <div><p className="ss-book-preview__kicker">Simulation only</p>
         <h2 id={titleId} ref={heading} tabIndex={-1}>{confirmed ? 'Demo booking confirmed' : 'Review your demo stay'}</h2></div>
