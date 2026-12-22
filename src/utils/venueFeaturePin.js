@@ -1,3 +1,5 @@
+import { areaUpdateLine, currentAreaUpdates, warmthFromUpdates } from './areaUpdates.js';
+
 /**
  * Live warmth status for a venue: only what the venue switched on through the
  * partner preview counts as "on now". A venue row's stored fireplaceOn /
@@ -16,23 +18,32 @@ export function venueFeaturePinState(_venue, liveFeatures) {
     return fireplaceOn || heatersOn ? 'heater' : null;
 }
 
-/** The one-line live note for the card and list row, or null. */
-export function liveWarmthNote(liveFeatures, { fireplaceLabel = 'Fireplace lit now' } = {}) {
-    const { fireplaceOn, heatersOn } = liveWarmth(liveFeatures);
-    if (fireplaceOn && heatersOn) return `${fireplaceLabel} · heaters on`;
-    if (fireplaceOn) return fireplaceLabel;
-    if (heatersOn) return 'Heaters on now';
-    return null;
+const WARMTH_KINDS = new Set(['heaters', 'fireplace', 'firepit']);
+
+/**
+ * The list row's one-line live note: a warmth update running now ("Heaters on ·
+ * Terrace"), marked as this device's preview, or null. The card lists every
+ * update with its times (LiveAreaUpdates).
+ */
+export function liveWarmthNote(liveFeatures, now = Date.now()) {
+    const warm = currentAreaUpdates(liveFeatures?.areaUpdates, now).filter(update => WARMTH_KINDS.has(update.kind));
+    if (!warm.length) return null;
+    return `${areaUpdateLine(warm[0])}${warm.length > 1 ? ` +${warm.length - 1} more` : ''} · preview`;
 }
 
-/** Partner preview switches start from this device's live state only; off means not set. */
-export function ownerSwitchDefaults(liveFeatures) {
-    const live = liveFeatures || {};
-    const on = key => live[key] === true;
-    return {
-        sunshineNow: on('sunshineNow'), heatersOn: on('heatersOn'), fireplaceOn: on('fireplaceOn'),
-        hasUmbrellas: on('hasUmbrellas'), hasWindProtection: on('hasWindProtection'),
-    };
+/**
+ * The saved preview as everything else reads it: per venue, only the area
+ * updates still running at `now`, and the warmth flags they imply. Older
+ * whole-venue switches (heaters, fireplace, sun) had no area or end time, so
+ * they are dropped rather than shown as live.
+ */
+export function currentLiveFeatures(features, now = Date.now()) {
+    const out = {};
+    for (const [venueId, saved] of Object.entries(features && typeof features === 'object' ? features : {})) {
+        const areaUpdates = currentAreaUpdates(saved?.areaUpdates, now);
+        if (areaUpdates.length) out[venueId] = { areaUpdates, ...warmthFromUpdates(areaUpdates) };
+    }
+    return out;
 }
 
 /**

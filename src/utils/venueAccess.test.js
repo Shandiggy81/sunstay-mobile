@@ -73,3 +73,16 @@ test('partner preview access facts say where they came from', async () => {
     assert.equal(access.source, 'partner_preview');
     assert.equal(line(access), 'From the partner preview on this device');
 });
+
+test('the way in to each area’s seating is said per area, as given', () => {
+    const access = venueAccessFacts({ access_step_free_entry: true, access_source: 'partner_preview',
+        access_areas: [{ name: 'Covered terrace', stepFree: true }, { name: 'Beer garden', stepFree: false, steps: 3 },
+            { name: 'Mezzanine', stepFree: false, steps: null }, { name: 'Back room', stepFree: null }, { name: ' ', stepFree: true }] });
+    assert.deepEqual(access.facts.map(fact => [fact.text, fact.tone]), [
+        ['Step-free entry', 'good'],
+        ['Covered terrace seating: step-free', 'good'],
+        ['Beer garden seating: 3 steps', 'heads-up'],
+        ['Mezzanine seating: steps', 'heads-up'],
+    ]);
+    assert.equal(access.source, 'partner_preview');
+});

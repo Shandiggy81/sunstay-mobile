@@ -174,6 +174,10 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   const tablist = panel.getByRole('tablist', { name: 'Partner preview sections' });
   await expect(tablist.getByRole('tab')).toHaveText(['Today', 'Sun', 'Listing']);
   const [todayTab, sunTab, listingTab] = ['Today', 'Sun', 'Listing'].map(name => tablist.getByRole('tab', { name }));
+  // Right now is on Today: one group of switches per area, each a full-size target.
+  const rightNow = panel.getByRole('tabpanel', { name: 'Today' }).getByRole('region', { name: 'Right now' });
+  await expect(rightNow.getByRole('group')).toHaveCount(2);
+  await expectTouchTargets(rightNow.getByRole('switch'));
   await todayTab.focus();
   await page.keyboard.press('ArrowRight');
   await expect(sunTab).toBeFocused();
@@ -181,7 +185,7 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(todayTab).toHaveAttribute('aria-selected', 'false');
   await expect(panel.getByRole('tabpanel', { name: 'Today' })).toBeHidden();
 
-  // The Sun tab is the guest card's day: the same scene and its pill, then the map pin switches as rows.
+  // The Sun tab is the guest card's day: the same scene and its pill.
   const sun = panel.getByRole('tabpanel', { name: 'Sun' });
   await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
   await expect(sun.locator('[data-outside-today]')).toBeVisible();
@@ -190,8 +194,8 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   // The wind section sits under the scene, as on the guest card.
   await expect(sun.locator('[data-wind-today]')).toBeVisible();
   await expect(sun.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
-  await expect(sun.getByRole('heading', { name: 'Right now on your map pin' })).toBeVisible();
-  await expectTouchTargets(sun.getByRole('switch'));
+  // No manual sun switch: staff can't override the modelled sun.
+  await expect(sun.getByRole('switch')).toHaveCount(0);
 
   await page.keyboard.press('End');
   await expect(listingTab).toBeFocused();
@@ -213,6 +217,115 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(row).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('right now: one tap posts an update for one area, both cards show it with its times, and it ends by itself', async ({ page, baseURL }) => {
+  const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(17, 5), forecast: sunny });
+  // The app's own card, behind the preview (its article shares the venue's name with the preview's card).
+  const card = page.getByRole('dialog', { name: 'The Corner Hotel details' });
+  const rightNow = panel.getByRole('tabpanel', { name: 'Today' }).getByRole('region', { name: 'Right now' });
+  const garden = rightNow.getByRole('group', { name: 'Beer garden · Open-air' });
+  // Updates go with the kind of area: no umbrellas inside, and no fireplace or fire pit the listing doesn't have.
+  await expect(rightNow.getByRole('group', { name: 'Main room · Inside' }).getByRole('switch')).toHaveText(['Air con on Off']);
+  await expect(garden.getByRole('switch')).toHaveText(['Heaters on Off', 'Umbrellas up Off']);
+  const guestBox = rightNow.getByRole('status');
+  await expect(guestBox).toContainText('Nothing right now.');
+  await expectTouchTargets(rightNow.locator('select, [role="switch"]'));
+
+  await rightNow.getByLabel('New updates last').selectOption({ label: '1 hour' });
+  const heaters = garden.getByRole('switch', { name: /^Heaters on/ });
+  await heaters.click();
+  await expect(heaters).toHaveAttribute('aria-checked', 'true');
+  await expect(heaters).toContainText('Until 6:05pm');
+  await expect(guestBox).toContainText('Heaters on · Beer garden');
+  await expect(guestBox).toContainText('Updated 5:05pm · until 6:05pm');
+  await expect(guestBox).toContainText('Preview only');
+
+  // Air con on, then off again before it ends.
+  const aircon = rightNow.getByRole('switch', { name: /^Air con on/ });
+  await aircon.click();
+  await expect(guestBox).toContainText('Air con on · Main room');
+  await aircon.click();
+  await expect(aircon).toHaveAttribute('aria-checked', 'false');
+  await expect(guestBox).not.toContainText('Air con on');
+
+  // The preview's guest card and the app's own card behind it say what's on, where, until when, and where it came from.
+  const viewSwitch = panel.getByRole('group', { name: 'Partner preview view' });
+  await viewSwitch.getByRole('button', { name: 'Guest view' }).tap();
+  const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
+  for (const where of [guest, card]) {
+    const note = where.locator('.ss-venue-live-note');
+    await expect(note).toContainText('Heaters on · Beer garden');
+    await expect(note).toContainText('Updated 5:05pm · until 6:05pm');
+    await expect(note).toContainText('Partner preview on this device');
+    await expect(note).not.toContainText('Set by the venue');
+  }
+
+  // An hour on it has ended by itself, worked out again when the page comes back to the screen.
+  await page.clock.setFixedTime(melbourne(18, 6));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(guest.locator('.ss-venue-live-note')).toHaveCount(0);
+  await expect(card.locator('.ss-venue-live-note')).toHaveCount(0);
+  await viewSwitch.getByRole('button', { name: 'Edit' }).tap();
+  await expect(heaters).toHaveAttribute('aria-checked', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('areas and menu: each area’s way in and rules, and menu options kept apart from allergies, on the guest card', async ({ page, baseURL }) => {
+  const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(17, 5), forecast: sunny });
+  // An update already running follows its area when the manager renames it.
+  const rightNow = panel.getByRole('tabpanel', { name: 'Today' }).getByRole('region', { name: 'Right now' });
+  await rightNow.getByRole('group', { name: 'Beer garden · Open-air' }).getByRole('switch', { name: /^Umbrellas up/ }).click();
+
+  await panel.getByRole('tab', { name: 'Listing' }).click();
+  const areasRow = panel.locator('[data-partner-row="areas"]');
+  await expect(areasRow).toContainText('Not set up yet');
+  await areasRow.click();
+  const sheet = panel.locator('[data-partner-sheet="areas"]');
+  await expect(sheet.getByRole('heading', { name: 'Areas' })).toBeFocused();
+  const [inside, outside] = [sheet.getByRole('group', { name: 'Area 1' }), sheet.getByRole('group', { name: 'Area 2' })];
+  await expect(inside.getByLabel('Area name')).toHaveValue('Main room');
+  await expect(outside.getByLabel('Area name')).toHaveValue('Beer garden');
+  await inside.getByRole('group', { name: 'Way in to the seating, from the street' }).getByRole('button', { name: 'Step-free' }).click();
+  await inside.getByRole('group', { name: 'Kids' }).getByRole('button', { name: '18+ only' }).click();
+  await outside.getByLabel('Area name').fill('Back beer garden');
+  await outside.getByRole('group', { name: 'Way in to the seating, from the street' }).getByRole('button', { name: 'Steps', exact: true }).click();
+  await outside.getByLabel('How many steps').fill('3');
+  await outside.getByRole('group', { name: 'Dogs' }).getByRole('button', { name: 'Dogs welcome' }).click();
+  await outside.getByRole('group', { name: 'Prams' }).getByRole('button', { name: 'Room for prams' }).click();
+  await expectTouchTargets(sheet.locator('form button:visible, form input:visible'));
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('status')).toHaveText('Saved on this device');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(areasRow).toContainText('Main room · Back beer garden · rules for 2');
+
+  const menuRow = panel.locator('[data-partner-row="menu"]');
+  await menuRow.click();
+  const menu = panel.locator('[data-partner-sheet="menu"]');
+  for (const option of ['Vegan', 'Gluten-free options']) await menu.getByRole('button', { name: option, exact: true }).click();
+  await menu.getByRole('button', { name: 'Staff can talk you through the allergens in each dish' }).click();
+  await expect(menu).toContainText('Menu labels aren’t an allergy guarantee.');
+  await expectTouchTargets(menu.locator('form button:visible'));
+  await menu.getByRole('button', { name: 'Save' }).click();
+  await menu.getByRole('button', { name: 'Done' }).click();
+  await expect(menuRow).toContainText('Vegan, Gluten-free options · allergy answer set');
+
+  await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
+  const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
+  await expect(guest.locator('.ss-venue-live-note')).toContainText('Umbrellas up · Back beer garden');
+  const access = guest.getByRole('region', { name: 'Getting in and around' });
+  await expect(access).toContainText('Main room seating: step-free');
+  await expect(access).toContainText('Back beer garden seating: 3 steps');
+  await expect(access).toContainText('From the partner preview on this device');
+  const rules = guest.getByRole('region', { name: 'Areas and their rules' });
+  await expect(rules).toContainText('Main room18+ only');
+  await expect(rules).toContainText('Back beer gardenDogs welcome · Room for prams');
+  const menuSection = guest.getByRole('region', { name: 'Menu and allergies' });
+  await expect(menuSection).toContainText('Vegan · Gluten-free options');
+  await expect(menuSection).toContainText('Allergies: Staff can talk you through the allergens in each dish');
+  await expect(menuSection).toContainText('Menu labels aren’t an allergy guarantee. Tell staff about any allergy when you order.');
+  await expectOwnIds(page, 'The Corner Hotel');
   expect(errors).toEqual([]);
 });
 

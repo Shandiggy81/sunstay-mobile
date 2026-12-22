@@ -25,7 +25,9 @@ test('a pub’s listing: events, hours, access, outdoor setup and tags, each say
         ['events', 'Tonight & events', 'None added yet', true, null],
         ['hours', 'Service hours', 'Mon closed · Tue to Sun 12pm to late', false, 'From your listing'],
         ['access', 'Access facts', 'Not filled in yet', true, null],
+        ['areas', 'Areas', 'Not set up yet', true, null],
         ['outdoor', 'Outdoor setup', 'Not filled in yet', true, null],
+        ['menu', 'Menu and allergies', 'Not filled in yet', true, null],
         ['tags', 'Your venue’s tags', 'None yet', true, null],
     ]);
 
@@ -35,6 +37,8 @@ test('a pub’s listing: events, hours, access, outdoor setup and tags, each say
             access_accessible_toilet: null, access_toilet_level: null, access_toilet_distance_m: null },
         outdoor: { seats: 24, umbrellas: true, awning: false, retractableRoof: false, heaters: true, dogFriendly: false },
         happyHour: { deal: 'Pints $8' },
+        areas: [{ id: 'a1', name: 'Front bar', kind: 'inside', kids: 'adult' }, { id: 'a2', name: 'Beer garden', kind: 'open' }],
+        menu: { options: ['vegan', 'gluten-free'], allergens: 'talk' },
     };
     const tags = ['Beer garden', 'Live music', 'Dog friendly', 'Pool table', 'Footy'];
     const filled = partnerListingRows({ profile: partnerProfile(corner), tools, serviceHours: { hours: {}, source: 'set' }, tags, clock });
@@ -42,7 +46,9 @@ test('a pub’s listing: events, hours, access, outdoor setup and tags, each say
         ['events', '2 coming up · next Trivia night · Tonight 7:30pm', null],
         ['hours', 'Not set yet', null],
         ['access', 'Step-free entry · Lift and toilet not sure yet', null],
+        ['areas', 'Front bar · Beer garden · rules for 1', null],
         ['outdoor', '24 outdoor seats · Umbrellas · Outdoor heaters', null],
+        ['menu', 'Vegan, Gluten-free options · allergy answer set', null],
         ['tags', '5 of 8 · Beer garden, Live music, Dog friendly and 2 more', null],
     ]);
     // A pub sets today's special from Today's list, so it isn't repeated here.

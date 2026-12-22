@@ -39,6 +39,15 @@ export function venueAccessFacts(venue) {
     const stairsOnly = text(venue?.access_stairs_only_areas);
     if (stairsOnly) add('stairs-only', 'stairs', `Stairs only to: ${stairsOnly}`, 'heads-up');
 
+    // The way in to each area's seating, which can differ from the front door.
+    for (const [index, area] of (Array.isArray(venue?.access_areas) ? venue.access_areas : []).entries()) {
+        const name = text(area?.name);
+        const steps = finiteOrNull(area?.steps);
+        if (!name || (area.stepFree !== true && area.stepFree !== false)) continue;
+        if (area.stepFree) add(`area-${index}`, 'ramp', `${name} seating: step-free`, 'good');
+        else add(`area-${index}`, 'stairs', `${name} seating: ${steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : 'steps'}`, 'heads-up');
+    }
+
     const accessibleToilet = bool(venue?.access_accessible_toilet);
     const accessibleFloor = text(venue?.access_accessible_toilet_floor);
     if (accessibleToilet === true) add('accessible-toilet', 'wheelchair', accessibleFloor ? `Accessible toilet (${accessibleFloor})` : 'Accessible toilet', 'good');

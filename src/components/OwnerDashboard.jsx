@@ -5,6 +5,8 @@ import { ChevronRight, Eye, PencilLine, X } from 'lucide-react';
 import OutsideToday from './OutsideToday.jsx';
 import WindToday from './WindToday.jsx';
 import PartnerToolsEditor from './PartnerToolsEditor.jsx';
+import PartnerRightNow from './PartnerRightNow.jsx';
+import { PartnerAreasEditor, PartnerMenuEditor } from './PartnerAreasEditor.jsx';
 import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
 import { PartnerHome, PartnerPool, PartnerRoomSun } from './PartnerStay.jsx';
@@ -17,7 +19,7 @@ import { usePartnerTools } from '../hooks/usePartnerTools.js';
 import { useVenueSunProfile } from '../hooks/useVenueSunProfile.js';
 import { lookupMicroclimateEntry } from '../utils/microclimate.js';
 import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
-import { ownerSwitchDefaults } from '../utils/venueFeaturePin.js';
+import { fitUpdatesToAreas, startAreaUpdate, stopAreaUpdate } from '../utils/areaUpdates.js';
 import { partnerServiceHours, partnerTodayTasks, venueDateLabel } from '../utils/partnerToday.js';
 import { partnerClock, upcomingPartnerEvents } from '../utils/partnerTools.js';
 import { PARTNER_TABS, partnerListingRows, partnerSheet, partnerTaskDestination } from '../utils/partnerListing.js';
@@ -27,7 +29,7 @@ import {
     PARTNER_STAY_KEY, clampStayDate, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
     stayDateRange, stayGuestVenue, updateStayDraft,
 } from '../utils/partnerStay.js';
-import { partnerOutdoorSpace, partnerStatusGroups, partnerSunHint, partnerTagIcon, partnerTagSuggestions, partnerType } from '../utils/partnerVenueControls.js';
+import { partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagIcon, partnerTagSuggestions, partnerType } from '../utils/partnerVenueControls.js';
 import {
     HEATING_CHOICES, PARTNER_DRAFT_KEY, heatingConflict, offeringChanges, partnerDraftFor, resolveHeating, restorePartnerDrafts,
     updatePartnerDraft, venueWithHeating,
@@ -67,14 +69,6 @@ function writeStayDrafts(map) {
     try { localStorage.setItem(PARTNER_STAY_KEY, JSON.stringify(map)); } catch { /* Kept while the panel is open. */ }
 }
 const sideBySide = () => typeof window !== 'undefined' && window.matchMedia?.(SIDE_BY_SIDE).matches;
-
-function StatusTile({ label, icon, value, onChange }) {
-    return <button type="button" className="ss-partner-toggle" role="switch" aria-checked={value} onClick={() => onChange(!value)}>
-        <ClayIcon name={icon} size={40} />
-        <span className="ss-partner-toggle-label">{label}<small>{value ? 'On' : 'Off'}</small></span>
-        <span className="ss-partner-switch" aria-hidden="true"><span /></span>
-    </button>;
-}
 
 /** One Listing row: what its editor holds, one tap from the sheet that changes it. */
 function ListingRow({ row, icon, onOpen }) {
@@ -141,14 +135,14 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         // A heating answer from an earlier visit already shapes the tags shown.
         return (heating ? resolveHeating({ ...venue, tags: own }, heating).tags : own).slice(0, 8);
     });
-    // Tags from the last "Preview tags", kept on this device; they drive the switches on the Sun tab.
+    // Tags from the last "Preview tags", kept on this device; they can add an outdoor area to Right now.
     const [previewedTags, setPreviewedTags] = useState(null);
-    const live = liveVenueFeatures?.[venueId] ?? {};
-    // Live switches start from what was set on this device only: owning a
-    // fireplace doesn't mean it's lit, and stored row values aren't live.
-    const [status, setStatus] = useState(() => ownerSwitchDefaults(live));
-    const groups = partnerStatusGroups(venue, previewedTags);
-    const sunHint = partnerSunHint(venue, previewedTags);
+    // Right now: the areas updates are posted for (the manager's own once saved), and the updates still running.
+    const defaultAreas = partnerAreas(venue, { previewTags: previewedTags });
+    const areas = partnerAreas(venue, { previewTags: previewedTags, saved: tools?.areas });
+    const nowAreas = areas.filter(area => partnerAreaUpdateKinds(area, venue, previewedTags).length);
+    const areaUpdates = liveVenueFeatures?.[venueId]?.areaUpdates ?? [];
+    const areaHint = partnerAreaHint(areas, venue, previewedTags);
     const suggestions = partnerTagSuggestions(venue);
     const [stayDrafts, setStayDrafts] = useState(readStayDrafts);
     const [roomsEditorOpen, setRoomsEditorOpen] = useState(false);
@@ -209,16 +203,16 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         };
     }, []);
 
-    // Keep the existing device-local feature keys and pin preview updates.
-    // No Supabase client or write: partner persistence needs a server-side path.
-    const toggleStatus = useCallback((key, value) => {
-        setStatus(previous => ({ ...previous, [key]: value }));
-        setLiveVenueFeatures?.(previous => ({
-            ...previous,
-            [venueId]: { ...(previous?.[venueId] || {}), [key]: value },
-        }));
-        onVenueUpdate?.({ [key]: value });
-    }, [venueId, setLiveVenueFeatures, onVenueUpdate]);
+    // Right-now updates stay on this device (useVenueFeatures): no Supabase
+    // write, since publishing needs partner sign-in and a server-side path.
+    // Saving replaces the venue's entry, so older whole-venue switches go.
+    const changeAreaUpdates = useCallback(change => setLiveVenueFeatures?.(previous => {
+        const { [venueId]: saved, ...rest } = previous ?? {};
+        const next = change(saved?.areaUpdates ?? []);
+        return next.length ? { ...rest, [venueId]: { areaUpdates: next } } : rest;
+    }), [venueId, setLiveVenueFeatures]);
+    const startUpdate = (area, kind, minutes) => changeAreaUpdates(list => startAreaUpdate(list, { area, kind, minutes, now: Date.now() }));
+    const stopUpdate = (area, kind) => changeAreaUpdates(list => stopAreaUpdate(list, { areaId: area.id, kind }, Date.now()));
     const addTag = tag => {
         if (activeTags.length >= 8 || activeTags.includes(tag)) return;
         setActiveTags(tags => [...tags, tag]);
@@ -413,6 +407,9 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         {todayLabel ? <p className="ss-partner-today-date">{todayLabel}</p> : null}
                         <PartnerTodoList tasks={tasks} onTask={openTask} heading="Before you host" />
                     </>}
+                    {nowAreas.length || areaUpdates.length ? <PartnerRightNow areas={nowAreas} kindsFor={area => partnerAreaUpdateKinds(area, venue, previewedTags)}
+                        updates={areaUpdates} onStart={startUpdate} onStop={stopUpdate} timeZone={timeZone}
+                        hint={service ? areaHint : null} onAddArea={service ? event => openSheet('areas', event.currentTarget) : null} /> : null}
                 </div>
 
                 <div {...tabPanel('sun')}>
@@ -432,16 +429,6 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         <PartnerPool venue={venue} date={stayDate} answer={stayDraft?.pool ?? null} onAnswer={pool => updateStay({ pool })} firstRef={poolRef} />
                     </> : <PartnerHome venue={venue} date={stayDate} range={stayRange} garden={stayDraft?.garden ?? null}
                         onDate={date => updateStay({ date })} onGarden={garden => updateStay({ garden })} gardenRef={gardenRef} />}
-                    {(groups.length > 0 || sunHint) && <section className="ss-partner-card" aria-labelledby="partner-status-heading">
-                        <h3 id="partner-status-heading">Right now on your map pin</h3>
-                        <p className="ss-partner-help">Try a status to preview your map pin on this device. Guests won’t see these changes.</p>
-                        {sunHint && <fieldset className="ss-partner-toggle-group"><legend>Sun &amp; shade</legend>
-                            <p className="ss-partner-notice"><ClayIcon name="beer-garden" size={40} /><span>{sunHint}</span></p>
-                        </fieldset>}
-                        {groups.map(group => <fieldset key={group.label} className="ss-partner-toggle-group"><legend>{group.label}</legend>
-                            {group.controls.map(({ key: controlKey, ...control }) => <StatusTile key={controlKey} {...control} value={status[controlKey]} onChange={value => toggleStatus(controlKey, value)} />)}
-                        </fieldset>)}
-                    </section>}
                 </div>
 
                 <div {...tabPanel('listing')}>
@@ -485,7 +472,10 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         <p role="status" className="ss-partner-save-status">{hoursStatus}</p>
                     </section></div> : null}
                     <div hidden={sheet !== 'access'}><PartnerToolsEditor venueId={venueId} only="access" labelledBy={SHEET_HEADING} /></div>
+                    {service ? <div hidden={sheet !== 'areas'}><PartnerAreasEditor venueId={venueId} defaults={defaultAreas} labelledBy={SHEET_HEADING}
+                        onSaved={saved => changeAreaUpdates(list => fitUpdatesToAreas(list, saved, Date.now()))} /></div> : null}
                     {service ? <div hidden={sheet !== 'outdoor'}><PartnerToolsEditor venueId={venueId} only="outdoor" labelledBy={SHEET_HEADING} /></div> : null}
+                    {service ? <div hidden={sheet !== 'menu'}><PartnerMenuEditor venueId={venueId} labelledBy={SHEET_HEADING} /></div> : null}
                     <div hidden={sheet !== 'tags'}><section className="ss-partner-card" aria-labelledby={SHEET_HEADING}>
                         <p className="ss-partner-help">{activeTags.length}/8 tags</p>
                         <div className="ss-partner-tags">{activeTags.map(tag => <button type="button" key={tag} aria-label={`Remove ${tag}`} onClick={() => setActiveTags(tags => tags.filter(value => value !== tag))}>
