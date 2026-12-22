@@ -21,10 +21,12 @@ The helpers are pure and tested: `src/utils/areaUpdates.js`, `partnerTools.js` (
 
 Draft PR #314 already proposes most of the plumbing in `docs/proposals/venue-area-heaters.sql` and
 `docs/operations/venue-heaters-pilot-handoff.md`: private tables for manager memberships, named guest
-areas and expiring reports; email one-time-code sign-in; RPCs `get_managed_venue_areas`,
-`publish_venue_area_heaters`, `get_venue_area_heaters` and `get_venue_guest_areas`; report lengths of
-30, 60, 120 and 240 minutes (default 2 hours); source `venue_staff`; and 15-second polling. The
-preview's lengths and default match it on purpose.
+areas and expiring reports; sign-in with an emailed one-time code, only for accounts that already
+exist; RPCs `get_managed_venue_areas`, `publish_venue_area_heaters`, `get_venue_area_heaters` and
+`get_venue_guest_areas`; report lengths of 30, 60, 120 and 240 minutes (default 2 hours); source
+`venue_staff`; at most 12 reports a minute from each manager; and 15-second polling. The preview's lengths and default
+match it on purpose. Its memberships start inactive and record how the manager was verified: in
+person, or through the venue's published phone number.
 
 Differences to settle in the backend PR:
 - **Report kinds.** #314 publishes heaters only. The preview has air con, fireplace, heaters, café
@@ -38,9 +40,11 @@ Differences to settle in the backend PR:
 
 ## What the backend PR needs
 
-1. **Who may post.** Partner sign-in, and a verified link between a person and a venue (who approves
-   a claim is a product decision). Reports, areas, menus and room confirmations are written only by a
-   verified member of that venue, through SECURITY DEFINER RPCs that check membership.
+1. **Who may post.** Partner sign-in, and a verified link between a person and a venue. Who
+   approves a claim is a product decision; #314's answer (verified in person or through the venue's
+   published phone number, then switched on by SunStay) is a starting point. Reports, areas, menus
+   and room confirmations are written only by a verified member of that venue, through SECURITY
+   DEFINER RPCs that check membership.
 2. **Tables.** RLS on every new table. Expiring area reports (venue, area, kind, set at, ends at,
    set by). Venue areas (name, kind, shelter, step-free, steps, dogs, prams, kids). Venue menu
    (options, allergen handling from a fixed list: no free text). Room type facts (`room_facade` and
