@@ -58,21 +58,22 @@ curl -s "$SUPABASE_URL/functions/v1/events-tonight?lat=-37.8183&lng=144.9671&rad
 Run it with `radius=3` too, on a Friday and a quiet weeknight. Count the rows the app would keep:
 music, comedy, theatre and family, not cancelled. The function allows 20 requests a minute per address.
 
-## What the function drops
+## What the function keeps
 
-`trimDiscoveryBody` in `supabase/functions/events-tonight/request.js` keeps the id, name, link, start,
-time zone, status, classifications, AUD price ranges and the venue's name and location. It drops the
-rest, including:
+`trimDiscoveryBody` in `supabase/functions/events-tonight/request.js` keeps only what the list reads:
+the event's id, name, link, start, time zone, status, classifications and price ranges, and the
+venue's name and location. Since #373 it also keeps:
 
-| Field | Shown as | Read by |
+| Field | Shown as | Cap |
 |---|---|---|
-| venue `city.name` | the suburb after the venue name ("Corner Hotel, Richmond") | `normaliseTicketmasterEvent` |
-| event `accessibility.info`, venue `accessibleSeatingDetail` | an "Access:" line, in the listing's own words | `normaliseTicketmasterEvent` |
-| event `ageRestrictions.legalAgeEnforced` | the 18+ badge (titles like "(18+ Event)" already set it) | `normaliseTicketmasterEvent` |
+| venue `city.name` | the suburb after the venue name ("Corner Hotel, Richmond") | 80 characters |
+| event `accessibility.info`, else venue `accessibleSeatingDetail` | an "Access:" line, in the listing's own words | 1,000 characters each |
+| event `ageRestrictions.legalAgeEnforced` | the 18+ badge (titles like "(18+ Event)" already set it) | true or false only |
 
-The client reads these when they are present and shows nothing when they are not. They appear in the
-app only once the function passes them through: that change is #373, and merging it redeploys the
-function to production.
+Everything else is dropped, including addresses, postcodes, phone numbers, box-office details, images,
+promotional text and ticket limits. `normaliseTicketmasterEvent` reads the kept fields when they are
+present and shows nothing when they are not. `src/utils/eventsTonightFunction.test.js` checks that a
+trimmed sample reply normalises exactly like the full one.
 
 Access text is shown word for word (markup removed, cut at 200 characters). SunStay doesn't check it
 and never infers access from a venue's name, type or photos.

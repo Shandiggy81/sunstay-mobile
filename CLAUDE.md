@@ -120,7 +120,7 @@ The main SunStay app has no user authentication. The separate sunstay-admin app 
   (`20260918034428_schedule_enrich_microclimate_cron.sql`); changing either is a production change.
 - Edge Function `supabase/functions/events-tonight` serves After Dark from Ticketmaster's Discovery API with a
   server-side `TICKETMASTER_API_KEY` secret, up to 10 km (`MAX_RADIUS_KM`), trimmed to the fields the list reads.
-  Coverage, what it drops and the second-source options are in `docs/agents/after-dark-sources.md`.
+  Coverage, what it keeps and the second-source options are in `docs/agents/after-dark-sources.md`.
 - Do not apply migrations, deploy functions or change remote Supabase without explicit approval.
 - **Merging to `main` deploys to production.** The Supabase GitHub integration redeploys every
   function in `supabase/functions/` from `main` and may also push pending migrations. Treat
