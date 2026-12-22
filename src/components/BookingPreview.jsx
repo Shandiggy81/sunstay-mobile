@@ -4,16 +4,21 @@ import ClayIcon from './common/ClayIcon.jsx';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
 import { formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
 import { formatHour } from '../utils/sunForecastState.js';
-import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS } from '../data/bookingDemoListings.js';
+import { WeatherProvider, useWeather } from '../context/WeatherContext.jsx';
+import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS, BOOKING_DEMO_POINT } from '../data/bookingDemoListings.js';
 import {
   BOOKING_DEMO_TIME_ZONE as TZ, DEFAULT_TRADING_HOURS, TRADING_HOURS, bookingDemoHref, bookingDemoKind, clearDaySunLine,
-  demoSunDay, sunDuringHours, sunDuringHoursSentence, sunDuringHoursTotals, tradingHours, tradingHoursLabel, tradingWindow,
-  windExposure,
+  demoOutdoorEvidence, demoSunDay, sunDuringHours, sunDuringHoursSentence, sunDuringHoursTotals, tradingHours,
+  tradingHoursLabel, tradingWindow, trafficExposure, windExposure,
 } from '../utils/bookingDemo.js';
+import { MELBOURNE_CLIMATE_URL, stayDateWeather, stayForecastText, typicalMonthLabel } from '../utils/stayDateWeather.js';
+import { weatherClayIcon } from '../utils/weatherClayIcon.js';
 import './BookingPreview.css';
 
 // The listings are invented examples (src/data/bookingDemoListings.js): nothing here
-// reads live inventory, books, sends a request or charges anything.
+// reads live inventory, books, sends a request or charges anything. Its one network
+// read is the shared central Melbourne forecast (WeatherProvider, the same cached
+// request as the home screen): once per page load, never per date or card.
 const formatDate = key => formatGuestDate(`${key}T12:00:00Z`, 'UTC');
 const money = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 });
 const isDateKey = key => {
@@ -23,7 +28,42 @@ const isDateKey = key => {
 };
 const addDays = (key, count) => new Date(Date.parse(`${key}T12:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
 const STAY_MODEL_NOTE = 'Sun is modelled for central Melbourne on a clear day.';
-const SITE_MODEL_NOTE = 'Sun and shade are modelled for central Melbourne on a clear day. Wind exposure is estimated from the layout, not measured, so it doesn’t change with the hours.';
+const SITE_MODEL_NOTE = 'Sun and shade are modelled for central Melbourne on a clear day. Wind and traffic exposure are estimated from the layout, not measured, so they don’t change with the hours. Noise and trade aren’t assessed.';
+const DEMO_PLACE = { ...BOOKING_DEMO_POINT, timeZone: TZ };
+
+/** The chosen date's forecast from the shared WeatherContext: no request of its own. */
+function useDateForecast(date, today) {
+  const { weather, loading, unavailable } = useWeather();
+  const result = stayDateWeather({ venue: DEMO_PLACE, date, today, weather, loading, unavailable });
+  return { result, words: stayForecastText(result) };
+}
+
+// The date's three kinds of evidence, each in its own labelled place: the clear-day
+// building model, the forecast when one is loaded, and long-term averages.
+function DateWeather({ date, today, model }) {
+  const headingId = useId();
+  const { result, words } = useDateForecast(date, today);
+  return <section className="ss-book-preview__weather" aria-labelledby={headingId}>
+    <h2 id={headingId}>Sun and weather for {formatDate(date)}</h2>
+    <dl>
+      <div><dt><ClayIcon name="sun" size={28} /> Clear-day sun</dt><dd>{model}</dd></div>
+      <div><dt><ClayIcon name={result.status === 'forecast' ? weatherClayIcon(result.condition) : 'sun-cloud'} size={28} /> Forecast</dt>
+        <dd><span role="status">{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}</span></dd></div>
+      <div><dt><ClayIcon name="sun-calendar" size={28} /> {typicalMonthLabel(date)}</dt>
+        <dd><a href={MELBOURNE_CLIMATE_URL} target="_blank" rel="noopener noreferrer">Melbourne monthly climate averages (Bureau of Meteorology)</a>
+          {' '}<small>Long-term averages, not a forecast.</small></dd></div>
+    </dl>
+  </section>;
+}
+
+/** Who stands behind a stay's outdoor area (demoOutdoorEvidence). */
+function OutdoorEvidence({ evidence }) {
+  if (!evidence) return null;
+  return <p className="ss-book-preview__evidence" data-level={evidence.level}>
+    <strong>{evidence.label}</strong>{evidence.date && <>{' '}<span className="ss-book-preview__date">· {evidence.date}</span></>}
+    {evidence.note && <>{' '}<span className="ss-book-preview__evidence-note">{evidence.note}</span></>}
+  </p>;
+}
 
 function IllustrativeInputs({ items, note }) {
   return <div className="ss-book-preview__inputs">
@@ -34,6 +74,7 @@ function IllustrativeInputs({ items, note }) {
 
 function StayCard({ item, date, sun, onPreview }) {
   const titleId = useId();
+  const evidence = useMemo(() => demoOutdoorEvidence(item), [item]);
   return (
     <article className="ss-book-preview__card" aria-labelledby={titleId}>
       <div className="ss-book-preview__art" data-tone={item.facing === 270 ? 'evening' : 'morning'}>
@@ -44,7 +85,10 @@ function StayCard({ item, date, sun, onPreview }) {
         <p className="ss-book-preview__muted">{item.area} · {item.space}</p>
         <h3 id={titleId}>{item.title}</h3>
         <strong className="ss-book-preview__pitch">{item.pitch}</strong>
-        <p className="ss-book-preview__muted">Clear-day sun · {formatDate(date)}</p>
+        <OutdoorEvidence evidence={evidence} />
+        {item.view && <p className="ss-book-preview__view"><ClayIcon name="morning-sun" size={24} />
+          <span><strong>{item.view}</strong> from the room. A view isn’t sun on the seats: the graph below shows when sun reaches them.</span></p>}
+        <p className="ss-book-preview__muted">Direct sun on the seats · clear day · {formatDate(date)}</p>
         {sun && <SunWindowsGraph {...sun} now={null} className="ss-book-preview__graph" />}
         <p className="ss-book-preview__muted">{item.comfort}</p>
         <IllustrativeInputs items={item.inputs} note={STAY_MODEL_NOTE} />
@@ -68,6 +112,7 @@ function StayCompare({ items, sunById, date }) {
         <strong>{item.title}</strong>
         <span>{item.outdoor}</span>
         <span className="ss-book-preview__compare-sun">{clearDaySunLine(sunById[item.id])}</span>
+        <span>{demoOutdoorEvidence(item)?.label}</span>
       </div>
     </li>)}
   </ul>;
@@ -78,7 +123,7 @@ function SiteCard({ item, date, hours }) {
   const trading = useMemo(() => tradingWindow(date, hours), [date, hours]);
   const seats = useMemo(() => item.seats.map(seat => {
     const sun = demoSunDay(seat, date);
-    return { seat, sun, during: sunDuringHours(sun, trading), wind: windExposure(seat.wind) };
+    return { seat, sun, during: sunDuringHours(sun, trading), wind: windExposure(seat.wind), traffic: trafficExposure(seat.traffic) };
   }), [item, date, trading]);
   return (
     <article className="ss-book-preview__card" aria-labelledby={titleId}>
@@ -92,7 +137,7 @@ function SiteCard({ item, date, hours }) {
         <strong className="ss-book-preview__pitch">{item.pitch}</strong>
         <p className="ss-book-preview__muted">Proposed seats · {tradingHoursLabel(hours)} · {formatDate(date)}</p>
         <ul className="ss-book-preview__seats">
-          {seats.map(({ seat, sun, during, wind }) => <li key={seat.id}>
+          {seats.map(({ seat, sun, during, wind, traffic }) => <li key={seat.id}>
             <p className="ss-book-preview__seat-head"><strong>{seat.name}</strong> <span>{seat.count} seats</span></p>
             <div className="ss-book-preview__seat-graph">
               {sun && <SunWindowsGraph variant="mini" {...sun} axisStart={trading.start} axisEnd={trading.end} now={null} />}
@@ -100,8 +145,10 @@ function SiteCard({ item, date, hours }) {
             <p className="ss-book-preview__seat-axis" aria-hidden="true"><span>{formatHour(hours.from)}</span><span>{formatHour(hours.to)}</span></p>
             <p className="ss-book-preview__seat-sun">{sunDuringHoursSentence(during)}</p>
             <p className="ss-book-preview__muted">{sunDuringHoursTotals(during)}</p>
-            <p className="ss-book-preview__wind"><ClayIcon name={wind.icon} size={22} />
+            <p className="ss-book-preview__exposure"><ClayIcon name={wind.icon} size={22} />
               <span>Wind: {wind.word} <small>(estimate)</small> · {seat.windNote}</span></p>
+            {traffic && <p className="ss-book-preview__exposure"><ClayIcon name={traffic.icon} size={22} />
+              <span>Traffic: {traffic.word} <small>(estimate)</small></span></p>}
           </li>)}
         </ul>
         <IllustrativeInputs items={item.inputs} note={SITE_MODEL_NOTE} />
@@ -111,12 +158,14 @@ function SiteCard({ item, date, hours }) {
   );
 }
 
-function DemoReservation({ item, date, checkOut, guests, nights, onClose }) {
+function DemoReservation({ item, date, today, checkOut, guests, nights, onClose }) {
   const [confirmed, setConfirmed] = useState(false);
   const heading = useRef(null);
   const panel = useRef(null);
   const titleId = useId();
   const sun = useMemo(() => demoSunDay(item, date), [item, date]);
+  const evidence = useMemo(() => demoOutdoorEvidence(item), [item]);
+  const { words } = useDateForecast(date, today);
   useEffect(() => {
     // Move to the new step after the mobile scroller settles its layout.
     const frame = requestAnimationFrame(() => {
@@ -132,10 +181,11 @@ function DemoReservation({ item, date, checkOut, guests, nights, onClose }) {
     </div>
     <dl>
       <div><dt>Stay</dt><dd>{item.title} · {item.space}</dd></div>
-      <div><dt>Outdoor area</dt><dd>{item.outdoor}</dd></div>
+      <div><dt>Outdoor area</dt><dd>{item.outdoor} <small>{evidence.label}{evidence.date && <>{' · '}<span className="ss-book-preview__date">{evidence.date}</span></>}</small></dd></div>
       <div><dt>Dates</dt><dd>{formatDate(date)} to {formatDate(checkOut)} · {nights} {nights === 1 ? 'night' : 'nights'}</dd></div>
       <div><dt>Guests</dt><dd>{guests}</dd></div>
       <div><dt>Clear-day sun, check-in day</dt><dd>{clearDaySunLine(sun)} <small>A model, not a forecast</small></dd></div>
+      <div><dt>Forecast, check-in day</dt><dd>{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}</dd></div>
       <div><dt>Example total</dt><dd>{money.format(item.rate * nights)} AUD</dd></div>
     </dl>
     <p role={confirmed ? 'status' : undefined}>{confirmed
@@ -149,7 +199,7 @@ function DemoReservation({ item, date, checkOut, guests, nights, onClose }) {
   </section>;
 }
 
-export default function BookingPreview() {
+function BookingDemo() {
   const [kind, setKind] = useState(() => bookingDemoKind(window.location.search));
   const [today] = useState(() => venueLocalDate(new Date(), TZ));
   const [date, setDate] = useState(() => addDays(today, 7));
@@ -203,14 +253,15 @@ export default function BookingPreview() {
           </select></label>
         </>}
       </div>
-      {selection && <DemoReservation key={selection.id} item={selection} date={date} checkOut={addDays(date, nights)}
+      <DateWeather date={date} today={today} model={property
+        ? 'From the building model, at each site’s proposed seats below. Not a forecast.'
+        : 'From the building model, for each outdoor area below. Not a forecast.'} />
+      {selection && <DemoReservation key={selection.id} item={selection} date={date} today={today} checkOut={addDays(date, nights)}
         guests={guests} nights={nights} onClose={backToExamples} />}
       <div className="ss-book-preview__list-heading">
         <p className="ss-book-preview__kicker">{property ? 'Step 2 · Compare the outdoor seating' : 'Step 2 · Compare outdoor areas'}</p>
         <h2 ref={listHeading} tabIndex={-1}>{property ? 'Compare two commercial sites' : `Compare two ${kind === 'hotel' ? 'hotels' : 'short stays'}`}</h2>
-        <p>{property
-          ? `Sun, shade and wind at each site’s proposed seats, for the same trading hours. This compares outdoor conditions only. It isn’t a site, trade or noise assessment.`
-          : `Clear-day sun on ${formatDate(date)} from the building model. It isn’t a weather forecast.`}</p>
+        {property && <p>Sun, shade, wind and traffic at each site’s proposed seats, for the same trading hours. This compares outdoor conditions only. It isn’t a site, trade or noise assessment.</p>}
       </div>
       {!property && <StayCompare items={items} sunById={sunById} date={date} />}
       <div className="ss-book-preview__grid">
@@ -220,4 +271,9 @@ export default function BookingPreview() {
       </div>
     </div>
   </main>;
+}
+
+/** The demo reads the same cached Melbourne forecast as the home screen, once per page load. */
+export default function BookingPreview() {
+  return <WeatherProvider><BookingDemo /></WeatherProvider>;
 }

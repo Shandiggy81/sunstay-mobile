@@ -9,6 +9,11 @@
  * roof in metres, `obstructions` the walls or buildings that hide low sun.
  * `minLitShare: 1` means seats against the back wall: sun only counts once it
  * reaches them, not just the outer edge.
+ *
+ * Evidence (shown with stayRoomTypes' words): `room` is a bookable room type the
+ * hotel has confirmed the side and floors of; a hotel without one is a
+ * building-side estimate. `view` is what the room looks out on, never sun on
+ * the seats. A property seat's `wind` and `traffic` are layout estimates.
  */
 
 export const BOOKING_DEMO_KINDS = Object.freeze([
@@ -24,13 +29,14 @@ const balconyRoof = Object.freeze({ depth: 1.6, height: 2.4, balconyDepth: 2 });
 
 export const BOOKING_DEMO_LISTINGS = Object.freeze([
   {
-    id: 'first-light', kind: 'hotel', title: 'First Light Hotel', area: 'Melbourne CBD', space: 'East-facing balcony room',
+    id: 'first-light', kind: 'hotel', title: 'First Light Hotel', area: 'Melbourne CBD', space: 'Deluxe King Balcony room',
     outdoor: 'East-facing covered balcony', icon: 'balcony-coffee', facing: 90, overhang: balconyRoof,
+    room: { name: 'Deluxe King Balcony', confirmedDaysAgo: 12 }, view: 'Sunrise view',
     pitch: 'Morning coffee outside', comfort: 'Illustrative: a covered balcony with seating near the rail.', rate: 245,
     inputs: ['Balcony faces east', 'Roof 1.6 m deep, 2.4 m above a 2 m deep floor'],
   },
   {
-    id: 'amber-roof', kind: 'hotel', title: 'Amber Roof Hotel', area: 'Southbank', space: 'West-facing balcony suite',
+    id: 'amber-roof', kind: 'hotel', title: 'Amber Roof Hotel', area: 'Southbank', space: 'Balcony suite',
     outdoor: 'West-facing open balcony', icon: 'hotel-views', facing: 270,
     pitch: 'Late afternoon on the balcony', comfort: 'Illustrative: an open balcony with less shelter from the wind.', rate: 310,
     inputs: ['Balcony faces west', 'No roof over the balcony'],
@@ -54,12 +60,12 @@ export const BOOKING_DEMO_LISTINGS = Object.freeze([
       {
         id: 'street', name: 'Street-side tables', count: 8, facing: 270,
         obstructions: [{ start: 200, end: 340, minAltitude: 30 }],
-        wind: 'exposed', windNote: 'Open to the south and west on the corner',
+        wind: 'exposed', windNote: 'Open to the south and west on the corner', traffic: 'kerbside',
       },
       {
         id: 'bench', name: 'Window bench under the awning', count: 4, facing: 0,
         overhang: { depth: 2, height: 2.6, minLitShare: 1 },
-        wind: 'partly', windNote: 'The awning and shopfront break wind from the north',
+        wind: 'partly', windNote: 'The awning and shopfront break wind from the north', traffic: 'footpath',
       },
     ],
     inputs: [
@@ -75,13 +81,13 @@ export const BOOKING_DEMO_LISTINGS = Object.freeze([
       {
         id: 'courtyard', name: 'Courtyard tables', count: 12, facing: null,
         obstructions: [{ start: 0, end: 360, minAltitude: 30 }],
-        wind: 'sheltered', windNote: 'Walls on all four sides',
+        wind: 'sheltered', windNote: 'Walls on all four sides', traffic: 'setBack',
       },
       {
         id: 'verandah', name: 'Covered verandah', count: 6, facing: 0,
         overhang: { depth: 2.4, height: 2.8, minLitShare: 1 },
         obstructions: [{ start: 0, end: 360, minAltitude: 30 }],
-        wind: 'sheltered', windNote: 'Walls, with a roof overhead',
+        wind: 'sheltered', windNote: 'Walls, with a roof overhead', traffic: 'setBack',
       },
     ],
     inputs: [

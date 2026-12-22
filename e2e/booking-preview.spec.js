@@ -1,22 +1,36 @@
 import { test, expect } from '@playwright/test';
 import { NOW, weather } from './fixtures/weather.js';
+import { FAKE_SUPABASE_URL } from './fixtures/supabase.js';
 
-// The demo page (src/components/BookingPreview.jsx) shows fictional listings only:
-// nothing it does may leave the browser.
-async function boot(page, baseURL, path = '/?bookingPreview=1') {
+// The demo page (src/components/BookingPreview.jsx) shows fictional listings only. Its one
+// network read is the shared central Melbourne forecast, once per page load: nothing else
+// may leave the browser, and dates, cards and bookings never ask for it again.
+const isForecast = url => (url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast')
+  || (url.origin === FAKE_SUPABASE_URL && url.pathname === '/functions/v1/weather');
+
+async function boot(page, baseURL, { path = '/?bookingPreview=1', clock = NOW, forecast = { json: weather } } = {}) {
   const errors = [];
   const external = [];
+  const forecasts = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.clock.setFixedTime(new Date('2026-12-21T00:00:00Z'));
+  await page.clock.setFixedTime(clock);
   await page.route('**/*', route => {
-    if (new URL(route.request().url()).origin === baseURL) return route.continue();
-    external.push(new URL(route.request().url()).hostname);
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (isForecast(url)) {
+      forecasts.push(url.origin);
+      // The weather function can't be reached here, so the client asks Open-Meteo itself.
+      return url.origin === FAKE_SUPABASE_URL ? route.abort('blockedbyclient') : route.fulfill(forecast);
+    }
+    external.push(url.hostname);
     return route.abort('blockedbyclient');
   });
   await page.goto(path);
   await expect(page.getByRole('heading', { name: 'Find your place in the sun' })).toBeVisible();
-  return { errors, external };
+  return { errors, external, forecasts };
 }
+
+const weatherPanel = page => page.getByRole('region', { name: /^Sun and weather for / });
 
 /** The home map screen, with the forecast from the fixture and nothing else from the network. */
 async function bootHome(page, baseURL) {
@@ -38,8 +52,12 @@ async function bootHome(page, baseURL) {
 const tab = (page, name) => page.getByRole('group', { name: 'Explore a category' }).getByRole('button', { name, exact: true });
 
 test('stay demo: dates and guests, compare outdoor areas, review, then a confirmation that reserved nothing', async ({ page, baseURL }, testInfo) => {
-  const { errors, external } = await boot(page, baseURL);
+  const { errors, external, forecasts } = await boot(page, baseURL);
   await expect(tab(page, 'Hotels')).toHaveAttribute('aria-pressed', 'true');
+  const panel = weatherPanel(page);
+  await expect(panel.getByRole('status')).toContainText('No forecast shown yet');
+  const forecastRequests = forecasts.length;
+  expect(forecastRequests, 'the forecast loads with the page').toBeGreaterThan(0);
   await expect(page.getByText('Step 1 · Dates and guests')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.locator('[data-sun-hill]')).not.toHaveCount(0);
@@ -48,20 +66,37 @@ test('stay demo: dates and guests, compare outdoor areas, review, then a confirm
   await page.getByLabel('Check-in').fill('2027-01-21');
   await page.getByLabel('Nights').selectOption('3');
   await page.getByLabel('Guests').selectOption('3');
+  // The model, the forecast and typical climate each have their own labelled place.
+  await expect(panel.getByRole('heading')).toHaveText('Sun and weather for Thu 21 Jan');
+  await expect(panel.getByRole('definition').first()).toHaveText('From the building model, for each outdoor area below. Not a forecast.');
+  await expect(panel.getByRole('status')).toContainText('Too early for a forecast');
+  await expect(panel.getByRole('term').last()).toHaveText('Typical weather in January');
   // Step 2: both outdoor areas side by side, as a clear-day model, not a forecast.
   const compared = page.getByRole('list', { name: 'Outdoor areas compared, Thu 21 Jan' });
   await expect(compared.getByRole('listitem')).toHaveCount(2);
-  await expect(compared.getByRole('listitem').first()).toContainText(/East-facing covered balcony\s*Sun \d{1,2}:\d\d[ap]m–\d{1,2}:\d\d[ap]m · \dh \d+m/);
-  await expect(compared.getByRole('listitem').last()).toContainText(/West-facing open balcony\s*Sun \d{1,2}:\d\dpm–\d{1,2}:\d\dpm/);
-  await expect(page.getByText(/^Clear-day sun on Thu 21 Jan from the building model\. It isn’t a weather forecast\.$/)).toBeVisible();
-  await expect(page.getByRole('article', { name: 'First Light Hotel' })).toContainText('Illustrative inputs');
+  await expect(compared.getByRole('listitem').first()).toContainText(/East-facing covered balcony\s*Sun \d{1,2}:\d\d[ap]m–\d{1,2}:\d\d[ap]m · \dh \d+m\s*Confirmed by the hotel/);
+  await expect(compared.getByRole('listitem').last()).toContainText(/West-facing open balcony\s*Sun \d{1,2}:\d\dpm–\d{1,2}:\d\dpm.*Building-side estimate/);
+  // A hotel-confirmed room type and a building-side estimate never read alike, and a view is not sun.
+  const firstLight = page.getByRole('article', { name: 'First Light Hotel' });
+  const amberRoof = page.getByRole('article', { name: 'Amber Roof Hotel' });
+  await expect(firstLight).toContainText('Illustrative inputs');
+  await expect(firstLight).toContainText('Confirmed by the hotel · 7 Oct 2026');
+  await expect(firstLight).toContainText('Deluxe King Balcony rooms are on the east side. Sun is still modelled.');
+  await expect(firstLight).toContainText('Sunrise view from the room. A view isn’t sun on the seats');
+  await expect(amberRoof).toContainText('Building-side estimate');
+  await expect(amberRoof).toContainText('The hotel hasn’t confirmed which rooms are on it.');
+  await expect(amberRoof).not.toContainText('Sunrise view');
+  for (const card of [firstLight, amberRoof]) await expect(card).toContainText('Direct sun on the seats · clear day · Thu 21 Jan');
   await page.getByRole('button', { name: 'Preview booking: First Light Hotel' }).tap();
   const review = page.getByRole('region', { name: 'Review your demo stay' });
   await expect(review).toContainText('Step 3 · Review');
   await expect(review).toContainText(/21 Jan.*24 Jan.*3 nights/i);
   await expect(review).toContainText('$735');
   await expect(review).toContainText('East-facing covered balcony');
+  await expect(review).toContainText('Deluxe King Balcony room');
+  await expect(review).toContainText('Confirmed by the hotel · 7 Oct 2026');
   await expect(review).toContainText('A model, not a forecast');
+  await expect(review).toContainText(/Forecast, check-in day\s*Too early for a forecast/);
   await expect(review).toContainText('Demo only: no payment or contact details, and nothing is sent anywhere.');
   await review.getByRole('button', { name: 'Confirm demo booking' }).tap();
   const done = page.getByRole('region', { name: 'Demo booking confirmed' });
@@ -80,11 +115,44 @@ test('stay demo: dates and guests, compare outdoor areas, review, then a confirm
   await page.getByRole('button', { name: 'Preview booking: Garden Loft Stay' }).tap();
   const shortStay = page.getByRole('region', { name: 'Review your demo stay' });
   await expect(shortStay).toContainText('Garden Loft Stay');
+  await expect(shortStay).toContainText('Modelled · not yet confirmed by the host');
   await expect(shortStay.getByRole('heading')).toBeFocused();
   await expect(shortStay.getByRole('heading')).toBeInViewport();
   const shot = testInfo.outputPath('booking-preview.png');
   await page.screenshot({ path: shot, animations: 'disabled' });
   await testInfo.attach('Short stay review at phone width', { path: shot, contentType: 'image/png' });
+  expect(errors).toEqual([]);
+  expect(external).toEqual([]);
+  expect(forecasts.length, 'dates, cards and the booking reuse the page’s forecast').toBe(forecastRequests);
+});
+
+test('at 320px the chosen date shows the forecast only when it is loaded, and never calls climate a forecast', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { errors, external, forecasts } = await boot(page, baseURL);
+  const panel = weatherPanel(page);
+  const status = panel.getByRole('status');
+  // A week out: a forecast exists, but the app loads only today and tomorrow.
+  await expect(panel.getByRole('heading')).toHaveText('Sun and weather for Mon 26 Oct');
+  await expect(status).toContainText('No forecast shown yet');
+  await expect(status).toContainText('It shows here from the day before.');
+  const forecastRequests = forecasts.length;
+  await page.getByLabel('Check-in').fill('2026-10-20');
+  await expect(status).toContainText('Clear · 15–24°C');
+  await expect(status).toContainText('Central Melbourne, whole day. Not a balcony forecast.');
+  await page.getByLabel('Check-in').fill('2026-10-19');
+  await expect(status).toContainText('Clear · 15–24°C');
+  await page.getByLabel('Check-in').fill('2027-01-21');
+  await expect(status).toContainText('Too early for a forecast');
+  await expect(status).toContainText('Check closer to the date.');
+  await expect(status).not.toContainText(/%|chance|likely/);
+  await expect(panel.getByRole('term').last()).toHaveText('Typical weather in January');
+  const climate = panel.getByRole('link', { name: 'Melbourne monthly climate averages (Bureau of Meteorology)' });
+  await expect(climate).toHaveAttribute('href', 'https://www.bom.gov.au/climate/averages/tables/cw_086338.shtml');
+  await expect(climate).toHaveAttribute('target', '_blank');
+  await expect(panel).toContainText('Long-term averages, not a forecast.');
+  expect((await climate.boundingBox()).height, 'climate link touch target').toBeGreaterThanOrEqual(44);
+  expect(await page.locator('.ss-book-preview').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(forecasts.length, 'changing the date reuses the page’s forecast').toBe(forecastRequests);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
 });
@@ -131,7 +199,10 @@ test('on a short phone the doors move from the peek to the top of the venue list
 
 test('commercial sites compare sun, shade and wind at the proposed seats for the same hours, without booking', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  const { errors, external } = await boot(page, baseURL, '/?bookingPreview=1&kind=property');
+  // No forecast today: the page still compares the sites, and says the forecast is unavailable.
+  const { errors, external } = await boot(page, baseURL, {
+    path: '/?bookingPreview=1&kind=property', clock: new Date('2026-12-21T00:00:00Z'), forecast: { status: 503, json: { error: 'fixture unavailable' } },
+  });
   await expect(tab(page, 'Properties')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByLabel('Trading hours')).toHaveValue('lunch');
@@ -147,6 +218,10 @@ test('commercial sites compare sun, shade and wind at the proposed seats for the
   await expect(corner).toContainText(/Street-side tables\s*8 seats/);
   await expect(corner).toContainText(/Sun 1:\d\dpm–3pm/);
   await expect(corner).toContainText('Wind: Exposed (estimate)');
+  await expect(corner).toContainText('Traffic: Beside the road (estimate)');
+  await expect(courtyard).toContainText('Traffic: Set back from the street (estimate)');
+  await expect(page.getByText(/quiet|viable|viability/i)).toHaveCount(0);
+  await expect(weatherPanel(page).getByRole('status')).toContainText('Forecast unavailable');
   await expect(corner.getByRole('img', { name: /Shown hours only\.$/ })).toHaveCount(1);
   await expect(courtyard).toContainText('Sun all through these hours');
   await expect(courtyard).toContainText('Wind: Sheltered (estimate)');
@@ -155,6 +230,8 @@ test('commercial sites compare sun, shade and wind at the proposed seats for the
   await expect(corner).toContainText('Proposed seats · Evening, 5pm–9pm · Thu 15 Jul');
   await expect(corner).toContainText(/dark from 5:\d\dpm/);
   await expect(corner).toContainText(/after dark/);
+  await expect(weatherPanel(page).getByRole('status')).toContainText('Too early for a forecast');
+  await expect(weatherPanel(page).getByRole('term').last()).toHaveText('Typical weather in July');
   await expect(page.getByText(/This compares outdoor conditions only\. It isn’t a site, trade or noise assessment\./)).toBeVisible();
   await expect(page.getByRole('button', { name: /Preview booking|Confirm demo booking/ })).toHaveCount(0);
   await expect(page.getByText('Example only · no listing, enquiry or inspection is available.')).toHaveCount(2);

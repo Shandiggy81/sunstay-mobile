@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bookingDemoHref, bookingDemoKind, clearDaySunLine, demoClock, demoSunDay, sunDuringHours, sunDuringHoursSentence,
-  sunDuringHoursTotals, tradingHours, tradingHoursLabel, tradingWindow, windExposure,
+  bookingDemoHref, bookingDemoKind, clearDaySunLine, demoClock, demoOutdoorEvidence, demoSunDay, sunDuringHours, sunDuringHoursSentence,
+  sunDuringHoursTotals, tradingHours, tradingHoursLabel, tradingWindow, trafficExposure, windExposure,
 } from './bookingDemo.js';
 import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS } from '../data/bookingDemoListings.js';
 
@@ -85,4 +85,40 @@ test('a stay compares clear-day sun on its outdoor space in one line', () => {
   assert.equal(clearDaySunLine(null), 'Sun times unavailable');
   assert.equal(clearDaySunLine({ windows: [] }), 'No direct sun on this date');
   assert.equal(demoClock(Date.UTC(2026, 11, 28, 2, 21)), '1:21pm');
+});
+
+test('a stay says who stands behind its outdoor area, in the live product\'s words, and its sun stays a model', () => {
+  const now = new Date('2026-12-21T00:00:00Z');
+  assert.deepEqual(demoOutdoorEvidence(listing('first-light'), now), {
+    level: 'confirmed', label: 'Confirmed by the hotel', date: '9 Dec 2026', roomType: 'Deluxe King Balcony',
+    note: 'Deluxe King Balcony rooms are on the east side. Sun is still modelled.',
+  });
+  // A building-side estimate is never tied to a room the guest can book.
+  assert.deepEqual(demoOutdoorEvidence(listing('amber-roof'), now), {
+    level: 'side', label: 'Building-side estimate', date: null, roomType: null,
+    note: 'Modelled for the west side. The hotel hasn’t confirmed which rooms are on it.',
+  });
+  for (const id of ['garden-loft', 'bayside-studio']) {
+    assert.equal(demoOutdoorEvidence(listing(id), now).label, 'Modelled · not yet confirmed by the host');
+  }
+  assert.equal(demoOutdoorEvidence(listing('corner-lease'), now), null);
+  // The confirmation is dated relative to today, so the demo never goes stale.
+  assert.equal(demoOutdoorEvidence(listing('first-light'), new Date('2031-01-13T00:00:00Z')).date, '1 Jan 2031');
+});
+
+test('only the east-facing room claims a view, and the view is not sun on the seats', () => {
+  const views = BOOKING_DEMO_LISTINGS.filter(item => item.view);
+  assert.deepEqual(views.map(item => [item.id, item.view, item.facing]), [['first-light', 'Sunrise view', 90]]);
+});
+
+test('traffic is an exposure estimate at every proposed seat, with no promise of quiet or trade', () => {
+  for (const site of BOOKING_DEMO_LISTINGS.filter(item => item.kind === 'property')) {
+    for (const area of site.seats) {
+      const traffic = trafficExposure(area.traffic);
+      assert.ok(traffic, `${site.id}/${area.id}`);
+      assert.doesNotMatch(traffic.word, /quiet|calm|peace|viab|busy|foot traffic/i);
+    }
+  }
+  assert.equal(trafficExposure(seat('courtyard-lease', 'courtyard').traffic).word, 'Set back from the street');
+  assert.equal(trafficExposure('nope'), null);
 });

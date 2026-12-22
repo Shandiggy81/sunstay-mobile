@@ -1,8 +1,9 @@
 /**
  * Pure helpers for the fictional stay and property demo (BookingPreview).
  * No weather and no network: sun comes from the building model on a clear day
- * (calculateBalconySunDay), and wind is an exposure estimate from each
- * example's layout. The page labels both.
+ * (calculateBalconySunDay), and wind and traffic are exposure estimates from
+ * each example's layout. The page labels them, and takes any forecast from
+ * the shared WeatherContext (stayDateWeather), never from here.
  *
  * @module utils/bookingDemo
  */
@@ -10,6 +11,8 @@ import { calculateBalconySunDay } from './balconySunEngine.js';
 import { cardSunWindows } from './sunWindowsCard.js';
 import { formatDuration, formatHour } from './sunForecastState.js';
 import { venueTimeAt, venueTimeParts } from './venueTime.js';
+import { directionName } from './roomProfiles.js';
+import { EVIDENCE, ROOM_TYPE_KIND, stayRoomTypesDisplay } from './stayRoomTypes.js';
 import { BOOKING_DEMO_KINDS, BOOKING_DEMO_POINT } from '../data/bookingDemoListings.js';
 
 export const BOOKING_DEMO_TIME_ZONE = 'Australia/Melbourne';
@@ -140,4 +143,48 @@ const WIND_EXPOSURE = Object.freeze({
 /** The words and icon for a seat area's illustrative wind exposure. */
 export function windExposure(level) {
   return WIND_EXPOSURE[level] ?? null;
+}
+
+// Where the seats sit against the street. An estimate from the layout: it
+// says nothing about noise, quiet or trade.
+const TRAFFIC_EXPOSURE = Object.freeze({
+  kerbside: { word: 'Beside the road', icon: 'people-watching' },
+  footpath: { word: 'On the footpath', icon: 'people-watching' },
+  setBack: { word: 'Set back from the street', icon: 'hidden' },
+});
+
+/** The words and icon for a seat area's illustrative traffic exposure. */
+export function trafficExposure(level) {
+  return TRAFFIC_EXPOSURE[level] ?? null;
+}
+
+const DAY = 86_400_000;
+const confirmedOn = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: BOOKING_DEMO_TIME_ZONE });
+
+/**
+ * Who stands behind a stay's outdoor area, in the live product's words
+ * (stayRoomTypes): a room type whose side and floors the hotel confirmed, a
+ * building-side estimate nobody has tied to a room, or a short stay's space
+ * the host hasn't confirmed. The sun on it is modelled in every case.
+ */
+export function demoOutdoorEvidence(listing, now = new Date()) {
+  if (!listing || listing.kind === 'property') return null;
+  const { room } = listing;
+  const at = days => new Date(+now + days * DAY).toISOString();
+  const fact = room && { state: EVIDENCE.HOTEL_CONFIRMED, confirmedAt: at(-room.confirmedDaysAgo), expiresAt: at(365) };
+  const entry = room
+    ? { kind: ROOM_TYPE_KIND, name: room.name, orientation: listing.facing, outdoorSpace: 'balcony', facts: { room_facade: fact, floor_range: fact } }
+    : { name: listing.outdoor, orientation: listing.facing, source: 'estimated-buildings' };
+  const category = listing.kind === 'stay' ? 'short stay' : 'hotel';
+  const shown = stayRoomTypesDisplay({ typeCategory: category, roomTypes: [entry] }, { now }).entries[0];
+  const side = directionName(listing.facing).toLowerCase();
+  if (shown.evidence !== EVIDENCE.MODELLED) return {
+    level: 'confirmed', label: shown.evidenceLabel, date: confirmedOn.format(shown.evidenceDate), roomType: shown.title,
+    note: `${shown.title} rooms are on the ${side} side. Sun is still modelled.`,
+  };
+  if (listing.kind === 'hotel') return {
+    level: 'side', label: 'Building-side estimate', date: null, roomType: null,
+    note: `Modelled for the ${side} side. The hotel hasn’t confirmed which rooms are on it.`,
+  };
+  return { level: 'modelled', label: shown.evidenceLabel, date: null, roomType: null, note: null };
 }
