@@ -127,3 +127,4 @@
   .ss-after-dark-panel { --after-dark-gutter: 12px; }
   .ss-after-dark-state { gap: 8px; padding: 12px 8px; }
 }
+.ss-after-dark-source a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; }

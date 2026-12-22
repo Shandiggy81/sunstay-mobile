@@ -111,3 +111,33 @@ None is enabled. Each needs the owner's approval for cost and licence before any
 3. Make sure `dedupeEvents` merges its twins with Ticketmaster rows (start time, place and title), and
    add tests in `src/utils/afterDarkEvents.test.js` or `venueEvents.test.js`.
 4. Update the footer line in `AfterDarkPanel.jsx` and the browser test in `e2e/after-dark-panel.spec.js`.
+
+## Optional Live Music Locator pilot (22 December 2026)
+
+[Live Music Locator](https://www.livemusiclocator.com.au/about/how-to-use-livemusiclocator)
+describes a free open API for displaying geolocated live music in existing products.
+[API docs](https://www.livemusiclocator.com.au/docs) request attribution. The direct
+Melbourne sample for 22–28 December returned 217 listings, of which 204 had confirmed
+status, explicit time and coordinates after validation. 152 had start times at or
+after 5 pm and were within 10 km of Flinders Street Station. These are source listings,
+not independently verified shows or an incremental count over Ticketmaster. One
+23 December Toff event was checked against the venue's calendar.
+
+The code remains disabled unless the **server** environment variable
+`LIVE_MUSIC_LOCATOR_ENABLED=true` is deliberately set. Confirm commercial reuse
+terms, mixed-feed compliance and attribution with the relevant providers before
+activation. No production secret, migration, key or deployment is part of this PR.
+
+- A fixed Melbourne date-range query shares one 15-minute city snapshot per warm
+  edge instance across origins and radii; concurrent requests coalesce. Failure
+  backoff is one minute per instance. This is not a global hard quota.
+- The provider never receives visitor coordinates. The edge filters by the existing
+  window and rounded radius with a rounding cushion, and the app applies the exact
+  scope and existing evening/deduplication logic.
+- Each source is labelled; one surviving source can still be displayed during an
+  outage. No promotional text, photos, guessed accessibility, assumed indoor/outdoor
+  setting, guessed suburb, or fabricated admission price. Free only from explicit
+  free tags or zero prices. LML details link if there is no HTTPS ticket link.
+- After the owner approves enabling it, validate the real function in a separate
+  test environment and check cancellation, attribution and mixed-source rows
+  before any production activation. Disable the server flag to roll back the feed.
