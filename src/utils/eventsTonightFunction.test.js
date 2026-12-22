@@ -49,10 +49,12 @@ test('the key is only ever added to the upstream URL', () => {
 test('trimmed body still normalises exactly like the full one, without images', () => {
     const full = { _embedded: { events: [{
         id: 'G1', name: 'Sample Gig', url: 'https://www.ticketmaster.com.au/event/G1', info: 'long promo', images: [{ url: 'https://x/y.jpg' }],
+        accessibility: { info: 'Lift to every level.' }, ageRestrictions: { legalAgeEnforced: true },
         dates: { start: { localDate: '2026-10-22', localTime: '20:00:00', dateTime: '2026-10-22T09:00:00Z' }, timezone: 'Australia/Melbourne', status: { code: 'onsale' } },
         classifications: [{ primary: true, segment: { id: 's', name: 'Music' }, genre: { name: 'Rock' } }],
         priceRanges: [{ type: 'standard', currency: 'AUD', min: 30, max: 60 }],
-        _embedded: { venues: [{ name: 'Sample Hall', location: { latitude: '-37.81', longitude: '144.96' }, images: [] }] },
+        _embedded: { venues: [{ name: 'Sample Hall', location: { latitude: '-37.81', longitude: '144.96' }, images: [],
+            city: { name: 'Richmond' }, accessibleSeatingDetail: 'Wheelchair spaces on the main floor.' }] },
     }] } };
     const trimmed = trimDiscoveryBody(full);
     assert.equal(JSON.stringify(trimmed).includes('images'), false);
@@ -60,6 +62,44 @@ test('trimmed body still normalises exactly like the full one, without images', 
     const opts = { capturedAt: new Date(NOW) };
     assert.deepEqual(normaliseTicketmasterResponse(trimmed, opts), normaliseTicketmasterResponse(full, opts));
     assert.deepEqual(trimDiscoveryBody(null), { _embedded: { events: [] } });
+});
+
+test('trimmed body keeps the suburb, access words and legal-age flag, and no other venue details', () => {
+    const start = { localDate: '2026-10-22', localTime: '20:00:00', dateTime: '2026-10-22T09:00:00Z' };
+    const body = { _embedded: { events: [{
+        id: 'G2', name: 'Sample Gig', url: 'https://www.ticketmaster.com.au/event/G2', pleaseNote: 'No refunds after doors',
+        accessibility: { info: 'Auslan interpreted show.', ticketLimit: 4 }, ageRestrictions: { legalAgeEnforced: true, id: 'R18' },
+        dates: { start, timezone: 'Australia/Melbourne', status: { code: 'onsale' } },
+        classifications: [{ primary: true, segment: { name: 'Music' } }],
+        _embedded: { venues: [{
+            name: 'Sample Hall', location: { latitude: '-37.81', longitude: '144.96' }, city: { name: 'Richmond' },
+            state: { name: 'Victoria' }, address: { line1: '1 Sample Street' }, postalCode: '3121',
+            accessibleSeatingDetail: 'Wheelchair spaces on the main floor.', ada: { adaPhones: '03 9000 0000' },
+            boxOfficeInfo: { phoneNumberDetail: '03 9000 0001' }, images: [{ url: 'https://x/y.jpg' }],
+        }] },
+    }] } };
+    const event = trimDiscoveryBody(body)._embedded.events[0];
+    assert.deepEqual(event.accessibility, { info: 'Auslan interpreted show.' });
+    assert.deepEqual(event.ageRestrictions, { legalAgeEnforced: true });
+    assert.deepEqual(event._embedded.venues[0], { name: 'Sample Hall', location: { latitude: '-37.81', longitude: '144.96' },
+        city: { name: 'Richmond' }, accessibleSeatingDetail: 'Wheelchair spaces on the main floor.' });
+    const json = JSON.stringify(trimDiscoveryBody(body));
+    for (const dropped of ['No refunds', 'ticketLimit', 'R18', 'Victoria', '1 Sample Street', '3121', '9000', 'images'])
+        assert.equal(json.includes(dropped), false, dropped);
+});
+
+test('trimmed access words are capped, and odd or missing values are left out', () => {
+    const event = over => trimDiscoveryBody({ _embedded: { events: [{ id: 'G3', ...over }] } })._embedded.events[0];
+    const long = event({ accessibility: { info: 'a'.repeat(5000) }, _embedded: { venues: [{ accessibleSeatingDetail: 'b'.repeat(5000), city: { name: 'c'.repeat(500) } }] } });
+    assert.equal(long.accessibility.info.length, 1000);
+    assert.equal(long._embedded.venues[0].accessibleSeatingDetail.length, 1000);
+    assert.equal(long._embedded.venues[0].city.name.length, 80);
+    const odd = event({ accessibility: { info: 7 }, ageRestrictions: { legalAgeEnforced: 'yes' }, _embedded: { venues: [{ city: 'Richmond', accessibleSeatingDetail: {} }] } });
+    assert.equal(JSON.stringify(odd).includes('accessibility'), false);
+    assert.equal(JSON.stringify(odd).includes('ageRestrictions'), false);
+    assert.equal(JSON.stringify(odd).includes('city'), false);
+    assert.equal(JSON.stringify(odd).includes('accessibleSeatingDetail'), false);
+    assert.deepEqual(event({ ageRestrictions: { legalAgeEnforced: false } }).ageRestrictions, { legalAgeEnforced: false });
 });
 
 test('upstream errors map to clear codes', () => {
