@@ -97,8 +97,8 @@ the Netlify drawer (`[data-netlify-deploy-id], iframe[title="Netlify Drawer"]`).
 Run it with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` and
 `best-practice`. With axe-core 4.14 the result is **0 violations** on home, the
 venue and Stays lists, Filters, venue and stay cards, the sun report with every
-side open, After Dark, the Sunny chat and the partner preview (Today, Guest view,
-Room sun), so treat any new one as a regression. Color-contrast "needs review"
+side open, After Dark, the Sunny chat and the partner preview (Today with Right now,
+Guest view, a hotel's Rooms, the Areas and Menu sheets), so treat any new one as a regression. Color-contrast "needs review"
 items come from translucent layers and are expected.
 
 axe 4.14 checks Label in Name (`label-content-name-mismatch`, WCAG 2.5.3) by

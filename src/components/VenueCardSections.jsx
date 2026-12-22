@@ -1,8 +1,9 @@
 import './VenueCard.css';
 import React, { useEffect, useId, useState } from 'react';
 import { PARTNER_PREVIEW_NOTE } from '../utils/partnerTools.js';
+import { AREA_UPDATE_SOURCE, UPDATE_KINDS, areaUpdateLine, areaUpdateTimes } from '../utils/areaUpdates.js';
 import { formatHappyHourRange } from '../utils/happyHour.js';
-import { X, Share2, Heart, ChevronRight, Armchair, Accessibility, Clock, CalendarDays, Camera, Store, MapPin } from 'lucide-react';
+import { X, Share2, Heart, ChevronRight, Armchair, Accessibility, Clock, CalendarDays, Camera, Store, MapPin, Utensils } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
 import VenueIcon from './common/VenueIcon';
 import LiveSunTimeline from './LiveSunTimeline';
@@ -255,6 +256,50 @@ export function PartnerExtrasSection({ events = [], outdoor = [] }) {
     </li>)}</ul> : null}
     {outdoor.length ? <ul aria-label="Outdoor setup">{outdoor.map(chip => <li key={chip.key} className="ss-venue-fact"><Armchair size={22} aria-hidden="true" />{chip.label}</li>)}</ul> : null}
     <p className="ss-venue-fact-source">{PARTNER_PREVIEW_NOTE}</p>
+  </section>;
+}
+
+/**
+ * Right-now updates for this venue's areas, each with when it was set and when
+ * it ends. Until publishing exists they come only from this device's partner
+ * preview, and say so.
+ */
+export function LiveAreaUpdates({ updates = [], timeZone }) {
+  if (!updates.length) return null;
+  return <div role="status" className="ss-venue-live-note">
+    <ul>{updates.map(update => <li key={`${update.areaId}:${update.kind}`}>
+      <ClayIcon name={UPDATE_KINDS[update.kind].icon} size={28} />
+      <span>{areaUpdateLine(update)}<small>{areaUpdateTimes(update, timeZone)}</small></span>
+    </li>)}</ul>
+    <p className="ss-venue-live-note-source">{AREA_UPDATE_SOURCE}</p>
+  </div>;
+}
+
+/** Each area's own rules ("Covered terrace: Dogs welcome · Room for prams"). */
+export function AreaRulesSection({ areas = [] }) {
+  const headingId = useId();
+  if (!areas.length) return null;
+  return <section aria-labelledby={headingId}>
+    <h4 id={headingId} className="sr-only">Areas and their rules</h4>
+    <ul>{areas.map(area => <li key={area.id} className="ss-venue-fact"><Armchair size={22} aria-hidden="true" />
+      <div><p>{area.name}</p><p className="ss-venue-fact-detail">{area.rules.join(' · ')}</p></div>
+    </li>)}</ul>
+    <p className="ss-venue-fact-source">{PARTNER_PREVIEW_NOTE}</p>
+  </section>;
+}
+
+/** Menu options, then what staff can confirm about allergies, never on one line, and always the caveat. */
+export function MenuSection({ menu }) {
+  const headingId = useId();
+  if (!menu) return null;
+  return <section aria-labelledby={headingId} className="ss-venue-fact">
+    <Utensils size={22} aria-hidden="true" /><div>
+      <h4 id={headingId}>Menu and allergies</h4>
+      {menu.options.length ? <p>{menu.options.join(' · ')}</p> : null}
+      {menu.allergens ? <p className="ss-venue-fact-detail">Allergies: {menu.allergens}</p> : null}
+      <p className="ss-venue-fact-detail">{menu.caveat}</p>
+      <p className="ss-venue-fact-source">{PARTNER_PREVIEW_NOTE}</p>
+    </div>
   </section>;
 }
 

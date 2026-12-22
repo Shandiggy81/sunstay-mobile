@@ -22,3 +22,10 @@
 .ss-partner-events span, .ss-partner-events time { display: block; color: #475569; font-size: var(--text-caption); }
 .ss-partner-remove { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: var(--radius-control); background: white; color: #475569; }
 .ss-partner-form-error { color: #991b1b; font-size: var(--text-caption); line-height: 1.5; }
+.ss-partner-area-fields { display: flex; min-width: 0; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid #e2e8f0; border-radius: var(--radius-card); }
+.ss-partner-area-fields > legend { padding: 0 4px; color: var(--color-ink); font-size: var(--text-caption); font-weight: 800; }
+.ss-partner-area-fields > label { margin-bottom: -6px; }
+.ss-partner-area-remove { align-self: flex-start; }
+.ss-partner-choice--stacked > div { flex-direction: column; }
+.ss-partner-choice--stacked button { text-align: left; line-height: 1.4; }
+.ss-partner-menu-options button { flex: 1 1 auto; }

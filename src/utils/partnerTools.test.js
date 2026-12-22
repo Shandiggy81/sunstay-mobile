@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    outdoorChips, restorePartnerTools, sanitiseAccess, sanitiseEvent, sanitiseHappyHour, sanitiseOutdoor,
-    upcomingPartnerEvents, updatePartnerTools, withPartnerAccess, MAX_EVENTS,
+    ALLERGY_CAVEAT, areaRuleLines, menuView, outdoorChips, restorePartnerTools, sanitiseAccess, sanitiseAreas, sanitiseEvent,
+    sanitiseHappyHour, sanitiseMenu, sanitiseOutdoor, upcomingPartnerEvents, updatePartnerTools, withPartnerAccess, MAX_EVENTS,
 } from './partnerTools.js';
 
 const today = '2026-11-03';
@@ -93,4 +93,53 @@ test('the clock is Melbourne time', async () => {
     const { partnerClock } = await import('./partnerTools.js');
     assert.deepEqual(partnerClock(new Date('2026-11-03T08:30:00Z')), { today: '2026-11-03', nowMinutes: 19 * 60 + 30 });
     assert.deepEqual(partnerClock(new Date('2026-11-03T13:05:00Z')), { today: '2026-11-04', nowMinutes: 5 });
+});
+
+test('areas: named, of a known kind, with the way in to the seating and the area’s rules', () => {
+    const areas = sanitiseAreas([
+        { id: 'a1', name: '  Covered   terrace ', kind: 'covered', stepFree: false, steps: 3, dogs: 'welcome', prams: 'room', kids: 'welcome' },
+        { id: 'a2', name: 'Main room', kind: 'inside', stepFree: true, steps: 4, dogs: 'none', kids: 'adult' },
+        { id: 'a2', name: 'Same id again', kind: 'inside' },
+        { id: 'a3', name: '', kind: 'open' },
+        { id: 'a4', name: 'Roof', kind: 'sky' },
+    ]);
+    assert.deepEqual(areas, [
+        { id: 'a1', name: 'Covered terrace', kind: 'covered', stepFree: false, steps: 3, dogs: 'welcome', prams: 'room', kids: 'welcome' },
+        // Step-free means no step count; "no dogs" isn't an option (assistance dogs are always allowed).
+        { id: 'a2', name: 'Main room', kind: 'inside', stepFree: true, steps: null, dogs: null, prams: null, kids: 'adult' },
+    ]);
+    assert.equal(sanitiseAreas([]), null);
+    assert.equal(sanitiseAreas('Main room'), null);
+    const many = Array.from({ length: 6 }, (_, index) => ({ id: `a${index}`, name: `Area ${index}`, kind: 'inside' }));
+    assert.equal(sanitiseAreas(many).length, 4);
+    assert.deepEqual(areaRuleLines(areas), [
+        { id: 'a1', name: 'Covered terrace', rules: ['Dogs welcome', 'Room for prams', 'Kids welcome'] },
+        { id: 'a2', name: 'Main room', rules: ['Under-18s with an adult'] },
+    ]);
+});
+
+test('menu options and allergen handling stay apart, and always come with the caveat', () => {
+    assert.deepEqual(sanitiseMenu({ options: ['vegan', 'keto', 'gluten-free'], allergens: 'safe' }), { options: ['vegan', 'gluten-free'], allergens: null });
+    assert.equal(sanitiseMenu({ options: [] }), null);
+    const view = menuView(sanitiseMenu({ options: ['vegetarian', 'gluten-free'], allergens: 'talk' }));
+    assert.deepEqual(view, { options: ['Vegetarian', 'Gluten-free options'], allergens: 'Staff can talk you through the allergens in each dish', caveat: ALLERGY_CAVEAT });
+    assert.equal(menuView(null), null);
+    // Nothing here promises a safe dish.
+    for (const line of [...view.options, view.allergens, menuView({ options: [], allergens: 'separate' }).allergens, menuView({ options: [], allergens: 'cannot' }).allergens]) {
+        assert.doesNotMatch(line, /\b(safe|free from|allergen-free|guarantee)/i);
+    }
+});
+
+test('areas and menu are sections like the others, and the area ways in reach the access facts', () => {
+    const map = updatePartnerTools({}, 'v1', 'areas', [{ id: 'a1', name: 'Beer garden', kind: 'open', stepFree: false, steps: 2 }], { today, now: new Date('2026-11-03T01:00:00Z') });
+    const withMenu = updatePartnerTools(map, 'v1', 'menu', { options: ['vegan'] }, { today });
+    assert.equal(withMenu.v1.areas[0].name, 'Beer garden');
+    assert.deepEqual(withMenu.v1.menu, { options: ['vegan'], allergens: null });
+    const venue = withPartnerAccess({ id: 'v1' }, map.v1);
+    assert.deepEqual(venue.access_areas, [{ name: 'Beer garden', stepFree: false, steps: 2 }]);
+    assert.equal(venue.access_source, 'partner_preview');
+    // An area with no answer about the way in adds nothing to access.
+    const unsure = updatePartnerTools({}, 'v1', 'areas', [{ id: 'a1', name: 'Beer garden', kind: 'open' }], { today });
+    assert.deepEqual(withPartnerAccess({ id: 'v1' }, unsure.v1), { id: 'v1' });
+    assert.deepEqual(updatePartnerTools(withMenu, 'v1', 'areas', null, { today }).v1.areas, null);
 });

@@ -6,7 +6,8 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
 - Third-party keys (Mapbox, Xweather, Tomorrow.io) are `VITE_*`
   variables and ship in the client bundle; they are not proxied server-side.
 - `OwnerDashboard` has no sign-in gate and cannot persist owner edits; `sunstay-admin` has sign-in
-  but no venue editing. Real owner editing needs an authenticated, server-side write path.
+  but no venue editing. Real owner editing needs an authenticated, server-side write path: what it
+  needs, and draft PR #314's proposal to reuse, are in [`partner-publishing.md`](partner-publishing.md).
 - `chat-sunny` accepts the public anon key as its bearer token. Its limits (`limits.js`) are per
   instance and in memory, so they cap bursts but are not a global quota. The global one is its
   daily cap (`dailyCap.js`, approved 2026-11-25): 500 asks reach Gemini per Melbourne day, counted

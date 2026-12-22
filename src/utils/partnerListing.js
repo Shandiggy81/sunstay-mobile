@@ -1,4 +1,4 @@
-import { outdoorChips, upcomingPartnerEvents } from './partnerTools.js';
+import { areaRuleLines, menuView, outdoorChips, upcomingPartnerEvents } from './partnerTools.js';
 import { serviceHoursSummary } from './partnerToday.js';
 
 /** The partner preview's three tabs, the same for every partner type. */
@@ -7,6 +7,12 @@ export const PARTNER_TABS = Object.freeze([
     Object.freeze({ key: 'sun', label: 'Sun' }),
     Object.freeze({ key: 'listing', label: 'Listing' }),
 ]);
+const ROOMS_TAB = Object.freeze({ key: 'sun', label: 'Rooms' });
+
+/** The tabs for one partner: a hotel's second tab holds its rooms and balconies, so it says Rooms. */
+export function partnerTabs(profile) {
+    return profile?.lead === 'rooms' ? PARTNER_TABS.map(tab => (tab.key === 'sun' ? ROOMS_TAB : tab)) : PARTNER_TABS;
+}
 
 /** Most tags a venue shows, as the tags editor allows. */
 export const PARTNER_TAG_LIMIT = 8;
@@ -21,7 +27,9 @@ export const PARTNER_SHEETS = Object.freeze({
     events: Object.freeze({ title: 'Tonight & events', icon: 'live-music' }),
     hours: Object.freeze({ title: 'Service hours', icon: 'clock' }),
     access: Object.freeze({ title: 'Access facts', icon: 'wheelchair' }),
+    areas: Object.freeze({ title: 'Areas', icon: 'courtyard-terrace' }),
     outdoor: Object.freeze({ title: 'Outdoor setup', icon: 'garden-table' }),
+    menu: Object.freeze({ title: 'Menu and allergies', icon: 'dining' }),
     tags: Object.freeze({ title: 'Your venue’s tags', icon: 'sparkles' }),
     heating: Object.freeze({ title: 'Your heating info doesn’t match', icon: 'heater' }),
 });
@@ -41,6 +49,8 @@ const EMPTY = {
     hours: 'Not set yet',
     access: 'Not filled in yet',
     outdoor: 'Not filled in yet',
+    areas: 'Not set up yet',
+    menu: 'Not filled in yet',
     tags: 'None yet',
 };
 
@@ -96,6 +106,20 @@ export function outdoorSetupSummary(outdoor) {
     return chips.length ? chips.map(chip => chip.label).join(' · ') : null;
 }
 
+/** "Main room · Covered terrace · rules for 1", or null before the manager names any. */
+export function areasSummary(areas) {
+    if (!Array.isArray(areas) || !areas.length) return null;
+    const ruled = areaRuleLines(areas).length;
+    return [...areas.map(area => area.name), ruled ? `rules for ${ruled}` : null].filter(Boolean).join(' · ');
+}
+
+/** "Vegan, Gluten-free options · allergy answer set", or null. */
+export function menuSummary(menu) {
+    const view = menuView(menu);
+    if (!view) return null;
+    return [view.options.join(', ') || null, view.allergens ? 'allergy answer set' : null].filter(Boolean).join(' · ');
+}
+
 /** "5 of 8 · Beer garden, Live music, Dog friendly and 2 more", or null without tags. */
 export function tagsSummary(tags) {
     const list = (Array.isArray(tags) ? tags : []).filter(tag => typeof tag === 'string' && tag.trim()).map(tag => tag.trim());
@@ -141,7 +165,9 @@ export function partnerListingRows({ profile, tools = null, serviceHours = null,
     if (profile?.events) row('events', eventsSummary(tools?.events, clock));
     if (service) row('hours', serviceHoursSummary(serviceHours?.hours), HOURS_SOURCE[serviceHours?.source] ?? null);
     row('access', accessSummary(tools?.access));
+    if (service) row('areas', areasSummary(tools?.areas));
     if (service) row('outdoor', outdoorSetupSummary(tools?.outdoor));
+    if (service) row('menu', menuSummary(tools?.menu));
     row('tags', tagsSummary(tags));
     return rows;
 }

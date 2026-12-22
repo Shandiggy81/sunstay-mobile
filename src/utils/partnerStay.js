@@ -14,7 +14,7 @@ import { clockLabel } from './partnerToday.js';
 import { propertyTypeCategory } from './propertyTypes.js';
 import { roomSunOptions } from './stayRanking.js';
 import { sunLane } from './sunLane.js';
-import { ROOM_TYPE_KIND, stayRoomTypesDisplay } from './stayRoomTypes.js';
+import { EVIDENCE, ROOM_TYPE_KIND, stayRoomTypesDisplay } from './stayRoomTypes.js';
 import { normaliseTag } from './venueOfferings.js';
 import { venueKind } from './venueKind.js';
 import { venueTimeParts } from './venueTime.js';
@@ -22,6 +22,9 @@ import { venueTimeParts } from './venueTime.js';
 export const PARTNER_STAY_KEY = 'ss-partner-stay';
 export const ROOM_LETTERS = Object.freeze(['A', 'B']);
 export const ROOM_NAME_MAX = 40;
+/** Floors a room type can be on: ground (0) to the tallest towers in Melbourne. */
+export const FLOOR_MIN = 0;
+export const FLOOR_MAX = 100;
 export const OUTDOOR_CHOICES = Object.freeze([
     { id: 'balcony', label: 'Balcony' },
     { id: 'juliet', label: 'Juliet balcony' },
@@ -73,7 +76,7 @@ export function partnerProfile(venue) {
     }
     if (kind === 'stay') {
         const offer = stayFoodAndDrink(venue);
-        return { key: category === 'Serviced apartment' ? 'serviced-apartment' : 'hotel', lead: 'rooms', heading: 'Room sun',
+        return { key: category === 'Serviced apartment' ? 'serviced-apartment' : 'hotel', lead: 'rooms', heading: 'Rooms and balconies',
             specials: Boolean(offer), events: Boolean(offer), offer };
     }
     return { key: kind, lead: 'service', heading: 'Today', specials: true, events: true, offer: null };
@@ -152,16 +155,59 @@ export function defaultRoomTypes(venue, date) {
     const ranked = staySides(venue).map(side => ({ side, minutes: sideSun(venue, side, date)?.totalMinutes ?? -1 }))
         .sort((a, b) => b.minutes - a.minutes);
     const picks = ranked.length > 1 ? [ranked[0], ranked.at(-1)] : ranked;
-    return ROOM_LETTERS.map((letter, index) => ({ name: '', sideId: picks[index]?.side.id ?? null, outdoor: null }));
+    return ROOM_LETTERS.map((letter, index) => ({ name: '', sideId: picks[index]?.side.id ?? null, outdoor: null, floorFrom: null, floorTo: null, confirmedAt: null }));
 }
 
 // Kept as typed (a trailing space is the next word on its way); trimmed wherever it's used.
 const roomName = value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').replace(/^ /, '').slice(0, ROOM_NAME_MAX) : '');
 const nameOf = room => (typeof room?.name === 'string' ? room.name.trim() : '');
 
+const floor = value => (Number.isInteger(value) && value >= FLOOR_MIN && value <= FLOOR_MAX ? value : null);
+const isoOrNull = value => (typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null);
+
 function sanitiseRoom(raw) {
     const outdoor = OUTDOOR_CHOICES.some(choice => choice.id === raw?.outdoor) ? raw.outdoor : null;
-    return { name: roomName(raw?.name), sideId: typeof raw?.sideId === 'string' ? raw.sideId : null, outdoor };
+    return { name: roomName(raw?.name), sideId: typeof raw?.sideId === 'string' ? raw.sideId : null, outdoor,
+        floorFrom: floor(raw?.floorFrom), floorTo: floor(raw?.floorTo), confirmedAt: isoOrNull(raw?.confirmedAt) };
+}
+
+/** The room type's floors as entered, lowest first, or null until both are set the right way round. */
+export function roomFloors(room) {
+    const from = floor(room?.floorFrom);
+    const to = floor(room?.floorTo);
+    return from !== null && to !== null && from <= to ? { from, to } : null;
+}
+
+/** "Levels 3–12", "Level 4" or "Ground floor". */
+export function floorsLabel(floors) {
+    if (!floors) return null;
+    const level = value => (value === 0 ? 'Ground' : String(value));
+    if (floors.from === floors.to) return floors.from === 0 ? 'Ground floor' : `Level ${floors.from}`;
+    return `Levels ${level(floors.from)}–${floors.to}`;
+}
+
+/** What a room type still needs before the hotel can confirm it, in the editor's order. */
+export function roomConfirmGaps(venue, room) {
+    const gaps = [];
+    if (!nameOf(room)) gaps.push('its name');
+    if (!staySides(venue).some(side => side.id === room?.sideId)) gaps.push('its side of the building');
+    if (!room?.outdoor) gaps.push('balcony or window');
+    if (!roomFloors(room)) gaps.push(floor(room?.floorFrom) !== null && floor(room?.floorTo) !== null ? 'floors, lowest first' : 'its floors');
+    return gaps;
+}
+
+/** The room type with `patch` applied. Changing anything the hotel confirmed takes the confirmation away. */
+export function editRoomType(room, patch) {
+    const changed = ['name', 'sideId', 'outdoor', 'floorFrom', 'floorTo'].some(key => key in patch && patch[key] !== room?.[key]);
+    return { ...room, ...patch, confirmedAt: Object.hasOwn(patch, 'confirmedAt') ? patch.confirmedAt : changed ? null : room?.confirmedAt ?? null };
+}
+
+/** The confirmation as it stands on this phone: never published, since there's no partner sign-in yet. */
+export function roomConfirmStatus(room, timeZone = DEFAULT_TIME_ZONE) {
+    const at = isoOrNull(room?.confirmedAt);
+    if (!at) return { confirmed: false, text: 'Not confirmed yet' };
+    const date = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone }).format(new Date(at));
+    return { confirmed: true, text: `Confirmed on this phone, ${date} · not published` };
 }
 
 /** One venue's stay answers, cleaned. Missing parts come back as null, never invented. */
@@ -213,12 +259,16 @@ export function compareRoomTypes({ venue, rooms, date }) {
         if (!side) unknowns.push('Side of the building not set');
         if (!outdoor) unknowns.push('Balcony or window not recorded');
         if (side && outdoor && outdoor.id !== 'window_only' && !side.room.overhang) unknowns.push('Balcony roof not modelled');
-        if (side) unknowns.push(side.level ? `Sun modelled at ${side.level} only` : 'Floor not recorded');
+        // The sun is modelled at one height per side; floors the hotel gives don't change that.
+        const floors = roomFloors(room);
+        const onModelledFloor = floors && floors.from === floors.to && side?.room?.floorLevel != null && Number(side.room.floorLevel) === floors.from;
+        if (side && !onModelledFloor) unknowns.push(side.level ? `Sun modelled at ${side.level} only` : floors ? 'Sun not modelled floor by floor' : 'Floor not recorded');
         const sun = side ? sideSun(venue, side, date) : null;
         if (side && !sun) unknowns.push('Sun on this side can’t be modelled');
         return {
             key: letter, name, named, sideId: side?.id ?? null, sideLabel: side?.label ?? null,
-            outdoor: outdoor?.id ?? null, outdoorLabel: outdoor?.label ?? 'Not recorded',
+            outdoor: outdoor?.id ?? null, outdoorLabel: outdoor?.label ?? 'Not recorded', floorsLabel: floorsLabel(floors),
+            confirmed: roomConfirmStatus(room, tz(venue)).confirmed && !roomConfirmGaps(venue, room).length,
             sunLabel: outdoor && outdoor.id !== 'window_only' ? 'Balcony sun' : 'Window sun',
             sun, unknowns,
         };
@@ -316,8 +366,14 @@ export function stayGuestVenue(venue, { rooms = null, garden = null } = {}) {
         next = { ...next, roomTypes: rooms.map((room, index) => {
             const side = sides.find(entry => entry.id === room.sideId);
             const { name: _sideName, id: _sideId, ...geometry } = side.room;
+            // Confirmed on this phone: the preview shows what guests would see once the hotel's confirmation is published.
+            const confirmedAt = !roomConfirmGaps(venue, room).length ? isoOrNull(room.confirmedAt) : null;
+            const facts = confirmedAt ? { facts: {
+                room_facade: { state: EVIDENCE.HOTEL_CONFIRMED, confirmedAt, value: side.id },
+                floor_range: { state: EVIDENCE.HOTEL_CONFIRMED, confirmedAt, value: roomFloors(room) },
+            } } : {};
             return { ...geometry, id: `${venue.id}-preview-room-${ROOM_LETTERS[index].toLowerCase()}`, kind: ROOM_TYPE_KIND,
-                name: nameOf(room), source: 'partner-preview', ...(room.outdoor ? { outdoorSpace: room.outdoor } : {}) };
+                name: nameOf(room), source: 'partner-preview', ...(room.outdoor ? { outdoorSpace: room.outdoor } : {}), ...facts };
         }) };
     }
     const choice = GARDEN_CHOICES.find(entry => entry.id === garden) ?? null;
@@ -334,10 +390,12 @@ export function partnerStayTasks({ profile, venue, date, rooms = [], pool = null
     // Room types need the building's sides to sit on; without them there's nothing to place yet.
     if (profile.lead === 'rooms' && staySides(venue).length) {
         const named = rooms.every(room => nameOf(room));
-        const done = named && rooms.every(room => room.sideId && room.outdoor);
+        const ready = rooms.every(room => !roomConfirmGaps(venue, room).length);
+        const done = ready && rooms.every(room => roomConfirmStatus(room).confirmed);
         tasks.push({ key: 'rooms', icon: 'hotel-views', target: 'rooms', done,
-            title: done ? 'Room types compared' : named ? 'Finish your room types' : 'Name the two room types',
-            detail: done ? 'Side and balcony or window set for both' : 'Pick their side of the building and what they have' });
+            title: done ? 'Room types confirmed' : ready ? 'Confirm your room types' : named ? 'Finish your room types' : 'Name the two room types',
+            detail: done ? 'On this phone, not published yet' : ready ? 'Check each one’s side, floors and balcony, then confirm'
+                : 'Pick their side, floors and what they have' });
     }
     if (profile.lead === 'rooms') {
         tasks.push({ key: 'pool', icon: 'umbrella', target: 'pool', done: Boolean(pool),

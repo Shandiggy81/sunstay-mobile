@@ -44,6 +44,9 @@ import {
   VenueSunCaption,
   VibeSection,
   AccessSection,
+  AreaRulesSection,
+  LiveAreaUpdates,
+  MenuSection,
   SECTION_TITLE,
 } from './VenueCardSections';
 import { useOpenAQ } from '../hooks/useOpenAQ';
@@ -66,11 +69,10 @@ import { canShowHotelSunReport } from '../utils/hotelSunReportRoute.js';
 import { hourlyStrip, isNightAt, sunSentence, venueFeelsLike, venueSunForecast } from '../utils/venueSun';
 import { skyNow } from '../utils/skyNow.js';
 import { venueAccessFacts } from '../utils/venueAccess.js';
-import { liveWarmthNote } from '../utils/venueFeaturePin.js';
 import { venueShareMessage, venueShareUrl } from '../utils/venueLink.js';
 import { usePublicAccessibleToilet } from '../hooks/usePublicAccessibleToilet.js';
 import { usePartnerTools } from '../hooks/usePartnerTools.js';
-import { outdoorChips, partnerClock, upcomingPartnerEvents, withPartnerAccess } from '../utils/partnerTools.js';
+import { areaRuleLines, menuView, outdoorChips, partnerClock, upcomingPartnerEvents, withPartnerAccess } from '../utils/partnerTools.js';
 import { offeringsBesideCafeFacts, venueOfferings } from '../utils/venueOfferings';
 import { tonightFeel } from '../utils/tonightFeel.js';
 import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
@@ -566,8 +568,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
 
   const offerings = useMemo(() => venueOfferings(venue), [venue]);
   const amenities = useMemo(() => keyAmenities(venue), [venue]);
-  const liveFeaturesForVenue = venue?.id ? liveVenueFeatures?.[venue.id] : null;
-  const liveNote = liveWarmthNote(liveFeaturesForVenue);
+  // Right-now area updates, already limited to the ones still running (useVenueFeatures).
+  const liveUpdates = venue?.id ? liveVenueFeatures?.[venue.id]?.areaUpdates ?? [] : [];
 
   // Room details come from the venue itself, never from a lookup by name:
   // a name match can attach another venue's rooms.
@@ -616,6 +618,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const partnerClockNow = partnerClock(now, venueTimeZone);
   const partnerEvents = upcomingPartnerEvents(partnerTools?.events, partnerClockNow);
   const partnerOutdoor = outdoorChips(partnerTools?.outdoor);
+  const partnerAreaRules = areaRuleLines(partnerTools?.areas);
+  const partnerMenu = menuView(partnerTools?.menu);
   const visitHours = venueVisitHours(venue, now);
   const hoursView = visitHours?.note
     ? { verified: true, text: visitHours.note, sourceUrl: ESPY_HOURS_URL }
@@ -782,7 +786,7 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                 <div className="ss-venue-card-content">
                   {/* No score beside the name: the verdict and scene title just below say the sun and wind for the chosen hour. */}
                   <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
-                  {liveNote ? <div role="status" className="ss-venue-live-note"><ClayIcon name="fireplace" size={28} /><span>{liveNote}<small>Set by the venue</small></span></div> : null}
+                  <LiveAreaUpdates updates={liveUpdates} timeZone={venueTimeZone} />
 
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
                     <OutsideVerdict model={outside} />
@@ -900,7 +904,9 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                     </div> : null}
                     <AboutAndHours hours={hoursView} websiteUrl={visitHours?.note ? ESPY_HOURS_URL : share.websiteUrl} />
                     <AccessSection access={venueAccessFacts(withPartnerAccess(venue, partnerTools))} publicToilet={publicToilet} />
+                    <AreaRulesSection areas={partnerAreaRules} />
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
+                    <MenuSection menu={partnerMenu} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />
                     <MoreWeatherDetail open={moreOpen} onToggle={() => setMoreOpen(v => !v)} venueId={venue?.id} uvIndex={uvIndex} aqLabel={aqLabel}
                       rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding}

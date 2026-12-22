@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { demoVenues } from '../data/demoVenues.js';
 import { stayRoomTypesDisplay } from './stayRoomTypes.js';
 import {
-    clampStayDate, compareRoomTypes, defaultRoomTypes, homeOutdoorView, partnerProfile, partnerStayTasks,
-    restoreStayDrafts, roomTypesFor, sharedPoolView, stayDateLabel, stayDateRange, stayFoodAndDrink,
-    stayGuestVenue, staySides, sunWindowsText, updateStayDraft,
+    clampStayDate, compareRoomTypes, defaultRoomTypes, editRoomType, floorsLabel, homeOutdoorView, partnerProfile, partnerStayTasks,
+    restoreStayDrafts, roomConfirmGaps, roomConfirmStatus, roomFloors, roomTypesFor, sharedPoolView, stayDateLabel, stayDateRange,
+    stayFoodAndDrink, stayGuestVenue, staySides, sunWindowsText, updateStayDraft,
 } from './partnerStay.js';
 
 const byId = id => demoVenues.find(venue => venue.id === id);
@@ -24,8 +24,8 @@ const DATE = '2026-11-21'; // Saturday
 const sideId = (venue, title) => staySides(venue).find(side => side.title === title).id;
 
 test('each partner type gets its own first screen from the existing classification', () => {
-    assert.deepEqual(partnerProfile(lancemore), { key: 'hotel', lead: 'rooms', heading: 'Room sun', specials: true, events: true, offer: 'lobby bar' });
-    assert.deepEqual(partnerProfile(quest), { key: 'serviced-apartment', lead: 'rooms', heading: 'Room sun', specials: false, events: false, offer: null });
+    assert.deepEqual(partnerProfile(lancemore), { key: 'hotel', lead: 'rooms', heading: 'Rooms and balconies', specials: true, events: true, offer: 'lobby bar' });
+    assert.deepEqual(partnerProfile(quest), { key: 'serviced-apartment', lead: 'rooms', heading: 'Rooms and balconies', specials: false, events: false, offer: null });
     assert.deepEqual(partnerProfile(home), { key: 'short-stay', lead: 'home', heading: 'Your home', specials: false, events: false, offer: null });
     assert.equal(partnerProfile({ ...home, typeCategory: 'Residential' }).lead, 'home');
     assert.deepEqual(partnerProfile(corner), { key: 'pub', lead: 'service', heading: 'Today', specials: true, events: true, offer: null });
@@ -141,8 +141,9 @@ test('stay answers are cleaned when read back, and stale sides fall back to the 
     const map = updateStayDraft({}, 'dv-17', { date: '2026-11-21', pool: 'spa', garden: 'shared',
         rooms: [{ name: `  ${'K'.repeat(50)}  `, sideId: 'dv-17-facade-0', outdoor: 'patio' }, { name: 'Twin', sideId: 'dv-17-facade-2', outdoor: 'juliet' }] });
     const draft = restoreStayDrafts(JSON.stringify(map))['dv-17'];
+    const unset = { floorFrom: null, floorTo: null, confirmedAt: null };
     assert.deepEqual(draft, { date: '2026-11-21', pool: null, garden: 'shared',
-        rooms: [{ name: 'K'.repeat(40), sideId: 'dv-17-facade-0', outdoor: null }, { name: 'Twin', sideId: 'dv-17-facade-2', outdoor: 'juliet' }] });
+        rooms: [{ name: 'K'.repeat(40), sideId: 'dv-17-facade-0', outdoor: null, ...unset }, { name: 'Twin', sideId: 'dv-17-facade-2', outdoor: 'juliet', ...unset }] });
     assert.equal(roomTypesFor(lancemore, draft, DATE), draft.rooms);
     // Mid-typing "King room": the space after "King" stays, and only shows trimmed.
     const typing = updateStayDraft({}, 'dv-17', { rooms: [{ name: 'King ', sideId: 'dv-17-facade-0', outdoor: null }, { name: ' ', sideId: 'dv-17-facade-2', outdoor: null }] })['dv-17'];
@@ -167,10 +168,16 @@ test('stay to-dos follow the first screen: rooms and the pool for hotels, the ga
         [['rooms', 'Name the two room types', false], ['pool', 'Tell us about a pool', false], ['guest', 'Check your guest card', false]]);
     const named = rooms.map((room, index) => ({ ...room, name: `Room ${index}` }));
     assert.deepEqual(partnerStayTasks({ profile: partnerProfile(lancemore), venue: lancemore, date: DATE, rooms: named })[0],
-        { key: 'rooms', icon: 'hotel-views', target: 'rooms', done: false, title: 'Finish your room types', detail: 'Pick their side of the building and what they have' });
-    const done = named.map(room => ({ ...room, outdoor: 'balcony' }));
+        { key: 'rooms', icon: 'hotel-views', target: 'rooms', done: false, title: 'Finish your room types', detail: 'Pick their side, floors and what they have' });
+    const placed = named.map(room => ({ ...room, outdoor: 'balcony' }));
+    assert.equal(partnerStayTasks({ profile: partnerProfile(lancemore), venue: lancemore, date: DATE, rooms: placed })[0].title, 'Finish your room types', 'floors still needed');
+    const ready = placed.map(room => ({ ...room, floorFrom: 2, floorTo: 9 }));
+    assert.deepEqual(partnerStayTasks({ profile: partnerProfile(lancemore), venue: lancemore, date: DATE, rooms: ready })[0]
+        .title, 'Confirm your room types');
+    const done = ready.map(room => ({ ...room, confirmedAt: '2026-11-20T00:00:00.000Z' }));
     assert.deepEqual(partnerStayTasks({ profile: partnerProfile(lancemore), venue: lancemore, date: DATE, rooms: done, pool: 'none', guestChecked: true })
-        .map(task => [task.title, task.done]), [['Room types compared', true], ['Pool answered', true], ['Guest card checked', true]]);
+        .map(task => [task.title, task.detail, task.done]), [['Room types confirmed', 'On this phone, not published yet', true],
+        ['Pool answered', 'Shown apart from your rooms', true], ['Guest card checked', 'See it the way guests do', true]]);
     assert.deepEqual(partnerStayTasks({ profile: partnerProfile(home), venue: home, date: DATE }).map(task => [task.key, task.title]),
         [['garden', 'Who can use the garden?'], ['guest', 'Check your guest card']]);
     assert.equal(partnerStayTasks({ profile: partnerProfile(home), venue: home, date: DATE, garden: 'private' })[0].title, 'Garden answered');
@@ -178,4 +185,48 @@ test('stay to-dos follow the first screen: rooms and the pool for hotels, the ga
     const sideless = { ...lancemore, roomTypes: [] };
     assert.deepEqual(partnerStayTasks({ profile: partnerProfile(sideless), venue: sideless, date: DATE, rooms: defaultRoomTypes(sideless, DATE) })
         .map(task => task.key), ['pool', 'guest']);
+});
+
+test('a hotel confirms a room type once its name, side, balcony and floors are set; any change takes it away', () => {
+    const king = { name: 'King room', sideId: sideId(lancemore, 'East side'), outdoor: 'balcony', floorFrom: null, floorTo: null, confirmedAt: null };
+    assert.deepEqual(roomConfirmGaps(lancemore, king), ['its floors']);
+    assert.deepEqual(roomConfirmGaps(lancemore, { ...king, floorFrom: 9, floorTo: 3 }), ['floors, lowest first']);
+    assert.deepEqual(roomConfirmGaps(lancemore, { name: ' ', sideId: 'gone', outdoor: null }), ['its name', 'its side of the building', 'balcony or window', 'its floors']);
+    const ready = editRoomType(king, { floorFrom: 3, floorTo: 12 });
+    assert.deepEqual([roomConfirmGaps(lancemore, ready), roomFloors(ready), floorsLabel(roomFloors(ready))], [[], { from: 3, to: 12 }, 'Levels 3–12']);
+    assert.equal(floorsLabel({ from: 0, to: 0 }), 'Ground floor');
+    assert.equal(floorsLabel({ from: 0, to: 4 }), 'Levels Ground–4');
+    assert.equal(floorsLabel({ from: 7, to: 7 }), 'Level 7');
+    const confirmed = editRoomType(ready, { confirmedAt: '2026-11-20T03:00:00.000Z' });
+    assert.deepEqual(roomConfirmStatus(confirmed), { confirmed: true, text: 'Confirmed on this phone, 20 Nov · not published' });
+    assert.equal(editRoomType(confirmed, { floorTo: 12 }).confirmedAt, '2026-11-20T03:00:00.000Z', 'the same value changes nothing');
+    assert.equal(editRoomType(confirmed, { outdoor: 'juliet' }).confirmedAt, null);
+    assert.deepEqual(roomConfirmStatus(editRoomType(confirmed, { name: 'King suite' })), { confirmed: false, text: 'Not confirmed yet' });
+    // Floors outside a building's range, or not whole numbers, aren't kept.
+    const draft = updateStayDraft({}, 'dv-17', { rooms: [{ ...king, floorFrom: -1, floorTo: 2.5, confirmedAt: 'soon' }, king] })['dv-17'];
+    assert.deepEqual([draft.rooms[0].floorFrom, draft.rooms[0].floorTo, draft.rooms[0].confirmedAt], [null, null, null]);
+});
+
+test('floors the hotel gives don’t change the modelled sun, and say so unless they’re the modelled floor', () => {
+    const base = { name: 'King room', sideId: sideId(lancemore, 'East side'), outdoor: 'window_only' };
+    const at = floors => compareRoomTypes({ venue: lancemore, rooms: [{ ...base, ...floors }, base], date: DATE }).rows[0];
+    assert.deepEqual([at({ floorFrom: 3, floorTo: 12 }).unknowns, at({ floorFrom: 3, floorTo: 12 }).floorsLabel], [['Sun modelled at Level 5 only'], 'Levels 3–12']);
+    assert.deepEqual(at({ floorFrom: 5, floorTo: 5 }).unknowns, []);
+    assert.equal(at({}).floorsLabel, null);
+});
+
+test('the guest preview shows "Confirmed by the hotel" only for a room type confirmed on this phone', () => {
+    const rooms = [
+        { name: 'King room', sideId: sideId(lancemore, 'East side'), outdoor: 'balcony', floorFrom: 3, floorTo: 12, confirmedAt: '2026-11-20T03:00:00.000Z' },
+        { name: 'Twin room', sideId: sideId(lancemore, 'West side'), outdoor: 'window_only', floorFrom: 3, floorTo: 12, confirmedAt: null },
+    ];
+    const guest = stayGuestVenue(lancemore, { rooms });
+    assert.deepEqual(guest.roomTypes[0].facts.floor_range, { state: 'hotel_confirmed', confirmedAt: '2026-11-20T03:00:00.000Z', value: { from: 3, to: 12 } });
+    assert.equal(guest.roomTypes[1].facts, undefined);
+    const display = stayRoomTypesDisplay(guest, { now: new Date('2026-11-21T00:00:00Z') });
+    assert.deepEqual(display.entries.map(entry => entry.evidenceLabel), ['Confirmed by the hotel', 'Modelled · not yet confirmed by the hotel']);
+    assert.equal(display.trustLine, null);
+    // A confirmation left on a room type that has since lost its floors doesn't count.
+    const unfloored = stayGuestVenue(lancemore, { rooms: [{ ...rooms[0], floorTo: null }, rooms[1]] });
+    assert.equal(unfloored.roomTypes[0].facts, undefined);
 });

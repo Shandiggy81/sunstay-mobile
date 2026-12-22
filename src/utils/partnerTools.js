@@ -14,8 +14,12 @@
  *     access: { access_step_free_entry, access_entry_steps, access_lift, access_lift_floors,
  *               access_accessible_toilet, access_toilet_level, access_toilet_distance_m },
  *     outdoor: { seats, umbrellas, awning, retractableRoof, heaters, dogFriendly },
+ *     areas: [{ id, name, kind: 'inside'|'covered'|'open', stepFree, steps, dogs, prams, kids }],
+ *     menu: { options: ['vegan'…], allergens: 'talk'|'separate'|'cannot' },
  *     updatedAt: ISO string }
  */
+import { AREA_KINDS, AREA_NAME_MAX } from './areaUpdates.js';
+
 export const PARTNER_TOOLS_KEY = 'ss-partner-tools';
 /** Fired on window after a write, so an open venue card updates straight away. */
 export const PARTNER_TOOLS_EVENT = 'ss-partner-tools-change';
@@ -96,6 +100,55 @@ export function sanitiseOutdoor(raw) {
     return Object.values(out).some(value => value !== null) ? out : null;
 }
 
+/** Rules for one area: who and what can come in. Assistance dogs are always allowed, so "no dogs" is never an option. */
+export const DOG_RULES = Object.freeze({ welcome: 'Dogs welcome', assistance: 'Assistance dogs only' });
+export const PRAM_RULES = Object.freeze({ room: 'Room for prams', tight: 'Tight for prams' });
+export const KID_RULES = Object.freeze({ welcome: 'Kids welcome', adult: 'Under-18s with an adult', adults: '18+ only' });
+export const MAX_AREAS = 4;
+
+/**
+ * The venue's own areas, each with the way in to its seating and its rules.
+ * Steps are counted only when the way in isn't step-free. Null when none is named.
+ */
+export function sanitiseAreas(raw) {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    const ids = new Set();
+    for (const entry of raw.slice(0, MAX_AREAS * 2)) {
+        const id = text(String(entry?.id ?? ''), 40);
+        const name = text(entry?.name, AREA_NAME_MAX);
+        const kind = Object.hasOwn(AREA_KINDS, entry?.kind) ? entry.kind : null;
+        if (!id || !name || !kind || ids.has(id)) continue;
+        ids.add(id);
+        const stepFree = bool(entry.stepFree);
+        const rule = (rules, value) => (Object.hasOwn(rules, value) ? value : null);
+        out.push({ id, name, kind, stepFree, steps: stepFree === false ? intIn(entry.steps, 1, 50) : null,
+            dogs: rule(DOG_RULES, entry.dogs), prams: rule(PRAM_RULES, entry.prams), kids: rule(KID_RULES, entry.kids) });
+        if (out.length === MAX_AREAS) break;
+    }
+    return out.length ? out : null;
+}
+
+/** What's on the menu. These are menu labels, never a promise about allergens. */
+export const MENU_OPTIONS = Object.freeze({
+    vegetarian: 'Vegetarian', vegan: 'Vegan', 'gluten-free': 'Gluten-free options', 'dairy-free': 'Dairy-free options', kids: 'Kids’ menu',
+});
+/** What staff can confirm about allergies, as the guest reads it. None of these says a dish is safe. */
+export const ALLERGEN_HANDLING = Object.freeze({
+    talk: 'Staff can talk you through the allergens in each dish',
+    separate: 'Staff can prepare allergy orders separately on request',
+    cannot: 'Can’t cater for serious allergies',
+});
+/** Always shown with menu options or allergen handling. */
+export const ALLERGY_CAVEAT = 'Menu labels aren’t an allergy guarantee. Tell staff about any allergy when you order.';
+
+export function sanitiseMenu(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const options = Object.keys(MENU_OPTIONS).filter(key => Array.isArray(raw.options) && raw.options.includes(key));
+    const allergens = Object.hasOwn(ALLERGEN_HANDLING, raw.allergens) ? raw.allergens : null;
+    return options.length || allergens ? { options, allergens } : null;
+}
+
 /** One venue's tools, cleaned. Null when nothing is set. */
 export function sanitisePartnerTools(raw, today) {
     if (!raw || typeof raw !== 'object') return null;
@@ -109,8 +162,10 @@ export function sanitisePartnerTools(raw, today) {
         events,
         access: sanitiseAccess(raw.access),
         outdoor: sanitiseOutdoor(raw.outdoor),
+        areas: sanitiseAreas(raw.areas),
+        menu: sanitiseMenu(raw.menu),
     };
-    if (!tools.happyHour && !events.length && !tools.access && !tools.outdoor) return null;
+    if (!tools.happyHour && !events.length && !tools.access && !tools.outdoor && !tools.areas && !tools.menu) return null;
     return { ...tools, updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null };
 }
 
@@ -129,10 +184,10 @@ export function restorePartnerTools(stored, today) {
 
 /**
  * Apply one section's change for a venue. `section` is happyHour, events,
- * access or outdoor; `value` replaces that section (null clears it).
+ * access, outdoor, areas or menu; `value` replaces that section (null clears it).
  */
 export function updatePartnerTools(map, venueId, section, value, { today, now = new Date() } = {}) {
-    if (venueId == null || !['happyHour', 'events', 'access', 'outdoor'].includes(section)) return map;
+    if (venueId == null || !['happyHour', 'events', 'access', 'outdoor', 'areas', 'menu'].includes(section)) return map;
     const id = String(venueId);
     const next = sanitisePartnerTools({ ...(map?.[id] ?? {}), [section]: value, updatedAt: now.toISOString() }, today);
     const copy = { ...(map ?? {}) };
@@ -141,11 +196,35 @@ export function updatePartnerTools(map, venueId, section, value, { today, now = 
     return copy;
 }
 
-/** The venue with the partner's access facts laid over it, marked as a partner preview. */
+/**
+ * The venue with the partner's access facts laid over it, marked as a partner
+ * preview: the entry, lift and toilets, and the way in to each area's seating.
+ */
 export function withPartnerAccess(venue, tools) {
-    if (!tools?.access) return venue;
-    const facts = Object.fromEntries(Object.entries(tools.access).filter(([, value]) => value !== null));
-    return { ...venue, ...facts, access_source: 'partner_preview', access_verified_at: tools.updatedAt ?? null };
+    const ways = (tools?.areas ?? []).filter(area => area.stepFree !== null)
+        .map(({ name, stepFree, steps }) => ({ name, stepFree, steps }));
+    if (!tools?.access && !ways.length) return venue;
+    const facts = Object.fromEntries(Object.entries(tools.access ?? {}).filter(([, value]) => value !== null));
+    return { ...venue, ...facts, ...(ways.length ? { access_areas: ways } : {}), access_source: 'partner_preview', access_verified_at: tools.updatedAt ?? null };
+}
+
+/** "Covered terrace: Dogs welcome · Room for prams", one per area with a rule set. */
+export function areaRuleLines(areas) {
+    return (Array.isArray(areas) ? areas : []).map(area => ({
+        id: area.id,
+        name: area.name,
+        rules: [DOG_RULES[area.dogs], PRAM_RULES[area.prams], KID_RULES[area.kids]].filter(Boolean),
+    })).filter(area => area.rules.length);
+}
+
+/** The menu as the guest card shows it, or null: options and allergen handling never share a line. */
+export function menuView(menu) {
+    if (!menu || (!menu.options?.length && !menu.allergens)) return null;
+    return {
+        options: menu.options.map(key => MENU_OPTIONS[key]),
+        allergens: menu.allergens ? ALLERGEN_HANDLING[menu.allergens] : null,
+        caveat: ALLERGY_CAVEAT,
+    };
 }
 
 const formatTime = hhmm => {

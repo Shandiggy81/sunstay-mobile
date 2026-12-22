@@ -4,7 +4,7 @@ import { demoVenues } from '../data/demoVenues.js';
 import { partnerProfile } from './partnerStay.js';
 import { partnerServiceHours } from './partnerToday.js';
 import {
-    PARTNER_TABS, accessSummary, eventsSummary, outdoorSetupSummary, partnerListingRows, partnerSheet, partnerTaskDestination, tagsSummary,
+    PARTNER_TABS, accessSummary, eventsSummary, outdoorSetupSummary, partnerListingRows, partnerSheet, partnerTabs, partnerTaskDestination, tagsSummary,
 } from './partnerListing.js';
 
 const byId = id => demoVenues.find(venue => venue.id === id);
@@ -15,8 +15,10 @@ const clock = { today: '2026-10-19', nowMinutes: 12 * 60 }; // Monday noon
 const TRIVIA = { title: 'Trivia night', kind: 'trivia', date: '2026-10-19', start: '19:30' };
 const OPEN_MIC = { title: 'Open mic', kind: 'live-music', date: '2026-10-22', start: '20:00' };
 
-test('three tabs, the same for every partner type', () => {
+test('three tabs for every partner type; a hotel’s second holds its rooms, so it says Rooms', () => {
     assert.deepEqual(PARTNER_TABS.map(tab => [tab.key, tab.label]), [['today', 'Today'], ['sun', 'Sun'], ['listing', 'Listing']]);
+    assert.equal(partnerTabs(partnerProfile(corner)), PARTNER_TABS);
+    assert.deepEqual(partnerTabs(partnerProfile(lancemore)).map(tab => [tab.key, tab.label]), [['today', 'Today'], ['sun', 'Rooms'], ['listing', 'Listing']]);
 });
 
 test('a pub’s listing: events, hours, access, outdoor setup and tags, each saying what it holds', () => {
@@ -25,7 +27,9 @@ test('a pub’s listing: events, hours, access, outdoor setup and tags, each say
         ['events', 'Tonight & events', 'None added yet', true, null],
         ['hours', 'Service hours', 'Mon closed · Tue to Sun 12pm to late', false, 'From your listing'],
         ['access', 'Access facts', 'Not filled in yet', true, null],
+        ['areas', 'Areas', 'Not set up yet', true, null],
         ['outdoor', 'Outdoor setup', 'Not filled in yet', true, null],
+        ['menu', 'Menu and allergies', 'Not filled in yet', true, null],
         ['tags', 'Your venue’s tags', 'None yet', true, null],
     ]);
 
@@ -35,6 +39,8 @@ test('a pub’s listing: events, hours, access, outdoor setup and tags, each say
             access_accessible_toilet: null, access_toilet_level: null, access_toilet_distance_m: null },
         outdoor: { seats: 24, umbrellas: true, awning: false, retractableRoof: false, heaters: true, dogFriendly: false },
         happyHour: { deal: 'Pints $8' },
+        areas: [{ id: 'a1', name: 'Front bar', kind: 'inside', kids: 'adult' }, { id: 'a2', name: 'Beer garden', kind: 'open' }],
+        menu: { options: ['vegan', 'gluten-free'], allergens: 'talk' },
     };
     const tags = ['Beer garden', 'Live music', 'Dog friendly', 'Pool table', 'Footy'];
     const filled = partnerListingRows({ profile: partnerProfile(corner), tools, serviceHours: { hours: {}, source: 'set' }, tags, clock });
@@ -42,7 +48,9 @@ test('a pub’s listing: events, hours, access, outdoor setup and tags, each say
         ['events', '2 coming up · next Trivia night · Tonight 7:30pm', null],
         ['hours', 'Not set yet', null],
         ['access', 'Step-free entry · Lift and toilet not sure yet', null],
+        ['areas', 'Front bar · Beer garden · rules for 1', null],
         ['outdoor', '24 outdoor seats · Umbrellas · Outdoor heaters', null],
+        ['menu', 'Vegan, Gluten-free options · allergy answer set', null],
         ['tags', '5 of 8 · Beer garden, Live music, Dog friendly and 2 more', null],
     ]);
     // A pub sets today's special from Today's list, so it isn't repeated here.

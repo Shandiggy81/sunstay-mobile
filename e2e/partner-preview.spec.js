@@ -174,6 +174,10 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   const tablist = panel.getByRole('tablist', { name: 'Partner preview sections' });
   await expect(tablist.getByRole('tab')).toHaveText(['Today', 'Sun', 'Listing']);
   const [todayTab, sunTab, listingTab] = ['Today', 'Sun', 'Listing'].map(name => tablist.getByRole('tab', { name }));
+  // Right now is on Today: one group of switches per area, each a full-size target.
+  const rightNow = panel.getByRole('tabpanel', { name: 'Today' }).getByRole('region', { name: 'Right now' });
+  await expect(rightNow.getByRole('group')).toHaveCount(2);
+  await expectTouchTargets(rightNow.getByRole('switch'));
   await todayTab.focus();
   await page.keyboard.press('ArrowRight');
   await expect(sunTab).toBeFocused();
@@ -181,7 +185,7 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(todayTab).toHaveAttribute('aria-selected', 'false');
   await expect(panel.getByRole('tabpanel', { name: 'Today' })).toBeHidden();
 
-  // The Sun tab is the guest card's day: the same scene and its pill, then the map pin switches as rows.
+  // The Sun tab is the guest card's day: the same scene and its pill.
   const sun = panel.getByRole('tabpanel', { name: 'Sun' });
   await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
   await expect(sun.locator('[data-outside-today]')).toBeVisible();
@@ -190,8 +194,8 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   // The wind section sits under the scene, as on the guest card.
   await expect(sun.locator('[data-wind-today]')).toBeVisible();
   await expect(sun.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
-  await expect(sun.getByRole('heading', { name: 'Right now on your map pin' })).toBeVisible();
-  await expectTouchTargets(sun.getByRole('switch'));
+  // No manual sun switch: staff can't override the modelled sun.
+  await expect(sun.getByRole('switch')).toHaveCount(0);
 
   await page.keyboard.press('End');
   await expect(listingTab).toBeFocused();
@@ -213,6 +217,115 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(row).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('right now: one tap posts an update for one area, both cards show it with its times, and it ends by itself', async ({ page, baseURL }) => {
+  const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(17, 5), forecast: sunny });
+  // The app's own card, behind the preview (its article shares the venue's name with the preview's card).
+  const card = page.getByRole('dialog', { name: 'The Corner Hotel details' });
+  const rightNow = panel.getByRole('tabpanel', { name: 'Today' }).getByRole('region', { name: 'Right now' });
+  const garden = rightNow.getByRole('group', { name: 'Beer garden · Open-air' });
+  // Updates go with the kind of area: no umbrellas inside, and no fireplace or fire pit the listing doesn't have.
+  await expect(rightNow.getByRole('group', { name: 'Main room · Inside' }).getByRole('switch')).toHaveText(['Air con on Off']);
+  await expect(garden.getByRole('switch')).toHaveText(['Heaters on Off', 'Umbrellas up Off']);
+  const guestBox = rightNow.getByRole('status');
+  await expect(guestBox).toContainText('Nothing right now.');
+  await expectTouchTargets(rightNow.locator('select, [role="switch"]'));
+
+  await rightNow.getByLabel('New updates last').selectOption({ label: '1 hour' });
+  const heaters = garden.getByRole('switch', { name: /^Heaters on/ });
+  await heaters.click();
+  await expect(heaters).toHaveAttribute('aria-checked', 'true');
+  await expect(heaters).toContainText('Until 6:05pm');
+  await expect(guestBox).toContainText('Heaters on · Beer garden');
+  await expect(guestBox).toContainText('Updated 5:05pm · until 6:05pm');
+  await expect(guestBox).toContainText('Preview only');
+
+  // Air con on, then off again before it ends.
+  const aircon = rightNow.getByRole('switch', { name: /^Air con on/ });
+  await aircon.click();
+  await expect(guestBox).toContainText('Air con on · Main room');
+  await aircon.click();
+  await expect(aircon).toHaveAttribute('aria-checked', 'false');
+  await expect(guestBox).not.toContainText('Air con on');
+
+  // The preview's guest card and the app's own card behind it say what's on, where, until when, and where it came from.
+  const viewSwitch = panel.getByRole('group', { name: 'Partner preview view' });
+  await viewSwitch.getByRole('button', { name: 'Guest view' }).tap();
+  const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
+  for (const where of [guest, card]) {
+    const note = where.locator('.ss-venue-live-note');
+    await expect(note).toContainText('Heaters on · Beer garden');
+    await expect(note).toContainText('Updated 5:05pm · until 6:05pm');
+    await expect(note).toContainText('Partner preview on this device');
+    await expect(note).not.toContainText('Set by the venue');
+  }
+
+  // An hour on it has ended by itself, worked out again when the page comes back to the screen.
+  await page.clock.setFixedTime(melbourne(18, 6));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(guest.locator('.ss-venue-live-note')).toHaveCount(0);
+  await expect(card.locator('.ss-venue-live-note')).toHaveCount(0);
+  await viewSwitch.getByRole('button', { name: 'Edit' }).tap();
+  await expect(heaters).toHaveAttribute('aria-checked', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('areas and menu: each area’s way in and rules, and menu options kept apart from allergies, on the guest card', async ({ page, baseURL }) => {
+  const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(17, 5), forecast: sunny });
+  // An update already running follows its area when the manager renames it.
+  const rightNow = panel.getByRole('tabpanel', { name: 'Today' }).getByRole('region', { name: 'Right now' });
+  await rightNow.getByRole('group', { name: 'Beer garden · Open-air' }).getByRole('switch', { name: /^Umbrellas up/ }).click();
+
+  await panel.getByRole('tab', { name: 'Listing' }).click();
+  const areasRow = panel.locator('[data-partner-row="areas"]');
+  await expect(areasRow).toContainText('Not set up yet');
+  await areasRow.click();
+  const sheet = panel.locator('[data-partner-sheet="areas"]');
+  await expect(sheet.getByRole('heading', { name: 'Areas' })).toBeFocused();
+  const [inside, outside] = [sheet.getByRole('group', { name: 'Area 1' }), sheet.getByRole('group', { name: 'Area 2' })];
+  await expect(inside.getByLabel('Area name')).toHaveValue('Main room');
+  await expect(outside.getByLabel('Area name')).toHaveValue('Beer garden');
+  await inside.getByRole('group', { name: 'Way in to the seating, from the street' }).getByRole('button', { name: 'Step-free' }).click();
+  await inside.getByRole('group', { name: 'Kids' }).getByRole('button', { name: '18+ only' }).click();
+  await outside.getByLabel('Area name').fill('Back beer garden');
+  await outside.getByRole('group', { name: 'Way in to the seating, from the street' }).getByRole('button', { name: 'Steps', exact: true }).click();
+  await outside.getByLabel('How many steps').fill('3');
+  await outside.getByRole('group', { name: 'Dogs' }).getByRole('button', { name: 'Dogs welcome' }).click();
+  await outside.getByRole('group', { name: 'Prams' }).getByRole('button', { name: 'Room for prams' }).click();
+  await expectTouchTargets(sheet.locator('form button:visible, form input:visible'));
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('status')).toHaveText('Saved on this device');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(areasRow).toContainText('Main room · Back beer garden · rules for 2');
+
+  const menuRow = panel.locator('[data-partner-row="menu"]');
+  await menuRow.click();
+  const menu = panel.locator('[data-partner-sheet="menu"]');
+  for (const option of ['Vegan', 'Gluten-free options']) await menu.getByRole('button', { name: option, exact: true }).click();
+  await menu.getByRole('button', { name: 'Staff can talk you through the allergens in each dish' }).click();
+  await expect(menu).toContainText('Menu labels aren’t an allergy guarantee.');
+  await expectTouchTargets(menu.locator('form button:visible'));
+  await menu.getByRole('button', { name: 'Save' }).click();
+  await menu.getByRole('button', { name: 'Done' }).click();
+  await expect(menuRow).toContainText('Vegan, Gluten-free options · allergy answer set');
+
+  await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
+  const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
+  await expect(guest.locator('.ss-venue-live-note')).toContainText('Umbrellas up · Back beer garden');
+  const access = guest.getByRole('region', { name: 'Getting in and around' });
+  await expect(access).toContainText('Main room seating: step-free');
+  await expect(access).toContainText('Back beer garden seating: 3 steps');
+  await expect(access).toContainText('From the partner preview on this device');
+  const rules = guest.getByRole('region', { name: 'Areas and their rules' });
+  await expect(rules).toContainText('Main room18+ only');
+  await expect(rules).toContainText('Back beer gardenDogs welcome · Room for prams');
+  const menuSection = guest.getByRole('region', { name: 'Menu and allergies' });
+  await expect(menuSection).toContainText('Vegan · Gluten-free options');
+  await expect(menuSection).toContainText('Allergies: Staff can talk you through the allergens in each dish');
+  await expect(menuSection).toContainText('Menu labels aren’t an allergy guarantee. Tell staff about any allergy when you order.');
+  await expectOwnIds(page, 'The Corner Hotel');
   expect(errors).toEqual([]);
 });
 
@@ -413,17 +526,20 @@ test.describe('partner types', () => {
     return { ...opened, panel: page.getByRole('dialog', { name, exact: true }) };
   };
 
-  test('hotel: two room types compared on a date as day lanes, the shared pool kept apart', async ({ page, baseURL }) => {
+  test('hotel: rooms and balconies compared on a date, confirmed on this phone, and seen as a guest', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, 'dv-17', 'Lancemore Crossley St');
     await expect(panel.getByRole('tabpanel', { name: 'Today' }).getByRole('heading', { name: 'Before you host' })).toBeVisible();
     await expect(panel.getByRole('heading', { name: /^(Open now|Opens|Hours not set)/ })).toHaveCount(0);
-    await panel.getByRole('tab', { name: 'Sun' }).click();
-    await expect(panel.getByRole('heading', { name: 'Room sun', exact: true })).toBeVisible();
+    // A hotel's second tab holds its rooms, so it says Rooms.
+    await expect(panel.getByRole('tablist', { name: 'Partner preview sections' }).getByRole('tab')).toHaveText(['Today', 'Rooms', 'Listing']);
+    await panel.getByRole('tab', { name: 'Rooms' }).click();
+    await expect(panel.getByRole('heading', { name: 'Rooms and balconies', exact: true })).toBeVisible();
     // It starts from the sunniest and shadiest sides on today's date, unnamed, and says what isn't known.
     const compare = panel.getByRole('article', { name: 'Room type A gets 4h 49m more sun on Mon 19 Oct' });
     await expect(compare).toContainText('North side · Level 5');
     await expect(compare).toContainText('Room name not set · A and B');
     await expect(compare).toContainText('Sun modelled at Level 5 only · A and B');
+    await expect(compare.locator('.ss-partner-room-status')).toHaveText(['Not confirmed yet', 'Not confirmed yet']);
     // One row of times, and a day lane in each room type's row.
     await expect(compare.locator('[data-side-ticks]')).toHaveCount(1);
     const roomRows = compare.locator('.ss-partner-compare-room');
@@ -431,22 +547,22 @@ test.describe('partner types', () => {
     for (const index of [0, 1]) await expect(roomRows.nth(index).locator('[data-side-lane]')).toHaveCount(1);
     await expect(panel.getByRole('region', { name: 'Shared pool' })).toContainText('Not recorded. Guests aren’t told about a pool.');
 
-    // A lobby bar in the listing keeps specials and events; outdoor furniture and service hours are a venue's.
+    // A lobby bar in the listing keeps specials and events; outdoor furniture, service hours, areas and menu are a venue's.
     await panel.getByRole('tab', { name: 'Listing' }).click();
     for (const key of ['special', 'events']) await expect(panel.locator(`[data-partner-row="${key}"]`)).toHaveCount(1);
-    for (const key of ['outdoor', 'hours']) await expect(panel.locator(`[data-partner-row="${key}"]`)).toHaveCount(0);
+    for (const key of ['outdoor', 'hours', 'areas', 'menu']) await expect(panel.locator(`[data-partner-row="${key}"]`)).toHaveCount(0);
     const specialRow = panel.locator('[data-partner-row="special"]');
     await specialRow.click();
     await expect(panel.getByText('Your listing mentions a lobby bar, so specials and events stay here.')).toBeVisible();
     await panel.getByRole('button', { name: 'Done' }).click();
     await expect(specialRow).toBeFocused();
 
-    await panel.getByRole('tab', { name: 'Sun' }).click();
+    await panel.getByRole('tab', { name: 'Rooms' }).click();
     await panel.getByLabel('Date to check').fill('2026-11-21');
-    // The rooms task lands on the Sun tab with the room name field focused.
+    // The rooms task lands on the Rooms tab with the room name field focused.
     await panel.getByRole('tab', { name: 'Today' }).click();
     await panel.getByRole('button', { name: /^Name the two room types/ }).click();
-    await expect(panel.getByRole('tab', { name: 'Sun' })).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByRole('tab', { name: 'Rooms' })).toHaveAttribute('aria-selected', 'true');
     await expect(panel.getByLabel('Room name').first()).toBeFocused();
     const rooms = panel.locator('.ss-partner-room-fields');
     // Typed key by key, as a manager would: the space between words must survive each save.
@@ -457,6 +573,9 @@ test.describe('partner types', () => {
     await rooms.nth(1).getByLabel('Room name').fill('Twin room');
     await rooms.nth(1).getByLabel('Side of the building').selectOption('dv-17-facade-2');
     await rooms.nth(1).getByRole('button', { name: 'Window only' }).click();
+    // Confirming waits for the floors.
+    await expect(rooms.nth(0)).toContainText('To confirm, add its floors.');
+    await expect(rooms.nth(0).getByRole('button', { name: /^Confirm/ })).toHaveCount(0);
     await expectTouchTargets(panel.locator('.ss-partner-room-fields button, .ss-partner-room-fields input, .ss-partner-room-fields select, .ss-partner-stay-date input'));
     const done = panel.getByRole('article', { name: 'King room gets 1h 41m more sun on Sat 21 Nov' });
     await expect(done).toContainText('3h 43m');
@@ -465,10 +584,11 @@ test.describe('partner types', () => {
     await expect(panel.getByRole('region', { name: 'Shared pool' })).toContainText('Up to 14h 10m of sun on Sat 21 Nov under open sky');
     await expect(panel.getByRole('region', { name: 'Shared pool' })).toContainText('Nearby towers not modelled');
     await panel.getByRole('tab', { name: 'Today' }).click();
-    await expect(panel.getByRole('button', { name: /^Room types compared/ })).toHaveAttribute('data-done', 'true');
+    await expect(panel.getByRole('button', { name: /^Finish your room types/ })).not.toHaveAttribute('data-done');
 
-    // The guest card now shows the two room types for that date, still marked modelled.
-    await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
+    // The guest card shows the two room types for that date, still marked modelled.
+    const viewSwitch = panel.getByRole('group', { name: 'Partner preview view' });
+    await viewSwitch.getByRole('button', { name: 'Guest view' }).tap();
     const guest = panel.getByRole('region', { name: 'Lancemore Crossley St guest card preview' });
     const stay = guest.getByRole('region', { name: 'Balcony and window sun' });
     await expect(stay).toContainText('Modelled · Hotel-confirmed (next) · On-site checked (not yet)');
@@ -477,11 +597,44 @@ test.describe('partner types', () => {
     await expect(stay).toContainText('Sat 21 Nov');
     await expectOwnIds(page, 'Lancemore Crossley St');
 
+    // Floors, then confirm each mapping: it stays on this phone and says it isn't published.
+    await viewSwitch.getByRole('button', { name: 'Edit' }).tap();
+    await panel.getByRole('tab', { name: 'Rooms' }).click();
+    await rooms.nth(0).getByLabel('Lowest floor').fill('3');
+    await rooms.nth(0).getByLabel('Highest floor').fill('12');
+    await rooms.nth(0).getByRole('button', { name: 'Confirm King room' }).click();
+    await expect(rooms.nth(0)).toContainText('Confirmed on this phone, 19 Oct · not published');
+    await rooms.nth(1).getByLabel('Lowest floor').fill('9');
+    await rooms.nth(1).getByLabel('Highest floor').fill('2');
+    await expect(rooms.nth(1)).toContainText('To confirm, add floors, lowest first.');
+    await rooms.nth(1).getByLabel('Lowest floor').fill('2');
+    await rooms.nth(1).getByLabel('Highest floor').fill('9');
+    await rooms.nth(1).getByRole('button', { name: 'Confirm Twin room' }).click();
+    await expect(done.locator('.ss-partner-room-status')).toHaveText([
+      'Levels 3–12 · Confirmed on this phone, 19 Oct · not published', 'Levels 2–9 · Confirmed on this phone, 19 Oct · not published']);
+    // Changing a confirmed room type takes its confirmation away.
+    await rooms.nth(1).getByRole('button', { name: 'Juliet balcony' }).click();
+    await expect(done.locator('.ss-partner-room-status').nth(1)).toHaveText('Levels 2–9 · Not confirmed yet');
+    await rooms.nth(1).getByRole('button', { name: 'Confirm Twin room' }).click();
+    await panel.getByRole('tab', { name: 'Today' }).click();
+    await expect(panel.getByRole('button', { name: /^Room types confirmed/ })).toHaveAttribute('data-done', 'true');
+
+    // One tap from the Rooms tab to the guest card on the date being checked: what guests would see once it's published.
+    await panel.getByRole('tab', { name: 'Rooms' }).click();
+    await panel.getByRole('button', { name: 'See Sat 21 Nov as a guest' }).click();
+    await expect(guest).toBeVisible();
+    // Both room types have a balcony now (the twin's is a Juliet), so the card says Balcony sun.
+    const confirmed = guest.getByRole('region', { name: 'Balcony sun', exact: true });
+    await expect(confirmed).toContainText('Sat 21 Nov');
+    await expect(confirmed).toContainText('Confirmed by the hotel');
+    await expect(confirmed).not.toContainText('Hotel-confirmed (next)');
+
     // Closing and reopening keeps the answers on this device.
     await panel.getByRole('button', { name: 'Close partner preview' }).click();
     await page.getByRole('article', { name: 'Lancemore Crossley St', exact: true }).getByRole('button', { name: /^Run Lancemore Crossley St\?/ }).click();
-    await panel.getByRole('tab', { name: 'Sun' }).click();
+    await panel.getByRole('tab', { name: 'Rooms' }).click();
     await expect(panel.getByRole('article', { name: 'King room gets 1h 41m more sun on Sat 21 Nov' })).toBeVisible();
+    await expect(panel.locator('.ss-partner-compare .ss-partner-room-status').first()).toContainText('Confirmed on this phone, 19 Oct · not published');
     expect(errors).toEqual([]);
   });
 
