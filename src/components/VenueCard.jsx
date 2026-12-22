@@ -372,7 +372,7 @@ function VenueCardFooterActions({ venue, canNavigate, share }) {
 // `preview`: the partner preview's guest view. The same card, drawn as a region
 // inside that panel instead of a modal sheet: no focus grab or return, no
 // backdrop, drag, tilt or slide-in, and no Escape/Tab handling of its own.
-function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, stayDate, preview = false }) {
+function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, stayDate, preview = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [allSidesOpen, setAllSidesOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -786,6 +786,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
                 <div className="ss-venue-card-content">
                   {/* No score beside the name: the verdict and scene title just below say the sun and wind for the chosen hour. */}
                   <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
+                  {details?.loading && <p className="ss-venue-sun-caption" role="status">Loading venue details…</p>}
+                  {details?.error && <p className="ss-venue-sun-caption" role="alert">Venue details unavailable. <button type="button" className="min-h-11 underline" onClick={details.retry}>Try again</button></p>}
                   <LiveAreaUpdates updates={liveUpdates} timeZone={venueTimeZone} />
 
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>

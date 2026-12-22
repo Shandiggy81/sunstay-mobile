@@ -18,7 +18,13 @@ async function boot(page, baseURL, { unavailable = false, delayedVenues = false,
             venueRequest = route;
             return;
         }
-        if (url.origin === FAKE_SUPABASE_URL && venues && url.pathname.endsWith('/venues')) return route.fulfill({ json: venues });
+        if (url.origin === FAKE_SUPABASE_URL && venues && url.pathname.endsWith('/venues')) {
+            const id = url.searchParams.get('id');
+            const rows = id?.startsWith('eq.') ? venues.filter(v => id === 'eq.' + v.id)
+                : id ? venues.map(({ id, roomTypes }) => ({ id, roomTypes }))
+                : venues.map(({ roomTypes, ...brief }) => brief);
+            return route.fulfill({ json: rows });
+        }
         return route.abort('blockedbyclient');
     });
     await page.goto('/');

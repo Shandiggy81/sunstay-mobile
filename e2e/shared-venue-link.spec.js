@@ -17,6 +17,9 @@ async function boot(page, baseURL, responses, target = link) {
         const url = new URL(route.request().url());
         if (url.origin === baseURL) return route.continue();
         if (url.origin === FAKE_SUPABASE_URL && url.pathname === '/rest/v1/venues') {
+            // Only catalogue pages count towards the initial-load retry budget.
+            const selected = url.searchParams.get('id');
+            if (selected?.startsWith('eq.')) return route.fulfill({ json: [{ id: selected.slice(3) }] });
             const response = responses[Math.min(attempts++, responses.length - 1)];
             const result = typeof response === 'function' ? await response() : response;
             return result === null

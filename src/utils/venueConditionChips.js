@@ -69,7 +69,7 @@ export function outdoorChip(venue) {
     const chip = (icon, text) => ({ key: 'outdoor', icon, text });
 
     if (venue?.hasBalcony === true || has(tags, 'balcony')) return chip('hotel-views', 'Balcony');
-    if (rooms.length) return chip('hotel-views', 'Room sun');
+    if (rooms.length || venue?.roomFacing) return chip('hotel-views', 'Room sun');
     if (has(tags, 'rooftop') || vibe.includes('rooftop')) return chip('rooftop-terrace', 'Rooftop');
     if (has(tags, 'river', 'beach') || /waterfront|riverside|riverfront|beachfront|foreshore|floating|beach/.test(vibe)) {
         return chip('waterfront', 'Waterfront');
