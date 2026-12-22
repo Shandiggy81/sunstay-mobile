@@ -63,7 +63,14 @@ export function discoveryUrl(query, apiKey) {
   return `${DISCOVERY_URL}?${new URLSearchParams({ ...query, apikey: apiKey })}`;
 }
 
-/** Keep only what the app's normaliser reads; drops images, promo text and links we don't use. */
+const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : undefined);
+
+/**
+ * Keep only what the app's normaliser reads; drops images, promo text and links we don't use.
+ * The venue's city (shown as the suburb), the event's and venue's own access words and the
+ * legal-age flag are kept for After Dark's rows; addresses, phone numbers and box-office
+ * details are not.
+ */
 export function trimDiscoveryBody(body) {
   const events = Array.isArray(body?._embedded?.events) ? body._embedded.events : [];
   return {
@@ -89,10 +96,16 @@ export function trimDiscoveryBody(body) {
         priceRanges: Array.isArray(e?.priceRanges)
           ? e.priceRanges.map((p) => ({ currency: p?.currency, min: p?.min, max: p?.max }))
           : undefined,
+        accessibility: typeof e?.accessibility?.info === 'string' ? { info: text(e.accessibility.info, 1000) } : undefined,
+        ageRestrictions: typeof e?.ageRestrictions?.legalAgeEnforced === 'boolean'
+          ? { legalAgeEnforced: e.ageRestrictions.legalAgeEnforced }
+          : undefined,
         _embedded: {
           venues: (Array.isArray(e?._embedded?.venues) ? e._embedded.venues.slice(0, 1) : []).map((v) => ({
             name: v?.name,
             location: v?.location ? { latitude: v.location.latitude, longitude: v.location.longitude } : undefined,
+            city: typeof v?.city?.name === 'string' ? { name: text(v.city.name, 80) } : undefined,
+            accessibleSeatingDetail: text(v?.accessibleSeatingDetail, 1000),
           })),
         },
       })),
