@@ -4,6 +4,7 @@ import { rainBadge, rainClauseWord, rainListWord, rainNowText, skyLeadSentence, 
 import { citySkyNow, listSunStatus, MELBOURNE_CBD, sunSentence, venueSunForecast } from './venueSun.js';
 import { rainAt } from './venueFilters.js';
 import { listRowSunLine } from './listRowSunLine.js';
+import { venueSunCondition } from './sunCondition.js';
 import { nameContainsLabel } from './labelInName.js';
 import { headerWeatherSummary } from './headerWeatherSummary.js';
 import { homeConditions } from './homeConditions.js';
@@ -125,7 +126,8 @@ describe('one sky on every screen', () => {
         return {
             header: headerWeatherSummary(weather, { now: NOW }).condition,
             sheet: homeSheetClause({ venues: cosy, condition: homeConditions(weather, { now: NOW }), summary: mapHomeSummary([5]), rain: sky?.rain })?.text,
-            list: listSunStatus(forecast).text,
+            // A list row's condition, with the rain badge the list reads from the city forecast.
+            list: venueSunCondition({ forecast, rain: rainAt(forecast, null), now: NOW }).text,
             tile: venueStatTiles({ venue: {}, forecast })[0].value,
             sentence: sunSentence(forecast),
         };
@@ -135,7 +137,7 @@ describe('one sky on every screen', () => {
         assert.deepEqual(read(cityWeather({ slot: { rain: 95 } })), {
             header: 'Rain likely',
             sheet: 'rain likely · 1 cosy and dry',
-            list: 'Rain likely · no more sun today',
+            list: 'Rain likely',
             tile: 'Rain likely · 95%',
             sentence: 'Rain likely right now. No more direct sun is forecast today.',
         });
@@ -145,7 +147,7 @@ describe('one sky on every screen', () => {
         assert.deepEqual(read(cityWeather({ slot: { rain: 90, code: 63 }, reading: RAINING_READING })), {
             header: 'Rain showers',
             sheet: 'raining · 1 cosy and dry',
-            list: 'Rain · no more sun today',
+            list: 'Raining',
             tile: 'Raining',
             sentence: 'Raining right now. No more direct sun is forecast today.',
         });
@@ -156,7 +158,7 @@ describe('one sky on every screen', () => {
         const seen = read(weather);
         assert.equal(seen.header, 'Raining');
         assert.equal(seen.sheet, 'raining · 1 cosy and dry');
-        assert.match(seen.list, /^Rain · sun from 4pm$/);
+        assert.equal(seen.list, 'Raining · sun from 4pm');
         assert.equal(seen.tile, 'Raining');
     });
 
@@ -164,22 +166,23 @@ describe('one sky on every screen', () => {
         const seen = read(cityWeather({ slot: { rain: 5, code: 1, cloud: 10 }, reading: { weather: [{ main: 'Clouds', description: 'mostly clear' }], clouds: { all: 10 } } }));
         assert.equal(seen.header, 'Mostly clear');
         assert.doesNotMatch(seen.sheet ?? '', /rain/);
-        assert.match(seen.list, /^Sunny/);
+        assert.match(seen.list, /^In the sun/);
         assert.match(seen.tile, /^Sun until/);
     });
 
-    it('a list row in rain says it once: the badge has the verdict\'s word, the line keeps the sun', () => {
+    it('a list row in rain says it once: the badge has the verdict\'s word, the line keeps when the sun is back', () => {
         const row = (weather, minutes = null) => {
             const forecast = venueSunForecast({ venue: MELBOURNE_CBD, weather, now: NOW });
             const rain = rainAt(forecast, minutes);
+            const condition = venueSunCondition({ forecast, rain, selectedMinutes: minutes, now: NOW });
             return {
                 badge: rain ? rainBadge(rain).word : null,
-                line: listRowSunLine({ sunText: listSunStatus(forecast).text, windText: 'Calm', rainInBadge: Boolean(rain) }),
+                line: listRowSunLine({ condition, windText: 'Calm', inBadge: Boolean(rain) }),
             };
         };
         const raining = cityWeather({ slot: { rain: 90, code: 63 }, reading: RAINING_READING });
-        assert.deepEqual(row(cityWeather({ slot: { rain: 95 } })), { badge: 'Likely', line: 'No more sun today · Calm' });
-        assert.deepEqual(row(raining), { badge: 'Rain', line: 'No more sun today · Calm' });
+        assert.deepEqual(row(cityWeather({ slot: { rain: 95 } })), { badge: 'Likely', line: 'Calm' });
+        assert.deepEqual(row(raining), { badge: 'Rain', line: 'Calm' });
         assert.deepEqual(row(cityWeather({ slot: { rain: 10, code: 1, cloud: 10 }, reading: { precipitation: 0.3 } })),
             { badge: 'Rain', line: 'Sun from 4pm · Calm' });
         // A later rainy hour on the time control is a forecast, even while it rains now.
@@ -187,6 +190,6 @@ describe('one sky on every screen', () => {
         // A dry hour has no rain badge, so the line keeps its own words.
         const dry = row(cityWeather({ slot: { rain: 5, code: 1, cloud: 10 }, reading: { weather: [{ main: 'Clouds', description: 'mostly clear' }], clouds: { all: 10 } } }));
         assert.equal(dry.badge, null);
-        assert.match(dry.line, /^Sunny.* · Calm$/);
+        assert.match(dry.line, /^In the sun until \d.* · Calm$/);
     });
 });

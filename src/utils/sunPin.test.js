@@ -31,20 +31,22 @@ describe('sunPinView', () => {
         }
     });
 
-    it('shows the venue icon alone, with the rounded score only in its accessible label', () => {
+    it('shows the venue icon alone, and says its sun level in words, not a score', () => {
         const v = sunPinView({ score: 91.6, emoji: '🍺' });
         assert.equal(v.tier, 'full');
         assert.equal(v.icon, '🍺');
         assert.equal(v.scoreText, '');
         assert.equal(v.bg, SUN_PIN_TIERS.full.bg);
-        assert.equal(v.label, 'Sun score 92');
+        assert.equal(v.label, 'In the sun');
     });
 
-    it('never shows the number on the pin, for every score tier; the colour carries the sun level', () => {
+    it('never shows or says the number, for every score tier; the colour and the words carry the sun level', () => {
+        const words = { full: 'In the sun', part: 'Part sun', low: 'Little direct sun' };
         for (const score of [0, 12, 49, 50, 64, 74, 75, 88, 100]) {
             const view = sunPinView({ score, emoji: '🍷' });
             assert.equal(view.scoreText, '');
-            assert.equal(view.label, `Sun score ${score}`);
+            assert.equal(view.label, words[sunTier(score)]);
+            assert.doesNotMatch(view.label, /\d|score/i);
         }
     });
 
@@ -53,7 +55,7 @@ describe('sunPinView', () => {
             for (const selected of [false, true]) {
                 const view = sunPinView({ pinKey, score: 88, selected });
                 assert.equal(view.scoreText, glyph);
-                assert.equal(view.label, 'Sun score 88');
+                assert.equal(view.label, 'In the sun');
                 assert.equal(view.tier, selected ? 'selected' : 'full');
             }
         }
@@ -65,8 +67,9 @@ describe('sunPinView', () => {
         assert.equal(v.bg, '#ffffff');
         assert.equal(v.text, '#0f172a');
         assert.equal(v.scoreText, '');
-        assert.equal(v.label, 'Sun score 88');
+        assert.equal(v.label, 'In the sun');
         assert.equal(sunPinView({ score: 30, selected: true }).scoreText, '');
+        assert.equal(sunPinView({ score: 30, selected: true }).label, 'Little direct sun', 'the label keeps the sun level when selected');
     });
 
     it('uses sun gold, not the accent orange, for sunny pin edges', () => {
@@ -96,12 +99,12 @@ describe('sunPinView', () => {
         assert.equal(v.icon, '📍');
         assert.equal(v.scoreText, '');
         assert.equal(v.tier, 'unknown');
-        assert.equal(v.label, 'Sun score unknown');
+        assert.equal(v.label, 'Forecast unavailable');
         for (const score of [undefined, null, NaN, Infinity]) {
             for (const selected of [false, true]) {
                 const unknown = sunPinView({ pinKey: 'windy', score, selected });
                 assert.equal(unknown.scoreText, '');
-                assert.equal(unknown.label, 'Sun score unknown');
+                assert.equal(unknown.label, 'Forecast unavailable');
             }
         }
     });
@@ -134,10 +137,11 @@ describe('clusterSize', () => {
         assert.equal(both.tier, 'selected');
     });
 
-    it('shows a moon after dark but keeps the number in the label and conditions on top', () => {
+    it('shows a moon after dark, says After dark without a number, and keeps conditions on top', () => {
         const night = sunPinView({ score: 0, night: true });
         assert.equal(night.scoreText, '🌙');
-        assert.equal(night.label, 'After dark. Sun score 0');
+        assert.equal(night.label, 'After dark');
+        assert.equal(sunPinView({ score: null, night: true }).label, 'Forecast unavailable', 'no score, no claim');
         assert.equal(sunPinView({ score: 0 }).scoreText, '', 'daytime shows the icon alone');
         assert.equal(sunPinView({ pinKey: 'heater', score: 0, night: true }).scoreText, '🔥', 'heaters still show at night');
         assert.equal(sunPinView({ score: null, night: true }).scoreText, '', 'no score, no claim');
@@ -165,17 +169,17 @@ describe('pinHitHeight', () => {
 
 describe('pinAccessibleName', () => {
     it('names the venue before the sun label, so pins can be told apart', () => {
-        assert.equal(pinAccessibleName({ venueName: 'Mr Tulk', label: 'Sun score 82' }), 'Mr Tulk, Sun score 82');
+        assert.equal(pinAccessibleName({ venueName: 'Mr Tulk', label: sunPinView({ score: 82 }).label }), 'Mr Tulk, In the sun');
         assert.equal(pinAccessibleName({ venueName: 'Mr Tulk', label: sunPinView({ score: 0, nightMode: true }).label }), 'Mr Tulk, After dark');
     });
 
     it('keeps the sun-moment badge between the venue and the label, as before', () => {
-        assert.equal(pinAccessibleName({ venueName: 'Arbory Afloat', momentBadge: { label: 'Sunset sun' }, label: 'Sun score 90' }),
-            'Arbory Afloat, Sunset sun, Sun score 90');
+        assert.equal(pinAccessibleName({ venueName: 'Arbory Afloat', momentBadge: { label: 'Sunset sun' }, label: 'In the sun' }),
+            'Arbory Afloat, Sunset sun, In the sun');
     });
 
     it('falls back to the sun label when the venue has no name', () => {
-        assert.equal(pinAccessibleName({ venueName: ' ', label: 'Sun score unknown' }), 'Sun score unknown');
+        assert.equal(pinAccessibleName({ venueName: ' ', label: 'Forecast unavailable' }), 'Forecast unavailable');
         assert.equal(pinAccessibleName({}), '');
     });
 });

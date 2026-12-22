@@ -65,7 +65,10 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   rows when the client is configured; on failure it keeps the demo data.
   `MicroclimateContext` calls the `venues_in_bbox` RPC. `useVenuesInBbox` re-reads the whole map area every
   20 minutes while the page is on screen, and on a return after 10 (`src/utils/bboxCoverage.js`).
-- Sun scores: the list, pins, card and chat must show the same number. The context's `byId` already holds
+- Sun readings: the list, pins, card and chat must use the same 0–100 reading. Guests never see the number:
+  it ranks the list and Sunny's picks, colours the pins and is a hidden `data-sun-reading` test hook. Rows,
+  the card header and screen-reader labels say the condition from `src/utils/sunCondition.js` instead,
+  which matches the card's scene title. The context's `byId` already holds
   only fresh rows (under 60 minutes old), so look venues up in it and never add a freshness check in a
   component. Pass `useScoreNow()` as the time, not `new Date()`. `heldById` keeps stale rows, for wording only.
 - `src/components/VenueCard.jsx` is wrapped in `VenueDetailErrorBoundary` and `ForecastErrorBoundary`,

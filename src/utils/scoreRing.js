@@ -2,7 +2,7 @@
  * The sun score as a ring meter: the number sits inside a ring filled to the
  * score out of 100, so it can't be read as a temperature. A single element
  * paints it with two background layers: an inner disc over a conic fill.
- * Used by ScoreRing (React) and the map pins (plain DOM).
+ * Used by the map pins (plain DOM); guests never see the number, so their ring path is unused.
  */
 export const SCORE_RING_TRACK = '#f1e6cf';
 

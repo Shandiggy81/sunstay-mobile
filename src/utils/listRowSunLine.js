@@ -1,20 +1,33 @@
-import { withoutRainWord } from './skyNow.js';
-import { withoutAfterDark } from './venueSun.js';
+import { conditionDetail } from './sunCondition.js';
 
 /**
- * One visible sun/wind sentence; the existing row aria-label stays independent.
- * `openSkyHidden`: the row's sun comes from the buildings (a café row, loading or
- * ready) or a sun-moment line, so the open-sky text is left out rather than
- * contradict the shade, as the aria-label already does.
- * `rainInBadge`: the row's score badge says rain ("Rain" or "Likely"), so the
- * line leaves out its own rain word and the row says it once.
- * `nightInBadge`: the badge says "Night", so the line leaves out "After dark"
- * the same way. "Sun up 6am" before sunrise is a time, not a repeat, so it stays.
+ * One visible sun/wind sentence for a list row: the hour's sun condition
+ * (utils/sunCondition.js), then the wind: "In the sun until 7:26pm · Calm".
+ * The row's aria-label stays independent (utils/venueRowLabel.js).
+ *
+ * `hidden`: the row leaves the condition out, because its sun comes from the
+ * buildings and they are still loading (a café row), or a sun-moment line
+ * already says when the sun comes.
+ * `inBadge`: the row shows a Night or Rain badge, which already says "After
+ * dark", "Raining" or "Rain likely", so the line leaves those words out and the
+ * row says them once. What follows them is not a repeat and stays: "Sun from
+ * 4pm" in rain, "Sunrise 6:02am" before dawn.
+ *
+ * @param {{ condition?: { state: string, text: string }|null, windText?: string|null, hidden?: boolean, inBadge?: boolean }} [row]
+ * @returns {string|null}
  */
-export function listRowSunLine({ rowSunLine, sunText, windText, openSkyHidden = false, rainInBadge = false, nightInBadge = false } = {}) {
-    const clean = value => typeof value === 'string' ? value.trim().replace(/^Now:\s*/i, '').trim() : '';
-    let sun = clean(rowSunLine) || (openSkyHidden ? '' : clean(sunText));
-    if (rainInBadge) sun = withoutRainWord(sun);
-    if (nightInBadge) sun = withoutAfterDark(sun);
+export function listRowSunLine({ condition = null, windText = null, hidden = false, inBadge = false } = {}) {
+    const sun = hidden ? '' : conditionWords(condition, inBadge);
     return [sun, clean(windText)].filter(Boolean).join(' · ') || null;
+}
+
+const clean = value => (typeof value === 'string' ? value.trim() : '');
+
+const BADGE_STATES = new Set(['rain', 'dawn', 'dark']);
+
+function conditionWords(condition, inBadge) {
+    const text = clean(condition?.text);
+    if (!text || !inBadge || !BADGE_STATES.has(condition.state)) return text;
+    const detail = conditionDetail(condition);
+    return detail.charAt(0).toUpperCase() + detail.slice(1);
 }

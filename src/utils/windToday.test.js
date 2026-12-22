@@ -104,10 +104,10 @@ describe('windTodayChart', () => {
         const model = outsideToday({ forecast, windRows: rows, live: { windSource: 'measured' }, selectedMinutes: 17 * 60 });
         const chart = windTodayChart(model, { rows });
         assert.equal(chart.readout.estimated, true);
-        assert.match(chart.readout.detail, /^Estimate · gusts \d+ km\/h · feels like \d+°$/);
+        assert.match(chart.readout.detail, /^Estimate · gusts \d+ km\/h · feels like \d+°C$/);
         // A forecast hour reads as before.
         const now = dayFor();
-        assert.match(windTodayChart(now.model, { rows: now.rows }).readout.detail, /^Gusts \d+ km\/h · feels like \d+°$/);
+        assert.match(windTodayChart(now.model, { rows: now.rows }).readout.detail, /^Gusts \d+ km\/h · feels like \d+°C$/);
     });
 
     it('does not call an hour without wind an estimate', () => {
@@ -251,9 +251,9 @@ describe('goodTimes', () => {
     it('says why the best stretch is best', () => {
         const model = modelWith(slotsGoodAt([14, 15, 16]));
         assert.equal(goodTimes(model, columns([[14, 8, 20, 15], [15, 9, 29, 16], [16, 12, 25, 16]])).best.why,
-            'Sunny and light wind, gusts near 30 km/h. Feels like 15–16°.');
+            'Sunny and light wind, gusts near 30 km/h. Feels like 15–16°C.');
         assert.equal(goodTimes(model, columns([[14, 8, null, 15], [15, 9, null, 16], [16, 12, null, 16]])).best.why,
-            'Sunny and light wind. Feels like 15–16°.');
+            'Sunny and light wind. Feels like 15–16°C.');
     });
 
     it('words the gusts as the sentence does, and leaves small ones out', () => {
@@ -262,8 +262,8 @@ describe('goodTimes', () => {
         assert.match(windTodayLine(model, gusty), /, with gusts near 35 km\/h\.$/);
         assert.match(goodTimes(model, gusty).best.why, /, gusts near 35 km\/h\./);
         const still = modelWith(slotsGoodAt([14, 15]));
-        assert.equal(goodTimes(still, columns([[14, 2, 3, 15], [15, 3, 5, 15]])).best.why, 'Sunny and calm. Feels like 15°.');
-        assert.equal(goodTimes(still, columns([[14, 8, 18, 15], [15, 9, 19, 16]])).best.why, 'Sunny and light wind. Feels like 15–16°.');
+        assert.equal(goodTimes(still, columns([[14, 2, 3, 15], [15, 3, 5, 15]])).best.why, 'Sunny and calm. Feels like 15°C.');
+        assert.equal(goodTimes(still, columns([[14, 8, 18, 15], [15, 9, 19, 16]])).best.why, 'Sunny and light wind. Feels like 15–16°C.');
     });
 
     it('presses the chosen hour, or Now', () => {

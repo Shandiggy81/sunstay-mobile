@@ -77,12 +77,10 @@ export default function RoomSunCard({ room, venue, date, highlighted = false, fo
   const {
     name,
     floorLevel,
-    sunScore,
     sunProfile,
     baseNightlyRateDemo
   } = room;
 
-  const pct = missingGeometry ? Math.max(0, Math.min(100, sunScore || 0)) : 0;
   const daily = sun?.daily;
   const exposureLabel = room.source && !room.hasBalcony && !room.hasOutdoorArea ? 'sun on this side' : 'sun on the balcony';
   const months = seasonal?.options === options && seasonal.year === year ? seasonal.months : undefined;
@@ -90,12 +88,6 @@ export default function RoomSunCard({ room, venue, date, highlighted = false, fo
     .sort((a, b) => b.totalMinutes - a.totalMinutes || a.month - b.month).slice(0, 3)
     .sort((a, b) => a.month - b.month).map(month =>
       new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone }).format(new Date(`${month.date}T12:00:00Z`)));
-
-  const { bg, border, text, fill } = pct >= 75
-    ? { bg: 'rgba(16,185,129,0.08)', border: 'rgba(16,185,129,0.28)', text: '#065F46', fill: '#10B981' }
-    : pct >= 50
-    ? { bg: 'rgba(245,158,11,0.08)', border: 'rgba(245,158,11,0.28)', text: '#92400E', fill: '#F59E0B' }
-    : { bg: 'rgba(14,165,233,0.07)', border: 'rgba(14,165,233,0.22)', text: '#0C4A6E', fill: '#0EA5E9' };
 
   return (
     <motion.div
@@ -146,26 +138,12 @@ export default function RoomSunCard({ room, venue, date, highlighted = false, fo
           <p className="text-caption leading-relaxed text-slate-600">Sun-path and geometry estimates. {forecast ? 'Sky badges show forecasts.' : 'No weather forecast is shown here.'} Clouds, curtains and unrecorded shading can change the sun you experience.</p>
         </div>
       ) : missingGeometry ? (
-      <div className="flex items-center gap-3 mt-1" style={{ background: bg, border: `1px solid ${border}`, borderRadius: 'var(--radius-control)', padding: '8px 12px' }}>
-        <div className="relative flex-shrink-0" style={{ width: 36, height: 36 }}>
-          <svg width="36" height="36" viewBox="0 0 36 36" style={{ transform: 'rotate(-90deg)' }}>
-            <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(0,0,0,0.07)" strokeWidth="3" />
-            <motion.circle
-              cx="18" cy="18" r="15" fill="none"
-              stroke={fill} strokeWidth="3" strokeLinecap="round"
-              strokeDasharray={`${2 * Math.PI * 15}`}
-              initial={{ strokeDashoffset: 2 * Math.PI * 15 }}
-              animate={{ strokeDashoffset: 2 * Math.PI * 15 * (1 - pct / 100) }}
-              transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-            />
-          </svg>
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-caption font-extrabold leading-none" style={{ color: text }}>{pct}</span>
-          </div>
-        </div>
+      // No rating here: without the room's bearing and the venue's coordinates there is no sun to show, only the listing's own profile.
+      <div className="flex items-center gap-3 mt-1" style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 'var(--radius-control)', padding: '8px 12px' }}>
+        <ClayIcon name="sun-cloud" size={36} />
 
         <div className="flex-1 min-w-0">
-          <span className="text-caption font-extrabold uppercase tracking-normal block" style={{ color: text }}>Illustrative sun profile</span>
+          <span className="text-caption font-extrabold uppercase tracking-normal block" style={{ color: '#92400E' }}>Illustrative sun profile</span>
           <p className="text-secondary font-semibold mt-0.5 text-slate-700 leading-tight">
             {sunProfile?.peakTime && `Peak sun: ${sunProfile.peakTime}`}
           </p>

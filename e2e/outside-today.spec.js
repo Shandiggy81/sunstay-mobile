@@ -143,9 +143,12 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
   const windWord = (await card.getByLabel('Weather now').locator('dd').first().innerText()).trim();
   expect(windWord).toMatch(/^(Calm|Light wind|Breezy|Windy|Very windy)$/);
-  // The wind word that pairs with the sun score is the wind row's word.
-  await expect(card.locator('[data-score-wind]')).toHaveText(new RegExp(`${windWord}$`));
-  await expect(card.locator('[data-scene-sentence]')).toHaveText(/Feels \d+° /);
+  // No sun score: the header that slides in on scroll repeats the title's condition, word for word.
+  const headerCondition = card.locator('[data-header-condition]');
+  await expect(headerCondition).toHaveAttribute('data-header-condition', 'sun');
+  await expect(headerCondition).toHaveText(await card.locator('[data-scene-title]').innerText());
+  await expect(card.getByText(/sun score|out of 100/i)).toHaveCount(0);
+  await expect(card.locator('[data-scene-sentence]')).toHaveText(/Feels \d+°C /);
   await expect(slider).toHaveAttribute('aria-valuetext', /^Now: Sunny/);
   await expect(slider).toHaveValue('11');
   await expect(card.getByRole('button', { name: 'Back to now', exact: true })).toBeDisabled();
@@ -175,7 +178,7 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   // sun's end to the minute, so the sentence doesn't add a whole-hour "Full sun until 8pm".
   await expect(card.getByLabel('Current venue conditions')).toHaveCount(0);
   await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
-  await expect(card.locator('[data-scene-sentence]')).toHaveText(/^Feels \d+° /);
+  await expect(card.locator('[data-scene-sentence]')).toHaveText(/^Feels \d+°C /);
 
   // A good-time pill in the wind section picks its hour; "Back to now" returns.
   const times = wind.getByRole('list', { name: 'Good times to sit outside', exact: true });
@@ -251,7 +254,8 @@ test('a gale reads as sunny but windy, with no good time to sit outside', async 
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: gale });
   const card = await openVenue(page);
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Sunny but windy$/);
-  await expect(card.locator('[data-score-wind]')).toHaveText(/(Windy|Very windy)$/);
+  // The wind has its own row and section; the header's condition stays the sun's.
+  await expect(card.locator('[data-header-condition]')).toHaveAttribute('data-header-condition', 'sun');
   await expect(card.getByLabel('Weather now').locator('dd').first()).toHaveText(/^(Windy|Very windy)$/);
   const section = card.locator('[data-wind-today]');
   await expect(section.locator('[data-wind-times-empty]')).toBeVisible();
@@ -281,7 +285,7 @@ test('missing wind keeps the sunny scene and omits unsupported comfort advice', 
   const section = card.locator('[data-wind-today]');
   await expect(section.locator('[data-wind-today-line]')).toHaveText('Wind forecast unavailable here now.');
   await expect(section.locator('[data-wind-chart], [data-wind-times]')).toHaveCount(0);
-  await expect(card.locator('[data-outside-verdict], [data-score-wind]')).toHaveCount(0);
+  await expect(card.locator('[data-outside-verdict]')).toHaveCount(0);
   await attachSceneScreenshot(page, card, testInfo, 'wind-unavailable');
 
   await card.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
@@ -430,10 +434,11 @@ test("a stay's card leads with its sides' own sun time and gives no sun score", 
   for (const time of times) await expect(reading).toContainText(time);
   // Nothing from the open sky over the map point: it is in the sun long after the last side.
   await expect(card.getByText(/Sunny now|of direct sun left today/)).toHaveCount(0);
-  // The score rates that one point, not the rooms. Both headers, the one that slides in included.
+  // The open-sky condition describes that one point, not the rooms: no condition chip in the header
+  // that slides in, and no sun score anywhere.
   await expect(card.locator('[aria-label^="Sun score"]')).toHaveCount(0);
   await expect(card.getByText(/^Sun score/)).toHaveCount(0);
-  await expect(card.locator('.ss-venue-score-pair')).toHaveCount(0);
+  await expect(card.locator('[data-header-condition]')).toHaveCount(0);
   await expectStayPhoneReady(page, card);
   await expect(card).toHaveCSS('transform', 'none');
   await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
@@ -460,7 +465,7 @@ for (const [when, now, forecast, headline, line] of [
     const top = card.locator('.ss-venue-sun-block');
     await expect(top.locator('.ss-venue-sun-now dd')).toHaveText(headline);
     await expect(top.locator('.ss-venue-sun-sentence')).toHaveText(line);
-    await expect(card.locator('.ss-venue-score-pair')).toHaveCount(0);
+    await expect(card.locator('[data-header-condition]')).toHaveCount(0);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
 }
