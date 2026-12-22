@@ -46,6 +46,7 @@ export function afterDarkPlaceLine(event) {
 }
 
 const TICKET_SITES = [
+    [/(^|\.)oneticket\.com\.au$/, 'One Ticket'],
     [/(^|\.)ticketmaster\.(?:com|com\.au|co\.nz)$/, 'Ticketmaster'],
     [/(^|\.)universe\.com$/, 'Universe'],
     [/(^|\.)frontgatetickets\.com$/, 'FrontGate Tickets'],
