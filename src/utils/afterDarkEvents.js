@@ -7,9 +7,11 @@
  * Event shape:
  * { id, source, sourceUrl, capturedAt, status: 'review'|'approved', title,
  *   category: 'live-music'|'comedy'|'theatre'|'family', start: ISO string,
- *   venueName, lat, lng, priceFrom: number|null, isFree: boolean|null,
- *   ticketUrl: string|null, exposure: 'indoor'|'outdoor'|null, adultsOnly: boolean }
- * Facts only: no images or promo copy (brief: copyright guardrail).
+ *   venueName, suburb: string|null, lat, lng, priceFrom: number|null, isFree: boolean|null,
+ *   ticketUrl: string|null, exposure: 'indoor'|'outdoor'|null, adultsOnly: boolean,
+ *   access: string|null }
+ * Facts only: no images or promo copy (brief: copyright guardrail). Suburb and
+ * access are the source's own words, or null: never guessed from a name or a map.
  */
 import { parseVenueDateTime, venueTimeParts, venueTimeAt } from './venueTime.js';
 import { windWord } from './venueConditionChips.js';
@@ -34,6 +36,20 @@ const finite = value => {
     return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
 const httpsUrl = value => (typeof value === 'string' && /^https:\/\/[^\s]+$/i.test(value.trim()) ? value.trim() : null);
+
+const ENTITIES = { amp: '&', nbsp: ' ', quot: '"', apos: "'", '#39': "'", lt: '<', gt: '>' };
+
+/** A source's free text as one plain line, cut at a word near `max` characters; null when empty. */
+export function plainSourceText(value, max = 200) {
+    if (typeof value !== 'string') return null;
+    const text = value.replace(/<[^>]*>/g, ' ').replace(/&(amp|nbsp|quot|apos|#39|lt|gt);/g, (_, name) => ENTITIES[name])
+        .replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    if (text.length <= max) return text;
+    const cut = text.slice(0, max - 1);
+    const space = cut.lastIndexOf(' ');
+    return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.\u2013-]+$/, '')}\u2026`;
+}
 
 /** Launch category for a Ticketmaster classification list, or null when it isn't one we list. */
 export function ticketmasterCategory(classifications) {
@@ -82,6 +98,9 @@ export function normaliseTicketmasterEvent(raw, { capturedAt = new Date(), statu
     const priceFrom = prices.length ? Math.min(...prices.map(p => p.min)) : null;
     const isFree = prices.length ? prices.every(p => p.min === 0 && (p.max === null || p.max === 0)) : null;
     const url = httpsUrl(raw.url);
+    // The suburb is the venue's city as Ticketmaster names it (unchecked: a suburb, or just
+    // "Melbourne"). Access text is the event's or the venue's own; the event's wins.
+    const access = plainSourceText(raw.accessibility?.info) ?? plainSourceText(venue?.accessibleSeatingDetail);
     return {
         id: `tm:${raw.id.trim()}`,
         source: 'ticketmaster',
@@ -92,6 +111,7 @@ export function normaliseTicketmasterEvent(raw, { capturedAt = new Date(), statu
         category,
         start: start.toISOString(),
         venueName: typeof venue?.name === 'string' ? venue.name.trim() : '',
+        suburb: plainSourceText(venue?.city?.name, 40),
         lat,
         lng,
         priceFrom,
@@ -99,8 +119,9 @@ export function normaliseTicketmasterEvent(raw, { capturedAt = new Date(), statu
         ticketUrl: url,
         // Ticketmaster does not say whether a show is indoors or outdoors.
         exposure: null,
-        // Age limits appear only in titles in the live feed ("(18+ Event)").
-        adultsOnly: ADULTS_ONLY.test(title),
+        // Age limits come from the title ("(18+ Event)") or, when sent, the event's legal-age flag.
+        adultsOnly: ADULTS_ONLY.test(title) || raw.ageRestrictions?.legalAgeEnforced === true,
+        access,
     };
 }
 
@@ -295,8 +316,12 @@ const titleWords = title => new Set(String(title ?? '').toLowerCase()
     .replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length > 2 && !['the', 'and', 'live', 'with', 'presents'].includes(w)));
 
 /**
- * The same show from two sources (say Ticketmaster and the venue itself):
- * starts within 30 minutes, venues within 150 m, and most title words shared.
+ * The same show listed twice: starts within 30 minutes, venues within 150 m,
+ * and the titles agree. Two sources (say Ticketmaster and the venue itself)
+ * word a title differently, so most words shared is enough. One source lists
+ * a show twice only as an add-on ("The Murlocs (VIP Upgrade)"), so its two
+ * listings must share every word of the shorter title: two different shows in
+ * one venue at 7pm stay two rows.
  */
 export function isSameEvent(a, b) {
     if (!a || !b || a.id === b.id) return Boolean(a && b);
@@ -305,23 +330,37 @@ export function isSameEvent(a, b) {
     if ([a.lat, a.lng, b.lat, b.lng].some(v => finite(v) === null) || distanceMetres(a, b) > 150) return false;
     const wa = titleWords(a.title), wb = titleWords(b.title);
     if (!wa.size || !wb.size) return false;
-    const shared = [...wa].filter(w => wb.has(w)).length;
-    return shared / Math.min(wa.size, wb.size) >= 0.6;
+    const shared = [...wa].filter(w => wb.has(w)).length / Math.min(wa.size, wb.size);
+    return a.source && a.source === b.source ? shared === 1 : shared >= 0.6;
+}
+
+const ADD_ON = /\b(?:vip|packages?|upgrades?|platinum|hospitality|meet\s*(?:&|and|\+)\s*greet|add[- ]?ons?|parking)\b/i;
+
+/** A ticket add-on listed as its own event (a VIP package, an upgrade, parking), not the show itself. */
+export function isAddOnListing(event) {
+    return ADD_ON.test(String(event?.title ?? ''));
 }
 
 /**
  * One row per show. The venue's own entry wins (it knows indoor/outdoor and
- * its own details); a ticket link and price from another source fill its gaps.
+ * its own details), then a plain listing over an add-on. Another listing fills
+ * the gaps: a ticket link, suburb and access words, and a price, except that an
+ * add-on's price never stands in for the show's ("From $350" would be the VIP
+ * package).
  */
 export function dedupeEvents(events) {
-    const rank = e => (e?.source === 'venue' ? 0 : 1);
+    const rank = e => (e?.source === 'venue' ? 0 : 2) + (isAddOnListing(e) ? 1 : 0);
     const kept = [];
     for (const event of [...(Array.isArray(events) ? events : [])].filter(Boolean).sort((a, b) => rank(a) - rank(b))) {
         const twin = kept.find(k => isSameEvent(k, event));
         if (!twin) { kept.push({ ...event }); continue; }
         twin.ticketUrl ??= event.ticketUrl;
-        twin.priceFrom ??= event.priceFrom;
-        twin.isFree ??= event.isFree;
+        twin.suburb ??= event.suburb ?? null;
+        twin.access ??= event.access ?? null;
+        if (!isAddOnListing(event) || isAddOnListing(twin)) {
+            twin.priceFrom ??= event.priceFrom;
+            twin.isFree ??= event.isFree;
+        }
         twin.adultsOnly = Boolean(twin.adultsOnly || event.adultsOnly);
         twin.alsoListedBy = [...(twin.alsoListedBy ?? []), event.source];
     }

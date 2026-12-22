@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AFTER_DARK_DEFAULT_ORIGIN, AFTER_DARK_LOCATION_RADIUS_METRES, AFTER_DARK_MIN_CAMERA_ZOOM, afterDarkNightLabel, afterDarkOrigin, afterDarkPriceLabel, afterDarkTitle, displayAfterDarkTitle, eveningForecast, formatAfterDarkPrice, formatAfterDarkTime, resolveAfterDarkMode,
-    shouldFetchAfterDark, showtimeNote, tonightsEvents } from './afterDarkHome.js';
+import { AFTER_DARK_DEFAULT_ORIGIN, AFTER_DARK_LOCATION_RADIUS_METRES, AFTER_DARK_MIN_CAMERA_ZOOM, AFTER_DARK_SCOPES, afterDarkDistanceLabel,
+    afterDarkNightDate, afterDarkNightLabel, afterDarkOrigin, afterDarkOriginLine, afterDarkPlaceLine, afterDarkPriceLabel, afterDarkScope,
+    afterDarkTitle, displayAfterDarkTitle, eveningForecast, formatAfterDarkPrice, formatAfterDarkTime, resolveAfterDarkMode,
+    shouldFetchAfterDark, showtimeNote, ticketSiteName, tonightsEvents } from './afterDarkHome.js';
 import { MAX_BOUNDS } from '../config/mapBounds.js';
 
 const origin = { lat: -37.8136, lng: 144.9631 };
@@ -243,4 +245,68 @@ test('showtimeNote keeps outdoor advice, and says the whole line when there is n
         { line: 'At 9pm: 13°, 60% chance of rain, breezy', advice: 'Bring a jacket or pick an indoor plan' });
     assert.deepEqual(showtimeNote(show(20), weather, null), { line: 'At 8pm: 14°, dry, windy', advice: null });
     assert.equal(showtimeNote(show(20), { ...weather, source: 'demo' }, evening), null);
+});
+
+test('Nearby is the default reach; Wider Melbourne stays within the function cap', () => {
+    assert.deepEqual(Object.keys(AFTER_DARK_SCOPES), ['nearby', 'wider']);
+    assert.equal(AFTER_DARK_SCOPES.nearby.radiusKm, 3);
+    assert.equal(AFTER_DARK_SCOPES.wider.radiusKm, 10, "events-tonight's MAX_RADIUS_KM; a larger reach needs a backend change");
+    assert.equal(afterDarkScope('wider'), 'wider');
+    for (const other of [undefined, null, '', 'metro', 'toString', '__proto__']) assert.equal(afterDarkScope(other), 'nearby', String(other));
+});
+
+test('the origin line keeps walk times nearby and says the reach when wider', () => {
+    assert.equal(afterDarkOriginLine(defaultOrigin), 'Walk times from Flinders St Station');
+    assert.equal(afterDarkOriginLine(defaultOrigin, 'nearby'), 'Walk times from Flinders St Station');
+    assert.equal(afterDarkOriginLine(defaultOrigin, 'wider'), 'Within 10 km of Flinders St Station');
+    assert.equal(afterDarkOriginLine(afterDarkOrigin(camera), 'wider'), 'Within 10 km of the map centre');
+    assert.equal(afterDarkOriginLine(afterDarkOrigin(camera, camera), 'wider'), 'Within 10 km of your location');
+    assert.equal(afterDarkOriginLine(null, 'wider'), 'Within 10 km of Flinders St Station');
+    assert.equal(afterDarkOriginLine(null), '');
+});
+
+test('distance reads as a walk up to half an hour, then in kilometres', () => {
+    assert.equal(afterDarkDistanceLabel({ walkMinutes: 12, distanceMetres: 960 }), '12\u00a0min walk');
+    assert.equal(afterDarkDistanceLabel({ walkMinutes: 30, distanceMetres: 2400 }), '30\u00a0min walk');
+    assert.equal(afterDarkDistanceLabel({ walkMinutes: 31, distanceMetres: 2480 }), '2.5\u00a0km away');
+    assert.equal(afterDarkDistanceLabel({ walkMinutes: 110, distanceMetres: 8760 }), '8.8\u00a0km away');
+    assert.equal(afterDarkDistanceLabel({}), null);
+    assert.equal(afterDarkDistanceLabel(null), null);
+});
+
+test("the place line adds the source's suburb unless the venue name already says it", () => {
+    assert.equal(afterDarkPlaceLine({ venueName: 'Corner Hotel', suburb: 'Richmond' }), 'Corner Hotel, Richmond');
+    assert.equal(afterDarkPlaceLine({ venueName: 'Northcote Social Club', suburb: 'Northcote' }), 'Northcote Social Club');
+    assert.equal(afterDarkPlaceLine({ venueName: 'Forum Melbourne', suburb: 'melbourne' }), 'Forum Melbourne');
+    assert.equal(afterDarkPlaceLine({ venueName: 'Athenaeum Theatre', suburb: null }), 'Athenaeum Theatre');
+    assert.equal(afterDarkPlaceLine({ venueName: '', suburb: 'Fitzroy' }), 'Fitzroy');
+    assert.equal(afterDarkPlaceLine({}), '');
+});
+
+test("ticket links are named by the seller's site", () => {
+    assert.equal(ticketSiteName('https://www.ticketmaster.com.au/event/1'), 'Ticketmaster');
+    assert.equal(ticketSiteName('https://ticketmaster.com/x'), 'Ticketmaster');
+    assert.equal(ticketSiteName('https://www.ticketmaster.co.nz/x'), 'Ticketmaster');
+    assert.equal(ticketSiteName('https://www.universe.com/events/x'), 'Universe');
+    assert.equal(ticketSiteName('https://www.thetote.com.au/gigs'), 'thetote.com.au');
+    assert.equal(ticketSiteName('https://ticketmaster.com.au.example.net/x'), 'ticketmaster.com.au.example.net', 'a look-alike host is named as itself');
+    for (const bad of ['not a url', '', null]) assert.equal(ticketSiteName(bad), null);
+});
+
+test("the night's date is the evening that started today, or yesterday before 5am", () => {
+    assert.equal(afterDarkNightDate(new Date('2026-12-22T09:00:00Z')), 'Tuesday 22 December', '8pm AEDT');
+    assert.equal(afterDarkNightDate(new Date('2026-12-22T15:30:00Z')), 'Tuesday 22 December', '2:30am Wednesday is still Tuesday night');
+    assert.equal(afterDarkNightDate(new Date('2026-12-22T18:30:00Z')), 'Wednesday 23 December', '5:30am starts a new day');
+    assert.equal(afterDarkNightDate(new Date('2026-04-04T16:30:00Z')), 'Saturday 4 April', '2:30am, after the clocks go back at 3am');
+    assert.equal(afterDarkNightDate(new Date('2026-10-03T16:30:00Z')), 'Saturday 3 October', '3:30am, after the clocks go forward at 2am');
+    for (const bad of [null, undefined, '2026-12-22', new Date(NaN)]) assert.equal(afterDarkNightDate(bad), '');
+});
+
+test('the wider reach lists shows up to 10 km away, nearest reach up to 3 km', () => {
+    const now = new Date('2026-10-22T03:00:00Z'); // 2pm Melbourne
+    const at = (id, metres) => ({ id, source: 'ticketmaster', status: 'approved', title: `Show ${id}`, category: 'live-music',
+        start: '2026-10-22T09:00:00Z', ...north(metres), priceFrom: null, isFree: null, ticketUrl: null, adultsOnly: false });
+    const events = [at('near', 1000), at('mid', 6000), at('far', 11000)];
+    assert.deepEqual(tonightsEvents(events, { now, origin, maxKm: AFTER_DARK_SCOPES.nearby.radiusKm }).map(e => e.id), ['near']);
+    assert.deepEqual(tonightsEvents(events, { now, origin, maxKm: AFTER_DARK_SCOPES.wider.radiusKm }).map(e => e.id), ['near', 'mid']);
 });

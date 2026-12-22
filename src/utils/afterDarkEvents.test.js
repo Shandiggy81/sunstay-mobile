@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    AFTER_DARK_START_HOUR, distanceMetres, eventsTonight, fetchEventsTonight, normaliseTicketmasterEvent, normaliseTicketmasterResponse,
-    showtimeWeather, ticketmasterCategory, ticketmasterSearchParams, tonightWindow, warmPairings,
+    AFTER_DARK_START_HOUR, dedupeEvents, distanceMetres, eventsTonight, fetchEventsTonight, isAddOnListing, isSameEvent,
+    normaliseTicketmasterEvent, normaliseTicketmasterResponse, plainSourceText, showtimeWeather, ticketmasterCategory,
+    ticketmasterSearchParams, tonightWindow, warmPairings,
 } from './afterDarkEvents.js';
 
 // Fictional fixtures in the Discovery v2 shape. 22 Oct 2026 is AEDT (UTC+11).
@@ -23,10 +24,36 @@ test('normalises a Ticketmaster event to facts only, in review by default', () =
     assert.deepEqual(event, {
         id: 'tm:G5vYZ0001', source: 'ticketmaster', sourceUrl: 'https://www.ticketmaster.com.au/event/G5vYZ0001',
         capturedAt: '2026-10-22T01:00:00.000Z', status: 'review', title: 'Sample Band Live', category: 'live-music',
-        start: '2026-10-22T09:00:00.000Z', venueName: 'Sample Hall', lat: -37.812, lng: 144.965,
+        start: '2026-10-22T09:00:00.000Z', venueName: 'Sample Hall', suburb: null, lat: -37.812, lng: 144.965,
         priceFrom: 45, isFree: false, ticketUrl: 'https://www.ticketmaster.com.au/event/G5vYZ0001', exposure: null,
-        adultsOnly: false,
+        adultsOnly: false, access: null,
     });
+});
+
+test('suburb and access come only from the source, in its own words', () => {
+    const venue = over => ({ name: 'Sample Hall', location: { latitude: '-37.8120', longitude: '144.9650' }, ...over });
+    const listed = normaliseTicketmasterEvent(tm({ _embedded: { venues: [venue({
+        city: { name: ' Richmond ' },
+        accessibleSeatingDetail: '<p>Wheelchair spaces on the main floor.&nbsp;Call the box office to book.</p>',
+    })] } }));
+    assert.equal(listed.suburb, 'Richmond');
+    assert.equal(listed.access, 'Wheelchair spaces on the main floor. Call the box office to book.');
+    const eventWins = normaliseTicketmasterEvent(tm({ accessibility: { info: 'Auslan interpreted show.' },
+        _embedded: { venues: [venue({ accessibleSeatingDetail: 'Lift to level 1.' })] } }));
+    assert.equal(eventWins.access, 'Auslan interpreted show.', "the event's own access words win");
+    for (const blank of [{}, { city: { name: '  ' }, accessibleSeatingDetail: '<br>' }, { city: 'Richmond', accessibleSeatingDetail: 7 }]) {
+        const event = normaliseTicketmasterEvent(tm({ _embedded: { venues: [venue(blank)] } }));
+        assert.equal(event.suburb, null, JSON.stringify(blank));
+        assert.equal(event.access, null, JSON.stringify(blank));
+    }
+});
+
+test('plainSourceText strips markup and cuts long text at a word', () => {
+    assert.equal(plainSourceText('  Step-free <b>entry</b> &amp; lift  '), 'Step-free entry & lift');
+    assert.equal(plainSourceText('one two three four five', 14), 'one two three\u2026');
+    assert.equal(plainSourceText('x'.repeat(30), 10), `${'x'.repeat(9)}\u2026`);
+    assert.equal(plainSourceText('a'.repeat(200)), 'a'.repeat(200), 'exactly the cap is kept whole');
+    for (const empty of [null, undefined, 3, '', '   ', '<p></p>']) assert.equal(plainSourceText(empty), null);
 });
 
 test('falls back to local date and time in the event timezone', () => {
@@ -285,6 +312,48 @@ test('age limits in titles mark an event adults-only', () => {
         assert.equal(normaliseTicketmasterEvent(tm({ name })).adultsOnly, false, name);
 });
 
+test("the source's legal-age flag also marks an event adults-only, and only when true", () => {
+    assert.equal(normaliseTicketmasterEvent(tm({ ageRestrictions: { legalAgeEnforced: true } })).adultsOnly, true);
+    for (const ageRestrictions of [{ legalAgeEnforced: false }, { legalAgeEnforced: 'true' }, {}, null])
+        assert.equal(normaliseTicketmasterEvent(tm({ ageRestrictions })).adultsOnly, false, JSON.stringify(ageRestrictions));
+});
+
+// Two listings of one show at one venue, 7pm (08:00Z on 22 Oct is 7pm AEDT).
+const listing = (id, title, over = {}) => ({ id, source: 'ticketmaster', status: 'approved', title, category: 'comedy',
+    start: '2026-10-22T08:00:00.000Z', lat: -37.8136, lng: 144.9631, priceFrom: 35, isFree: false,
+    ticketUrl: `https://www.ticketmaster.com.au/event/${id}`, adultsOnly: false, ...over });
+
+test('one source: an add-on listing is the same show, a different show at the same venue is not', () => {
+    const show = listing('tm:1', 'Comedy Republic Late Show');
+    assert.equal(isSameEvent(show, listing('tm:2', 'Comedy Republic Late Show - VIP Package')), true);
+    assert.equal(isSameEvent(show, listing('tm:3', 'Comedy Republic Showcase')), false,
+        'two of three words shared is enough across sources, not within one');
+    assert.equal(isSameEvent(show, listing('venue:3', 'Comedy Republic Showcase', { source: 'venue' })), true,
+        'across sources the looser match still applies');
+});
+
+test('add-on listings are recognised by their wording only', () => {
+    for (const title of ['The Murlocs (VIP Upgrade)', 'Platinum tickets', 'Meet & Greet Package', 'Hospitality', 'Show parking', 'Add-on: merch'])
+        assert.equal(isAddOnListing({ title }), true, title);
+    for (const title of ['The Murlocs', 'Vipers live', 'Packaged Goods', null]) assert.equal(isAddOnListing({ title }), false, String(title));
+});
+
+test("dedupe keeps the plain listing and its price, never an add-on's", () => {
+    const vipFirst = dedupeEvents([
+        listing('tm:2', 'The Murlocs (VIP Upgrade)', { priceFrom: 350 }),
+        listing('tm:1', 'The Murlocs', { priceFrom: 59, suburb: 'Melbourne' }),
+    ]);
+    assert.deepEqual(vipFirst.map(e => [e.id, e.priceFrom, e.suburb]), [['tm:1', 59, 'Melbourne']]);
+    const unpriced = dedupeEvents([listing('tm:1', 'The Murlocs', { priceFrom: null, isFree: null }), listing('tm:2', 'The Murlocs VIP', { priceFrom: 350 })]);
+    assert.equal(unpriced[0].id, 'tm:1');
+    assert.equal(unpriced[0].priceFrom, null, "a VIP package's price is not the show's");
+    assert.equal(unpriced[0].isFree, null);
+    const filled = dedupeEvents([listing('tm:1', 'The Murlocs', { priceFrom: null }), listing('tm:2', 'The Murlocs', { priceFrom: 49, access: 'Lift to level 1.' })]);
+    assert.deepEqual([filled[0].priceFrom, filled[0].access], [49, 'Lift to level 1.'], 'a plain twin fills the gaps');
+    const twoShows = dedupeEvents([listing('tm:1', 'Comedy Republic Late Show'), listing('tm:3', 'Comedy Republic Showcase')]);
+    assert.deepEqual(twoShows.map(e => e.id).sort(), ['tm:1', 'tm:3']);
+});
+
 test('fetchEventsTonight calls the function with tonight\'s window and normalises the reply', async () => {
     const calls = [];
     const fetchImpl = async (url, init) => {
@@ -301,6 +370,15 @@ test('fetchEventsTonight calls the function with tonight\'s window and normalise
     assert.deepEqual(Object.fromEntries(url.searchParams), { lat: '-37.8136', lng: '144.9631', radius: '3',
         start: '2026-10-22T03:00:00Z', end: '2026-10-22T18:00:00Z' });
     assert.equal(calls[0].init.headers.Authorization, 'Bearer anon');
+});
+
+test('fetchEventsTonight asks for the wider radius when chosen', async () => {
+    let asked;
+    const fetchImpl = async url => { asked = new URL(url); return { ok: true, status: 200, json: async () => ({ _embedded: { events: [] } }) }; };
+    const result = await fetchEventsTonight({ supabaseUrl: 'https://x.supabase.co', anonKey: 'anon', origin: CBD, radiusKm: 10,
+        now: new Date('2026-10-22T03:00:00Z'), fetchImpl });
+    assert.equal(result.ok, true);
+    assert.equal(asked.searchParams.get('radius'), '10');
 });
 
 test('fetchEventsTonight reports errors without throwing', async () => {

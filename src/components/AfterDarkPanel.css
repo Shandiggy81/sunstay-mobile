@@ -74,9 +74,13 @@
 .ss-after-dark-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; }
 .ss-after-dark-event, .ss-after-dark-skeleton { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 16px var(--after-dark-gutter); border-bottom: 1px solid var(--ad-border); }
 .ss-after-dark-time { color: var(--ad-text); font-size: var(--text-section); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
+.ss-after-dark-event-list--long-times .ss-after-dark-event { grid-template-columns: 76px minmax(0, 1fr); }
 .ss-after-dark-event-content, .ss-after-dark-forecast { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .ss-after-dark-category, .ss-after-dark-pairing { display: flex; align-items: center; gap: 6px; }
-.ss-after-dark-category, .ss-after-dark-forecast, .ss-after-dark-pairing, .ss-after-dark-event-facts { color: var(--ad-secondary); font-size: var(--text-secondary); font-weight: 600; line-height: 1.5; }
+.ss-after-dark-category, .ss-after-dark-forecast, .ss-after-dark-pairing, .ss-after-dark-access, .ss-after-dark-event-facts { color: var(--ad-secondary); font-size: var(--text-secondary); font-weight: 600; line-height: 1.5; }
+.ss-after-dark-access { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.ss-after-dark-access img { margin-top: 1px; }
+.ss-after-dark-access strong { color: var(--ad-text); font-weight: 700; }
 .ss-after-dark-event h3 { margin: 0; color: var(--ad-text); font-size: var(--text-section); font-weight: 800; line-height: 1.25; }
 .ss-after-dark-forecast p { margin: 0; }
 .ss-after-dark-forecast .ss-after-dark-advice { color: var(--ad-text); font-weight: 700; }
@@ -93,6 +97,24 @@
 .ss-after-dark-categories button { touch-action: pan-x; }
 .ss-after-dark-state { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px 12px; text-align: center; }
 .ss-after-dark-state p { max-width: 240px; margin: 0; color: var(--ad-text); font-size: var(--text-body); font-weight: 700; line-height: 1.5; }
+.ss-after-dark-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px var(--after-dark-gutter) 0; }
+.ss-after-dark-reach-label { margin-right: 4px; color: var(--ad-secondary); font-size: var(--text-secondary); font-weight: 700; }
+.ss-after-dark-reach button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--radius-pill);
+  background: var(--ad-card);
+  color: var(--ad-text);
+  font-size: var(--text-secondary);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ss-after-dark-reach button[aria-pressed=true] { color: var(--ad-on-volt); background: var(--ad-volt); border-color: var(--ad-volt); }
 .ss-after-dark-source { margin: 0; padding: 16px var(--after-dark-gutter) calc(16px + env(safe-area-inset-bottom, 0px)); color: var(--ad-secondary); font-size: var(--text-caption); font-weight: 600; line-height: 1.5; }
 .ss-after-dark-skeleton { animation: ss-after-dark-pulse 1.5s ease-in-out infinite; }
 .ss-after-dark-skeleton span { display: block; height: 12px; width: 65%; border-radius: var(--radius-control); background: var(--ad-border); }
