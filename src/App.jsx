@@ -29,6 +29,7 @@ import AfterDarkPanel from './components/AfterDarkPanel.jsx';
 import ScoreRing from './components/common/ScoreRing.jsx';
 import HomeSheetMode from './components/HomeSheetMode.jsx';
 import HomeSheetSummary, { HomeDiscoveryInfo } from './components/HomeSheetSummary.jsx';
+import HomeDemoLinks from './components/HomeDemoLinks.jsx';
 import { mapCaptionProvenance } from './utils/microclimateProvenance.js';
 import { homeMapCovered, showHomeSunny } from './utils/homeChrome.js';
 import { weatherLayerKey } from './utils/weatherLayerKey.js';
@@ -1475,6 +1476,7 @@ const AppContent = () => {
                     {/* LEFT: Venue List — desktop sidebar at lg (1024px) only */}
                     <aside className={`ss-sidebar ${homeMode === 'after-dark' ? 'ss-sidebar--after-dark' : ''} hidden h-full w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:flex lg:w-96`}>
                         <HomeSheetMode mode={homeMode} onChange={handleHomeMode} />
+                        <HomeDemoLinks />
                         {homeMode === 'after-dark' ? (!isMobile && afterDarkPanel) : <>
                         {experienceFinder}
                         <div className="px-3 pt-2"><PropertyFilterPills activeFilters={activeFilters} onToggle={handleFilterToggle} /></div>
@@ -1734,6 +1736,7 @@ const AppContent = () => {
                         {areaBounds && homeMode === 'sun' ? showAllChip() : null}
                         {homeMode === 'sun' && ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
                         {homeMode === 'after-dark' ? <p className="ss-home-night-source">Events within 3 km · Events from Ticketmaster</p> : discoveryInfo}
+                        <HomeDemoLinks />
                     </motion.div>
                     </div>
                 )}
@@ -1772,6 +1775,7 @@ const AppContent = () => {
                                         {ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
                                         {isRefreshing ? <p className="ss-venue-refresh-status">Updating…</p> : refreshFailureVisible(refreshStatus) ? <p className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</p> : null}
                                     </>}
+                                    <HomeDemoLinks className="ss-home-demo-links--head" />
                                 </div>
                                 {homeMode === 'after-dark' ? afterDarkPanel : <>
                                 <div className="ss-home-list-chips" onPointerDownCapture={e => e.stopPropagation()}>

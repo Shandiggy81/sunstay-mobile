@@ -38,3 +38,26 @@
 .ss-book-preview__booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 @media(max-width:620px) { .ss-book-preview__grid { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:365px) { .ss-book-preview__tabs button { flex-direction: column; } }
+.ss-book-preview__step { margin: 0 0 6px; }
+.ss-book-preview__list-heading .ss-book-preview__kicker { margin-bottom: 2px; }
+.ss-book-preview__compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.ss-book-preview__compare li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: white; border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); }
+.ss-book-preview__compare li > img { flex: none; }
+.ss-book-preview__compare li > div { display: grid; min-width: 0; gap: 1px; font-size: 13px; color: #475569; }
+.ss-book-preview__compare strong { font-size: 15px; color: var(--color-ink); }
+.ss-book-preview__compare .ss-book-preview__compare-sun, .ss-book-preview__seat-sun { color: var(--color-gold-text); font-weight: 800; }
+.ss-book-preview__inputs { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--color-warm-rule); color: #475569; font-size: 12px; line-height: 1.45; }
+.ss-book-preview__inputs strong { color: var(--color-ink); }
+.ss-book-preview__inputs ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
+.ss-book-preview__seats { margin: 8px 0 0; padding: 0; list-style: none; }
+.ss-book-preview__seats > li { padding: 10px 0; border-top: 1px solid var(--color-warm-rule); }
+.ss-book-preview__seat-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
+.ss-book-preview__seat-head span { color: #475569; font-size: 13px; }
+.ss-book-preview__seat-graph { height: 40px; margin-top: 6px; overflow: hidden; border-radius: var(--radius-control); }
+.ss-book-preview__seat-axis { display: flex; justify-content: space-between; margin: 2px 0 4px; color: #475569; font-size: 12px; font-weight: 700; }
+.ss-book-preview__seat-sun { margin-top: 2px; font-size: 14px; }
+.ss-book-preview__wind { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 13px; }
+.ss-book-preview__wind > img { flex: none; margin-top: 1px; }
+.ss-book-preview__wind small, .ss-book-preview__booking dd small { color: #475569; font-size: 12px; }
+.ss-book-preview__booking dd small { display: block; }
+@media(max-width:620px) { .ss-book-preview__compare { grid-template-columns: minmax(0,1fr); } }

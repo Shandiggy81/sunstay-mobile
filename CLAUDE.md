@@ -41,6 +41,10 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
 
 ## Entry points and data flow
 - `index.html` → `src/main.jsx`: Sentry init → `watchSessionCrashes` → `<App/>` in `StrictMode`.
+- `/?bookingPreview=1&kind=hotel|stay|property` renders `src/components/BookingPreview.jsx` in place of App (a full
+  page load, so the map never loads). It is a demo of fictional listings (`src/data/bookingDemoListings.js`, helpers in
+  `src/utils/bookingDemo.js`): no live inventory, booking, payment or network request. The home sheet's "Stays" and
+  "Properties" doors (`HomeDemoLinks.jsx`) open it; keep it labelled Demo and apart from live venues and stays.
 - `src/App.jsx`: `WeatherProvider` > `MicroclimateProvider` > `AppErrorBoundary` > `AppContent`,
   with `NetworkErrorModal` alongside. No router; panels and sheets are toggled with React state.
   `FilterSheet`, `OwnerDashboard`, `HotelSunReport` and `VenueMap` are loaded with `React.lazy`.
