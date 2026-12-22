@@ -109,9 +109,11 @@ The main SunStay app has no user authentication. The separate sunstay-admin app 
   `npm test` enforces this (`src/utils/migrationGrants.test.js`): it replays `supabase/migrations/` and fails on
   a public SECURITY DEFINER function anon or authenticated can still execute, a table without RLS, or an
   owner-rights view. Fix the migration; don't add to its allow list without the owner's approval.
-- `OwnerDashboard.jsx` is reachable from the venue card ("Manage this partner venue" in
-  `VenueCardActions.jsx`) without sign-in. It is a device-local preview: production has no UPDATE
-  policy on `venues` for anon or authenticated, so it makes no Supabase writes and says so.
+- `OwnerDashboard.jsx` is reachable from the venue card (the "Run {venue}?" button in `VibeSection`,
+  `VenueCardSections.jsx`) without sign-in. It is a device-local preview: production has no UPDATE
+  policy on `venues` for anon or authenticated, so it makes no Supabase writes and says so. Its timed
+  area updates (`useVenueFeatures`), areas, menu and hotel room confirmations stay on the phone and
+  say so on the card; what a publishing backend needs is in `docs/agents/partner-publishing.md`.
 - Edge Function `supabase/functions/chat-sunny` calls Gemini with a server-side `GEMINI_API_KEY`
   secret. `supabase/config.toml` sets `verify_jwt = true`; the client sends the user token or the anon key.
   Before calling Gemini it takes a slot from a daily cap (`dailyCap.js`: 500 asks per Melbourne day in
