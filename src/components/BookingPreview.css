@@ -38,3 +38,47 @@
 .ss-book-preview__booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 @media(max-width:620px) { .ss-book-preview__grid { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:365px) { .ss-book-preview__tabs button { flex-direction: column; } }
+.ss-book-preview__step { margin: 0 0 6px; }
+.ss-book-preview__list-heading .ss-book-preview__kicker { margin-bottom: 2px; }
+.ss-book-preview__compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.ss-book-preview__compare li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: white; border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); }
+.ss-book-preview__compare li > img { flex: none; }
+.ss-book-preview__compare li > div { display: grid; min-width: 0; gap: 1px; font-size: 13px; color: #475569; }
+.ss-book-preview__compare strong { font-size: 15px; color: var(--color-ink); }
+.ss-book-preview__compare .ss-book-preview__compare-sun, .ss-book-preview__seat-sun { color: var(--color-gold-text); font-weight: 800; }
+.ss-book-preview__inputs { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--color-warm-rule); color: #475569; font-size: 12px; line-height: 1.45; }
+.ss-book-preview__inputs strong { color: var(--color-ink); }
+.ss-book-preview__inputs ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
+.ss-book-preview__seats { margin: 8px 0 0; padding: 0; list-style: none; }
+.ss-book-preview__seats > li { padding: 10px 0; border-top: 1px solid var(--color-warm-rule); }
+.ss-book-preview__seat-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
+.ss-book-preview__seat-head span { color: #475569; font-size: 13px; }
+.ss-book-preview__seat-graph { height: 40px; margin-top: 6px; overflow: hidden; border-radius: var(--radius-control); }
+.ss-book-preview__seat-axis { display: flex; justify-content: space-between; margin: 2px 0 4px; color: #475569; font-size: 12px; font-weight: 700; }
+.ss-book-preview__seat-sun { margin-top: 2px; font-size: 14px; }
+.ss-book-preview__exposure { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 13px; }
+.ss-book-preview__exposure > img { flex: none; margin-top: 1px; }
+.ss-book-preview__exposure small, .ss-book-preview__booking dd small { color: #475569; font-size: 12px; }
+.ss-book-preview__booking dd small { display: block; }
+@media(max-width:620px) { .ss-book-preview__compare { grid-template-columns: minmax(0,1fr); } }
+
+/* The chosen date's evidence: clear-day model, forecast and typical climate, each in its own labelled row. */
+.ss-book-preview__weather { margin: -8px 0 20px; padding: 12px 14px; background: white; border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); }
+.ss-book-preview .ss-book-preview__weather h2 { font-size: 16px; line-height: 1.35; }
+.ss-book-preview__weather dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px 14px; margin: 8px 0 0; }
+.ss-book-preview__weather dt { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
+.ss-book-preview__weather dt > img { flex: none; }
+.ss-book-preview__weather dd { margin: 2px 0 0 36px; font-size: 14px; }
+.ss-book-preview__weather dd small { display: block; color: #475569; font-size: 12px; }
+.ss-book-preview__weather a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-gold-text); font-weight: 700; text-decoration: underline; }
+@media(max-width:720px) { .ss-book-preview__weather dl { grid-template-columns: minmax(0,1fr); } }
+/* Who stands behind a stay's outdoor area: amber when the hotel confirmed it, slate for a model. */
+/* Two classes: `.ss-book-preview p { margin: 0 }` would otherwise win. */
+.ss-book-preview .ss-book-preview__evidence { margin: 0 0 10px; color: #475569; font-size: 13px; }
+.ss-book-preview__evidence strong { display: inline-block; padding: 1px 8px; border: 1px solid #e2e8f0; border-radius: var(--radius-pill); background: #f8fafc; color: #334155; font-size: 12px; }
+.ss-book-preview__evidence[data-level=confirmed] strong { border-color: #e9c46a; background: #fff3d1; color: #6b4300; }
+.ss-book-preview__evidence-note { display: block; margin-top: 3px; }
+.ss-book-preview__date { white-space: nowrap; }
+.ss-book-preview .ss-book-preview__view { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 10px; color: #475569; font-size: 13px; }
+.ss-book-preview__view > img { flex: none; }
+.ss-book-preview__view strong { color: var(--color-ink); }

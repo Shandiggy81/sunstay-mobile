@@ -10,7 +10,7 @@ import { hotelSunReportUrl, reportDateKey } from '../utils/hotelSunReportRoute.j
 import { bestSideRows, sideRows, sidesSubtitle, defaultOpenSideId, sunniestMonthsText, seasonTable, sharedEvidence, reportTrustText, reportWords } from '../utils/sunReportLayout.js';
 import { formatHours, yearSunChart } from '../utils/yearSunChart.js';
 import { useWeather } from '../context/WeatherContext.jsx';
-import { hasCentralMelbourneOutlook, MELBOURNE_CLIMATE_URL, stayDateWeather } from '../utils/stayDateWeather.js';
+import { hasCentralMelbourneOutlook, MELBOURNE_CLIMATE_URL, stayDateWeather, stayForecastText, typicalMonthLabel } from '../utils/stayDateWeather.js';
 import { weatherClayIcon } from '../utils/weatherClayIcon.js';
 import '../styles/hotel-sun-report.css';
 
@@ -119,17 +119,10 @@ function RoomReport({ room, side, selected, year, sharedMax, initiallyOpen, show
   );
 }
 
-const outlookMessage = {
-  loading: 'Checking the local forecast…',
-  past: 'No live forecast is shown for past dates.',
-  future: 'Too early for a forecast for this date. You can still compare clear-day sun below.',
-  unavailable: 'No local forecast is available for this date right now.',
-  unsupported: 'No local weather forecast for this hotel yet.',
-};
-
 function ReportOutlook({ venue, date, today, onChange, labelId }) {
   const { weather, loading, unavailable } = useWeather();
   const forecast = stayDateWeather({ venue, date, today, weather, loading, unavailable });
+  const words = stayForecastText(forecast);
   return (
     <section className="ss-sun-report__outlook" aria-label="Plan your stay">
       <div className="ss-sun-report__outlook-head ss-sun-report__screen-only">
@@ -147,17 +140,16 @@ function ReportOutlook({ venue, date, today, onChange, labelId }) {
         <ClayIcon name={forecast.status === 'forecast' ? weatherClayIcon(forecast.condition) : 'sun-cloud'} size={32} />
         <div>
           <h2>Local forecast</h2>
-          {forecast.status === 'forecast' ? <>
-            <p>{forecast.condition} · {forecast.min}–{forecast.max}°C</p>
-            <p className="ss-sun-report__section-subtitle">Central Melbourne, whole day. Not a balcony forecast.</p>
-          </> : <p>{outlookMessage[forecast.status]}</p>}
+          <p>{words.text}</p>
+          {words.detail && <p className="ss-sun-report__section-subtitle">{words.detail}</p>}
         </div>
       </div>
       {hasCentralMelbourneOutlook(venue) && <div className="ss-sun-report__outlook-row">
         <ClayIcon name="sun-calendar" size={32} />
         <div>
-          <h2>Typical weather</h2>
+          <h2>{typicalMonthLabel(date ?? today)}</h2>
           <a href={MELBOURNE_CLIMATE_URL} target="_blank" rel="noopener noreferrer">Melbourne monthly climate averages (Bureau of Meteorology)</a>
+          <p className="ss-sun-report__section-subtitle">Long-term averages, not a forecast.</p>
         </div>
       </div>}
     </section>

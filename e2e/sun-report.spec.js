@@ -177,6 +177,13 @@ test('date picker changes the clear-day report without inventing a forecast', as
   const forecast = report.getByRole('status').filter({ hasText: 'Local forecast' });
   await expect(forecast).toContainText('Clear · 15–24°C');
   await expect(report.getByRole('link', { name: /Melbourne monthly climate averages/ })).toBeVisible();
+  await expect(report.getByRole('heading', { name: 'Typical weather in October' })).toBeVisible();
+  // Four days out a forecast exists but isn't loaded: that isn't "too early".
+  await date.fill('2026-10-23');
+  await expect(forecast).toContainText('No forecast shown yet');
+  await expect(forecast).not.toContainText('Too early');
+  await report.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(forecast).toContainText('Clear · 15–24°C');
 
   const original = await report.locator('.ss-sun-report__side-times').first().innerText();
   await date.fill('2027-07-15');
