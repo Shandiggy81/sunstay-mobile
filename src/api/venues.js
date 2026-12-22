@@ -46,19 +46,31 @@ export function createVenueLoader(client) {
         }
     }
 
+    async function fetchDetails(key) {
+        // Only omit roomTypes if a concurrent room lookup actually succeeded.
+        // Otherwise the single-card request can recover the missing profile.
+        let cachedRooms = rooms.get(key);
+        let roomTypes;
+        if (cachedRooms) {
+            try { roomTypes = await cachedRooms; }
+            catch { cachedRooms = null; }
+        }
+        const query = client.from('venues').select(cachedRooms ? DETAILS : DETAILS + ',roomTypes')
+            .eq('id', key).maybeSingle();
+        const row = await read(query);
+        if (row?.id == null || String(row.id) !== key) throw new Error('Venue not found');
+        const normalized = normalizeVenueRow(row);
+        if (!cachedRooms) {
+            roomTypes = normalized.roomTypes;
+            rooms.set(key, Promise.resolve(roomTypes));
+        }
+        return { ...row, roomTypes, happyHour: normalized.happyHour };
+    }
+
     function loadDetails(id) {
         const key = String(id);
         if (!details.has(key)) {
-            const cachedRooms = rooms.get(key);
-            const query = client.from('venues').select(cachedRooms ? DETAILS : DETAILS + ',roomTypes')
-                .eq('id', key).maybeSingle();
-            const request = read(query).then(async row => {
-                if (row?.id == null || String(row.id) !== key) throw new Error('Venue not found');
-                const normalized = normalizeVenueRow(row);
-                const roomTypes = cachedRooms ? await cachedRooms : normalized.roomTypes;
-                rooms.set(key, Promise.resolve(roomTypes));
-                return { ...row, roomTypes, happyHour: normalized.happyHour };
-            }).catch(error => {
+            const request = fetchDetails(key).catch(error => {
                 details.delete(key);
                 throw error;
             });
@@ -86,9 +98,12 @@ export function createVenueLoader(client) {
                 }));
             }
         }
-        return new Map(await Promise.all(keys.map(async key => [
+        // A missing row or failed page must not discard other hotels' estimates.
+        // A fulfilled empty profile still belongs in the map; only failures retry.
+        const results = await Promise.allSettled(keys.map(async key => [
             key, rooms.has(key) ? await rooms.get(key) : (await details.get(key)).roomTypes,
-        ])));
+        ]));
+        return new Map(results.filter(result => result.status === 'fulfilled').map(result => result.value));
     }
 
     return { loadDetails, loadRooms };

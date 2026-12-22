@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { weather, NOW } from './fixtures/weather.js';
 import { FAKE_SUPABASE_URL } from './fixtures/supabase.js';
 
-async function boot(page, baseURL, { unavailable = false, delayedVenues = false, venues = null } = {}) {
+async function boot(page, baseURL, { unavailable = false, delayedVenues = false, venues = null, roomReply } = {}) {
     const errors = [];
     let venueRequest;
     page.on('pageerror', error => errors.push(error.message));
@@ -20,6 +20,7 @@ async function boot(page, baseURL, { unavailable = false, delayedVenues = false,
         }
         if (url.origin === FAKE_SUPABASE_URL && venues && url.pathname.endsWith('/venues')) {
             const id = url.searchParams.get('id');
+            if (roomReply && id?.startsWith('in.')) return roomReply(route, id);
             const rows = id?.startsWith('eq.') ? venues.filter(v => id === 'eq.' + v.id)
                 : id ? venues.map(({ id, roomTypes }) => ({ id, roomTypes }))
                 : venues.map(({ roomTypes, ...brief }) => brief);
@@ -140,6 +141,48 @@ test('future room sun uses the selected date and marks geometry as potential sun
     const screenshot = testInfo.outputPath('future-room-sun-390.png');
     await page.screenshot({ path: screenshot });
     await testInfo.attach('Selected-date room sun at 390×844', { path: screenshot, contentType: 'image/png' });
+    expect(errors).toEqual([]);
+});
+
+test('Stays keeps the list and successful estimates during failed and partial room lookups', async ({ page, baseURL }) => {
+    const venues = ['east', 'west'].map(id => ({ ...PROPERTY_FIXTURES[1], id, venueName: 'Hotel ' + id }));
+    const requests = [];
+    const { errors } = await boot(page, baseURL, {
+        venues,
+        roomReply: (route, id) => { requests.push({ route, id }); },
+    });
+    await expect(page.locator('#home-list-context')).toContainText('Venue listings');
+    await list(page).getByRole('button', { name: 'Stays', exact: true }).tap();
+    const east = rows(page).filter({ hasText: 'Hotel east' });
+    const west = rows(page).filter({ hasText: 'Hotel west' });
+    const retry = list(page).getByRole('button', { name: 'Retry estimates' });
+    const checkCount = async () => {
+        await expect(list(page).locator('.ss-mobile-sheet-head')).toContainText('2 venues');
+        await expect(rows(page)).toHaveCount(2);
+    };
+    await expect.poll(() => requests.length).toBe(1);
+    await checkCount();
+    await expect(east).toHaveAccessibleName(/Loading sun estimate/);
+    await requests[0].route.fulfill({ status: 503, json: { message: 'offline' } });
+    await expect(east).toHaveAccessibleName(/Sun estimate unavailable/);
+    await expect(west).toHaveAccessibleName(/Sun estimate unavailable/);
+    await checkCount();
+
+    await retry.tap();
+    await expect.poll(() => requests.length).toBe(2);
+    const profile = id => ({ id, roomTypes: [{ id: 'side', name: 'East room', orientation: 'E' }] });
+    await requests[1].route.fulfill({ json: [profile('east')] });
+    await expect(east).toHaveAccessibleName(/Morning /);
+    await expect(west).toHaveAccessibleName(/Sun estimate unavailable/);
+    await checkCount();
+    await retry.tap();
+    await expect.poll(() => requests.length).toBe(3);
+    expect(requests[2].id).toBe('in.(west)');
+    await expect(east).toHaveAccessibleName(/Morning /);
+    await requests[2].route.fulfill({ json: [profile('west')] });
+    await expect(west).toHaveAccessibleName(/Morning /);
+    await expect(retry).toHaveCount(0);
+    await checkCount();
     expect(errors).toEqual([]);
 });
 

@@ -117,10 +117,36 @@ test('room-only batches deduplicate ids, cache empty profiles and never replace 
     assert.ok(!client.calls[2].fields.includes('roomTypes'));
 });
 
-test('a failed room batch can retry without downloading successful profiles again', async () => {
+test('a partial reply keeps successful profiles and retries only missing ids', async () => {
     const client = fixture(({ ids }, n) => ({ data: (n === 1 ? ids.slice(1) : ids).map(id => ({ id, roomTypes: [] })) }));
     const loader = createVenueLoader(client);
-    await assert.rejects(loader.loadRooms(['a', 'b']), /not found/);
+    assert.deepEqual(await loader.loadRooms(['a', 'b']), new Map([['b', []]]));
     assert.equal((await loader.loadRooms(['a', 'b'])).size, 2);
     assert.deepEqual(client.calls[1].ids, ['a']);
+});
+
+test('a failed room page does not discard another page or poison the retry cache', async () => {
+    const client = fixture(({ ids }, n) => n === 1 ? { error: new Error('offline') }
+        : { data: ids.map(id => ({ id, roomTypes: [{ orientation: 'E' }] })) });
+    const loader = createVenueLoader(client);
+    const keys = Array.from({ length: 101 }, (_, i) => String(i));
+    const result = await loader.loadRooms(keys);
+    assert.deepEqual([...result.keys()], ['100']);
+    assert.equal(result.get('100')[0].orientation, 'E');
+    assert.equal((await loader.loadRooms(keys)).size, 101);
+    assert.deepEqual(client.calls[2].ids, keys.slice(0, 100));
+});
+
+test('a card opened during a failed batch recovers its own profile', async () => {
+    const client = fixture(({ id }) => id
+        ? { data: { id, roomTypes: [{ orientation: 'N' }], access_lift: true } }
+        : { error: new Error('offline') });
+    const loader = createVenueLoader(client);
+    const batch = loader.loadRooms(['one', 'two']);
+    const detail = loader.loadDetails('one');
+    assert.equal((await batch).size, 0);
+    assert.equal((await detail).access_lift, true);
+    assert.ok(client.calls[1].fields.includes('roomTypes'));
+    assert.equal((await loader.loadRooms(['one'])).get('one')[0].orientation, 'N');
+    assert.equal(client.calls.length, 2);
 });

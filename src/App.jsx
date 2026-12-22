@@ -910,7 +910,7 @@ const AppContent = () => {
             if (!matchesPropertyTypeFilters(venue, typeFilters)) return false;
             if (!matchesFoodTypeFilters(venue, foodFilters)) return false;
 
-            if (intentFilters.length > 0) {
+            if (intentFilters.length > 0 && !venue.roomStatus) {
                 const rooms = venue.roomTypes || [];
                 const hasRoomMatch = rooms.some(room => intentFilters.some(intentId => {
                     if (intentId === 'sun-morning')   return room.sunProfile?.useCase === 'Morning coffee' && (room.hasBalcony || room.hasOutdoorArea);
@@ -989,7 +989,15 @@ const AppContent = () => {
         ? quickStayDate(stayDate, new Date(homeNow), selectedVenue.timeZone ?? selectedVenue.timezone ?? DEFAULT_TIME_ZONE)
         : null;
     const comparisonVenues = useMemo(() => rankedStays.filter(v => comparedIds.includes(v.id)), [rankedStays, comparedIds]);
-    const stayPicker = staysActive ? <StaySunPicker moment={stayMoment} date={stayDate} onMoment={setStayMoment} onDate={setStayDate} compareCount={comparisonVenues.length} onCompare={event => { compareTriggerRef.current = event.currentTarget; setCompareOpen(true); }} /> : null;
+    const stayPicker = <>
+        {staysActive && <StaySunPicker moment={stayMoment} date={stayDate} onMoment={setStayMoment} onDate={setStayDate} compareCount={comparisonVenues.length} onCompare={event => { compareTriggerRef.current = event.currentTarget; setCompareOpen(true); }} />}
+        {stayRooms.incomplete && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-3 text-caption">
+            <span>Some sun estimates are unavailable.</span>
+            <button type="button" className="min-h-11 shrink-0 underline" disabled={stayRooms.loading} onClick={stayRooms.retry}>
+                {stayRooms.loading ? 'Retrying…' : 'Retry estimates'}
+            </button>
+        </div>}
+    </>;
     // Wet, cold or windy right now: venues with declared warmth or shelter lead,
     // sun order within each tier. Fine weather, Stays and an explicit Sunny
     // filter keep the pure sun order.
@@ -1014,8 +1022,8 @@ const AppContent = () => {
         setVisibleVenueCount(INITIAL_VISIBLE_VENUES);
     }
     const renderedVenues = useMemo(
-        () => stayRooms.loading || stayRooms.error ? [] : sortedVenues.slice(0, visibleVenueCount),
-        [sortedVenues, visibleVenueCount, stayRooms.loading, stayRooms.error],
+        () => sortedVenues.slice(0, visibleVenueCount),
+        [sortedVenues, visibleVenueCount],
     );
     const hasMoreVenues = visibleVenueCount < sortedVenues.length;
     const handleLoadMoreVenues = useCallback(() => {
@@ -1089,11 +1097,7 @@ const AppContent = () => {
         [wantedSunMoments, activeFilters, weather],
     );
     const emptyCopy = momentEmpty ?? homesEmpty;
-    const listEmptyState = stayRooms.loading ? (
-        <p role="status" className="p-4 text-secondary">Loading room sun estimates…</p>
-    ) : stayRooms.error ? (
-        <p role="alert" className="p-4 text-secondary">Room sun estimates unavailable. <button type="button" className="min-h-11 underline" onClick={stayRooms.retry}>Try again</button></p>
-    ) : areaEmpty ? (
+    const listEmptyState = areaEmpty ? (
         <EmptyVenueState
             announce
             onClearFilters={handleShowAllAreas}

@@ -19,9 +19,10 @@ function useLookup(loader, key, method) {
         loader[method](key).then(data => finish(data, null), error => finish(null, error));
         return () => { current = false; };
     }, [loader, enabled, key, method, attempt]);
-    const match = enabled && result?.loader === loader && result.key === key && result.attempt === attempt;
+    const sameLookup = enabled && result?.loader === loader && result.key === key;
+    const match = sameLookup && result.attempt === attempt;
     return {
-        data: match ? result.data : null,
+        data: sameLookup ? result.data : null,
         loading: Boolean(enabled && !match),
         error: match ? result.error : null,
         retry: () => setAttempt(n => n + 1),
@@ -50,9 +51,12 @@ export function useStayRooms(loader, venues, filters) {
         return candidates.length ? candidates.map(v => v.id) : null;
     }, [loader, venues, intent, stays]);
     const { data, ...state } = useLookup(loader, ids, 'loadRooms');
-    const rows = useMemo(() => !data ? venues : venues.map(venue => {
+    const rows = useMemo(() => !ids ? venues : venues.map(venue => {
         const id = String(venue.id);
-        return data.has(id) ? { ...venue, roomTypes: data.get(id) } : venue;
-    }), [venues, data]);
-    return { rows, ...state };
+        if (data?.has(id)) return { ...venue, roomTypes: data.get(id) };
+        if (!isStayVenue(venue) && !(intent && venue.roomFacing)) return venue;
+        return { ...venue, roomStatus: state.loading ? 'loading' : 'unavailable' };
+    }), [venues, ids, intent, data, state.loading]);
+    const incomplete = Boolean(state.error || (ids && data && data.size < ids.length));
+    return { rows, incomplete, ...state };
 }
