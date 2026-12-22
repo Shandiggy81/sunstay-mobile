@@ -34,7 +34,7 @@ import { homeMapCovered, showHomeSunny } from './utils/homeChrome.js';
 import { weatherLayerKey } from './utils/weatherLayerKey.js';
 import WeatherMapKey from './components/WeatherMapKey.jsx';
 import { useAfterDarkEvents } from './hooks/useAfterDarkEvents.js';
-import { afterDarkOrigin, resolveAfterDarkMode } from './utils/afterDarkHome.js';
+import { AFTER_DARK_SCOPES, afterDarkOrigin, afterDarkScope, resolveAfterDarkMode } from './utils/afterDarkHome.js';
 import MapVenuePreview from './components/MapVenuePreview';
 import { isPreviewMapDrag } from './utils/mapVenuePreview';
 import VenueCard from './components/VenueCard';
@@ -811,6 +811,8 @@ const AppContent = () => {
     })), [weather, homeNow]);
     const homeMode = resolveAfterDarkMode(homeModeChoice, homeIsNight);
     const eventOrigin = useMemo(() => afterDarkOrigin(eventCamera, locatedPoint), [eventCamera, locatedPoint]);
+    // How far tonight's list reaches: Nearby on every load, Wider Melbourne only once chosen.
+    const [afterDarkReach, setAfterDarkReach] = useState('nearby');
     const rememberHomeMode = (mode) => {
         setHomeModeChoice(mode);
         try { sessionStorage.setItem('ss-home-sheet-mode', mode); } catch { /* Session choice still works in memory. */ }
@@ -1422,12 +1424,13 @@ const AppContent = () => {
     const afterDark = useAfterDarkEvents({
         open: homeMode === 'after-dark' && !venueCardOpen && !mobileFilterOpen && reportId === null && (!isMobile || sheetExpanded),
         origin: eventOrigin,
+        radiusKm: AFTER_DARK_SCOPES[afterDarkReach].radiusKm,
         // Same public client configuration used by postChatSunny.
         supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
         anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
     });
     const afterDarkPanel = <AfterDarkPanel origin={eventOrigin} venues={venues} weather={weather} state={afterDark}
-        onRetry={afterDark.retry} onCosy={() => { rememberHomeMode('sun'); handleExperienceSelect('cozy'); }}
+        scope={afterDarkReach} onScope={choice => setAfterDarkReach(afterDarkScope(choice))} onRetry={afterDark.retry} onCosy={() => { rememberHomeMode('sun'); handleExperienceSelect('cozy'); }}
         onLocate={handleLocateMe} locating={isLocating} locateHint={locateHint} />;
 
     return (

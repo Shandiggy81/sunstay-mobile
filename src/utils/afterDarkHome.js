@@ -1,4 +1,4 @@
-import { dedupeEvents, distanceMetres, eventsTonight, showtimeWeather } from './afterDarkEvents.js';
+import { dedupeEvents, distanceMetres, eventsTonight, showtimeWeather, tonightWindow } from './afterDarkEvents.js';
 import { parseVenueDateTime, venueTimeParts } from './venueTime.js';
 import { MAX_BOUNDS } from '../config/mapBounds.js';
 
@@ -6,6 +6,67 @@ const MELBOURNE = 'Australia/Melbourne';
 export const AFTER_DARK_DEFAULT_ORIGIN = Object.freeze({ lat: -37.8183, lng: 144.9671 });
 export const AFTER_DARK_MIN_CAMERA_ZOOM = 14;
 export const AFTER_DARK_LOCATION_RADIUS_METRES = 150;
+
+/**
+ * How far tonight's list reaches. Nearby is the default; Wider Melbourne is
+ * opt-in, and its 10 km is the events-tonight function's own cap
+ * (MAX_RADIUS_KM), so it needs no backend change.
+ */
+export const AFTER_DARK_SCOPES = Object.freeze({
+    nearby: Object.freeze({ radiusKm: 3, label: 'Nearby' }),
+    wider: Object.freeze({ radiusKm: 10, label: 'Wider Melbourne' }),
+});
+
+/** A known scope key, or Nearby. */
+export function afterDarkScope(choice) {
+    return Object.hasOwn(AFTER_DARK_SCOPES, choice) ? choice : 'nearby';
+}
+
+const ORIGIN_PLACES = { default: 'Flinders St Station', map: 'the map centre', location: 'your location' };
+
+/** Nearby keeps the origin's walk-times line; Wider Melbourne says how far it reaches: "Within 10 km of Flinders St Station". */
+export function afterDarkOriginLine(origin, scope = 'nearby') {
+    if (afterDarkScope(scope) === 'nearby') return origin?.label ?? '';
+    return `Within ${AFTER_DARK_SCOPES.wider.radiusKm} km of ${ORIGIN_PLACES[origin?.kind] ?? ORIGIN_PLACES.default}`;
+}
+
+/** "12 min walk" up to half an hour on foot, then "4.2 km away"; null without a distance. */
+export function afterDarkDistanceLabel(event) {
+    if (Number.isFinite(event?.walkMinutes) && event.walkMinutes <= 30) return `${event.walkMinutes}\u00a0min walk`;
+    if (Number.isFinite(event?.distanceMetres)) return `${(event.distanceMetres / 1000).toFixed(1)}\u00a0km away`;
+    return null;
+}
+
+/** "Corner Hotel, Richmond": the suburb only when the source gave one the venue's name doesn't already say. */
+export function afterDarkPlaceLine(event) {
+    const venue = typeof event?.venueName === 'string' ? event.venueName.trim() : '';
+    const suburb = typeof event?.suburb === 'string' ? event.suburb.trim() : '';
+    if (!suburb || venue.toLowerCase().includes(suburb.toLowerCase())) return venue;
+    return venue ? `${venue}, ${suburb}` : suburb;
+}
+
+const TICKET_SITES = [
+    [/(^|\.)ticketmaster\.(?:com|com\.au|co\.nz)$/, 'Ticketmaster'],
+    [/(^|\.)universe\.com$/, 'Universe'],
+    [/(^|\.)frontgatetickets\.com$/, 'FrontGate Tickets'],
+];
+
+/** Who sells the tickets a link opens, for its accessible name: "Ticketmaster", or the site's own host name. */
+export function ticketSiteName(url) {
+    let host;
+    try { host = new URL(url).hostname.toLowerCase(); } catch { return null; }
+    return TICKET_SITES.find(([pattern]) => pattern.test(host))?.[1] ?? host.replace(/^www\./, '');
+}
+
+/**
+ * The night's date in Melbourne: the evening that started today, or yesterday
+ * before 5am, as "Tuesday 22 December". Empty for a bad time.
+ */
+export function afterDarkNightDate(now) {
+    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return '';
+    const night = new Date(tonightWindow(now).to.getTime() - 24 * 60 * 60 * 1000);
+    return new Intl.DateTimeFormat('en-AU', { timeZone: MELBOURNE, weekday: 'long', day: 'numeric', month: 'long' }).format(night);
+}
 
 export function resolveAfterDarkMode(choice, isNight) {
     return choice === 'sun' || choice === 'after-dark' ? choice : isNight ? 'after-dark' : 'sun';

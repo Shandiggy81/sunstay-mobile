@@ -14,11 +14,28 @@ const show = (id, name, hour, music, venue, latitude, longitude, min) => ({
   priceRanges: [{ type: 'standard', currency: 'AUD', min, max: min }],
   _embedded: { venues: [{ name: venue, location: { latitude, longitude } }] },
 });
+const access = 'Wheelchair spaces in the stalls. Call the box office to book.';
+const withVenue = (event, details) => { Object.assign(event._embedded.venues[0], details); return event; };
 const events = [
-  show('fixture-theatre-1', titles[0], 19, false, 'Athenaeum Theatre One', '-37.8152', '144.9677', 45),
-  show('fixture-theatre-2', titles[1], 19, false, 'Melbourne Town Hall', '-37.8149', '144.9663', 55),
+  // The same show listed first as a package: still one row, named and priced as the show ("From $45").
+  show('fixture-theatre-1-vip', `${titles[0]} (VIP Package)`, 19, false, 'Athenaeum Theatre One', '-37.8152', '144.9677', 250),
+  withVenue(show('fixture-theatre-1', titles[0], 19, false, 'Athenaeum Theatre One', '-37.8152', '144.9677', 45),
+    { city: { name: 'Melbourne' }, accessibleSeatingDetail: `<p>${access}</p>` }),
+  withVenue(show('fixture-theatre-2', titles[1], 19, false, 'Melbourne Town Hall', '-37.8149', '144.9663', 55),
+    { city: { name: 'Melbourne' } }),
   show('fixture-music-1', `${titles[2]} (18+ Event)`, 21, true, 'Sample Jazz Room', '-37.8161', '144.9680', 35),
 ];
+// About 6 km north of Flinders St Station: listed only in the wider reach.
+const farTitle = 'Northside Songbook';
+const farShow = show('fixture-music-far', farTitle, 20, true, 'Sample Hall North', '-37.7643', '144.9671', 25);
+farShow.dates.start.localTime = '22:30:00'; // "10:30pm" overruns a 56px time column into the icon
+
+// A show time's text never runs into its row's category icon (the <time> box is the column, so measure the text).
+const timesClearOfIcons = rows => rows.evaluateAll(list => list.filter(row => {
+  const range = document.createRange();
+  range.selectNodeContents(row.querySelector('time'));
+  return range.getBoundingClientRect().right > row.querySelector('.ss-after-dark-category > :first-child').getBoundingClientRect().left;
+}).map(row => row.querySelector('time').textContent));
 const forecast = structuredClone(weather);
 forecast.current.time = `${DAY}T15:00`;
 forecast.hourly.temperature_2m[19] = 15;
@@ -81,7 +98,20 @@ for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
         else await expect(row.locator('.ss-after-dark-forecast')).toHaveCount(0);
         const tickets = row.getByRole('link', { name: `Tickets for ${title}, on Ticketmaster`, exact: true });
         await expect(tickets).toHaveText('Tickets');
+        await expect(row.locator('.ss-after-dark-category')).toHaveText(
+          ['Theatre · Athenaeum Theatre One, Melbourne', 'Theatre · Melbourne Town Hall', 'Live music · Sample Jazz Room'][index]);
+        await expect(row.locator('.ss-after-dark-when')).toHaveText(/^\d+\smin walk$/);
       }
+      const clockmaker = rows.filter({ has: page.getByRole('heading', { name: titles[0], level: 3, exact: true }) });
+      await expect(clockmaker.locator('.ss-after-dark-price')).toHaveText('From $45');
+      await expect(clockmaker.locator('.ss-after-dark-access')).toHaveText(`Access: ${access}`);
+      await expect(rows.locator('.ss-after-dark-access')).toHaveCount(1);
+      expect(await timesClearOfIcons(rows)).toEqual([]);
+      await expect(panel.locator('.ss-after-dark-source')).toContainText('Events from Ticketmaster for Monday 19 October');
+      await expect(panel.locator('.ss-after-dark-source')).toContainText('Many pub gigs and comedy nights sell tickets elsewhere');
+      const reach = panel.getByRole('group', { name: 'How far', exact: true });
+      await expect(reach.getByRole('button', { name: 'Nearby', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(reach.getByRole('button', { name: 'Wider Melbourne', exact: true })).toHaveAttribute('aria-pressed', 'false');
       for (const control of await panel.getByRole('button').or(panel.getByRole('link')).all()) {
         const target = await control.boundingBox();
         expect(target.height).toBeGreaterThanOrEqual(44);
@@ -106,6 +136,42 @@ for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
   });
 }
 
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  test(`Wider Melbourne is opt-in at ${width}px: one request at 10 km, and Nearby comes back from memory`, async ({ page, baseURL }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    const radii = [];
+    const panel = await openPanel(page, baseURL, route => {
+      radii.push(new URL(route.request().url()).searchParams.get('radius'));
+      return route.fulfill({ json: { _embedded: { events: [...events, farShow] } } });
+    });
+    const rows = panel.getByRole('article');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.filter({ hasText: farTitle })).toHaveCount(0);
+    const reach = panel.getByRole('group', { name: 'How far', exact: true });
+    await reach.getByRole('button', { name: 'Wider Melbourne', exact: true }).click();
+    await expect(reach.getByRole('button', { name: 'Wider Melbourne', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows).toHaveCount(4);
+    await expect(panel.getByRole('status').filter({ hasText: 'Within 10 km of Flinders St Station' })).toBeVisible();
+    const far = rows.filter({ has: page.getByRole('heading', { name: farTitle, level: 3, exact: true }) });
+    await expect(far.locator('.ss-after-dark-when')).toHaveText(/^\d+\.\d\skm away$/);
+    await expect(far.locator('time')).toHaveText('10:30pm');
+    expect(await timesClearOfIcons(rows)).toEqual([]);
+    expect(radii).toEqual(['3', '10']);
+    for (const control of await reach.getByRole('button').all()) {
+      const target = await control.boundingBox();
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+    }
+    await expectNoSidewaysScroll(page);
+    await panel.locator('.ss-after-dark-results').evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+    await capture(page, testInfo, `wider-${width}`);
+    await reach.getByRole('button', { name: 'Nearby', exact: true }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(panel.getByRole('status').filter({ hasText: 'Walk times from Flinders St Station' })).toBeVisible();
+    expect(radii).toEqual(['3', '10']);
+  });
+}
+
 test('shows three loading rows, then the unchanged empty state', async ({ page, baseURL }, testInfo) => {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
@@ -122,6 +188,8 @@ test('shows three loading rows, then the unchanged empty state', async ({ page, 
     await expect(panel.getByRole('button', { name: 'Cosy spots', exact: true })).toBeVisible();
     await expect(panel.getByText(/City forecast at/)).toHaveCount(0);
     await capture(page, testInfo, 'empty-390');
+    await panel.getByRole('group', { name: 'How far', exact: true }).getByRole('button', { name: 'Wider Melbourne', exact: true }).click();
+    await expect(panel.getByText('No shows listed within 10 km tonight.')).toBeVisible();
   } finally {
     release();
   }

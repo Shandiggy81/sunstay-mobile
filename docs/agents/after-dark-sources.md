@@ -1,0 +1,112 @@
+# After Dark: event coverage and sources
+
+What After Dark lists, how complete that is, and which second sources could fill the gaps. Read this
+before adding an event source, widening the reach or changing `supabase/functions/events-tonight`.
+
+## What the list shows today
+
+- **One source: Ticketmaster's Discovery API v2**, through the Supabase Edge Function
+  `supabase/functions/events-tonight`. The key (`TICKETMASTER_API_KEY`) stays on the server; the
+  browser never calls Ticketmaster. The Discovery API returns Ticketmaster, Universe, FrontGate and
+  Ticketmaster Resale listings by default ([Discovery API docs](https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/)).
+- **Reach:** Nearby (3 km) is the default on every load. Wider Melbourne (10 km) is opt-in, under the
+  list. 10 km is the function's own cap (`MAX_RADIUS_KM` in `request.js`), so a larger reach needs a
+  function change, which is a production deploy on merge.
+- **Centre:** Flinders St Station, unless the map is zoomed in to 14 or closer inside Melbourne (the map
+  centre) or the guest used Near me (`afterDarkOrigin` in `src/utils/afterDarkHome.js`). The list never
+  needs the map: it works when Mapbox fails, and the browser tests run with no Mapbox token.
+- **Kept:** live music, comedy, theatre and family shows. **Dropped:** sport, film and other categories,
+  cancelled or postponed shows, shows without a set time, and shows without a venue location.
+- **Never invented:** there is no demo fallback. An empty feed shows "No shows listed near here
+  tonight." and an error shows Retry.
+- **One row per show:** `dedupeEvents` merges listings that start within 30 minutes and 150 m of each
+  other with matching titles. Within one source the shorter title's words must all appear in the longer
+  one ("The Murlocs" and "The Murlocs (VIP Upgrade)"), so two different shows in one room stay two rows.
+  A plain listing wins over an add-on (VIP, package, upgrade, platinum, hospitality, parking), and an
+  add-on's price never becomes the show's "From" price.
+
+## Measured coverage
+
+Recorded figures, not re-measured since:
+
+- **22–24 Oct 2026:** the live feed had 4–11 CBD events a night, none at pubs
+  (`docs/design/venue-accounts-proposal.md`).
+- **About 24 Nov 2026:** the #322 deploy preview listed two real shows, both at the Athenaeum.
+- **22 Dec 2026:** not re-measured. The cloud session could not reach app.ticketmaster.com or the
+  Supabase function, and the Ticketmaster connector failed to connect.
+
+Ticketmaster covers ticketed theatres and the larger rooms well. Most small live music and comedy sells
+through Moshtix, Oztix, Humanitix, venue websites or the door, so it is missing. The opt-in wider reach
+adds more Ticketmaster rooms but does not change that.
+
+Another limit: the function asks for at most 100 events per request, sorted by start time, before it
+drops sport and film. A very busy night at 10 km could cut off late shows. No recorded night has come
+close.
+
+### Re-measuring (read-only, for the owner)
+
+From a machine that can reach the project. Use the public anon key, never a service-role key.
+`date -d` is GNU date; on macOS use `date -u -v+12H +%Y-%m-%dT%H:00:00Z`.
+
+```bash
+START=$(date -u +%Y-%m-%dT%H:00:00Z); END=$(date -u -d '+12 hours' +%Y-%m-%dT%H:00:00Z)
+curl -s "$SUPABASE_URL/functions/v1/events-tonight?lat=-37.8183&lng=144.9671&radius=10&start=$START&end=$END" \
+  -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+  | jq '[._embedded.events[] | {name, venue: ._embedded.venues[0].name, start: .dates.start.dateTime}]'
+```
+
+Run it with `radius=3` too, on a Friday and a quiet weeknight. Count the rows the app would keep:
+music, comedy, theatre and family, not cancelled. The function allows 20 requests a minute per address.
+
+## What the function drops
+
+`trimDiscoveryBody` in `supabase/functions/events-tonight/request.js` keeps the id, name, link, start,
+time zone, status, classifications, AUD price ranges and the venue's name and location. It drops the
+rest, including:
+
+| Field | Shown as | Read by |
+|---|---|---|
+| venue `city.name` | the suburb after the venue name ("Corner Hotel, Richmond") | `normaliseTicketmasterEvent` |
+| event `accessibility.info`, venue `accessibleSeatingDetail` | an "Access:" line, in the listing's own words | `normaliseTicketmasterEvent` |
+| event `ageRestrictions.legalAgeEnforced` | the 18+ badge (titles like "(18+ Event)" already set it) | `normaliseTicketmasterEvent` |
+
+The client reads these when they are present and shows nothing when they are not. They appear in the
+app only once the function passes them through: that change is #373, and merging it redeploys the
+function to production.
+
+Access text is shown word for word (markup removed, cut at 200 characters). SunStay doesn't check it
+and never infers access from a venue's name, type or photos.
+
+## Second sources
+
+None is enabled. Each needs the owner's approval for cost and licence before any code reads it.
+
+| Source | What it would add | Access | Next step |
+|---|---|---|---|
+| **Venues entering their own events** | Pub gigs, trivia, comedy nights, DJs | No outside permission. `src/utils/venueEvents.js` validates and lists them (in review by default), but nothing in the app uses it yet. Needs venue accounts and publishing (#314) | **Recommended first.** Show as "From the venue" |
+| **Moshtix** | Small and mid-size live music and comedy | Moshtix is part of Ticketmaster's suite ([Ticketmaster Business](https://business.ticketmaster.com.au/?p=4515)). Its own API keys cover an account holder's own events only ([Audience Republic help](https://intercom.help/audiencerepublic/en/articles/11175318-how-to-connect-moshtix)) | Ask Ticketmaster whether Moshtix events can come through the Discovery API under the existing key. Unverified |
+| **Eventfinda** (AU) | Broad community listings, including gigs and comedy | Developer API on application ([overview](https://www.eventfinda.co.nz/api/v2/overview), [usage](https://www.eventfinda.co.nz/api/v1.0/usage)). Its terms bar commercial use without written permission | Ask for written permission and pricing |
+| **Oztix** | Independent live music | Partner API, on approval ([summary](https://www.sportsfirst.net/sportsapi/oztix-api)) | Ask Oztix |
+| **ATDW Atlas** | Festivals and tourism-grade events | Distributor licence and key; ATDW sets the price; cached data must be refreshed at least twice a week ([licence](https://support.atdw.com.au/en/articles/44011-distribution-licence-agreement), [API guide](https://support.atdw.com.au/en/articles/43995-api-guide)) | Only if festivals matter more than gigs |
+| **What's On Melbourne** (City of Melbourne) | Council and major events | No published API or licence for the listings ([site notes](https://whatson.melbourne.vic.gov.au/llms.txt)). The open data portal's [live music venues dataset](https://data.gov.au/data/dataset/melbourne-live-music-venues) lists venues, not events | Ask the council's open data team |
+| **Eventbrite** | — | Public event search API shut down on 12 Dec 2019, with no replacement ([announcement](https://groups.google.com/g/eventbrite-api/c/FT2MsDswdrA)) | Not viable |
+| **Scraping** gig guides or venue sites | — | Not permitted without permission, and brittle | Don't |
+
+### Before mixing sources in one list
+
+- Ticketmaster's terms bar apps that replicate Ticketmaster's own experience, and set branding and
+  linking rules ([terms of use](https://developer.ticketmaster.com/support/terms-of-use/)). A December
+  2026 read found no explicit rule against listing other sellers' events beside Ticketmaster's, but get
+  a legal read before launching a mixed list. This is open question 5 in `docs/design/venue-accounts-proposal.md`.
+- Each row names its seller: the Tickets link's accessible name ends "on Ticketmaster", or the seller's
+  site name for other links (`ticketSiteName`). Keep the footer's source line accurate when a source is
+  added.
+
+## Adding a source (once approved)
+
+1. Normalise it to the event shape at the top of `src/utils/afterDarkEvents.js`, with its own `source`
+   and an id prefix (`tm:`, `venue:`).
+2. Keep facts only: no images or promotional copy, and suburb or access text only from the source.
+3. Make sure `dedupeEvents` merges its twins with Ticketmaster rows (start time, place and title), and
+   add tests in `src/utils/afterDarkEvents.test.js` or `venueEvents.test.js`.
+4. Update the footer line in `AfterDarkPanel.jsx` and the browser test in `e2e/after-dark-panel.spec.js`.

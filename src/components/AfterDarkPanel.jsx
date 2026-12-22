@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
 import { EVENT_CATEGORIES, warmPairings } from '../utils/afterDarkEvents.js';
-import { afterDarkPriceLabel, afterDarkTitle, displayAfterDarkTitle, eveningForecast, formatAfterDarkTime, showtimeNote, tonightsEvents } from '../utils/afterDarkHome.js';
+import {
+    AFTER_DARK_SCOPES, afterDarkDistanceLabel, afterDarkNightDate, afterDarkOriginLine, afterDarkPlaceLine, afterDarkPriceLabel,
+    afterDarkScope, afterDarkTitle, displayAfterDarkTitle, eveningForecast, formatAfterDarkTime, showtimeNote, ticketSiteName, tonightsEvents,
+} from '../utils/afterDarkHome.js';
 import { useMinuteNow } from '../hooks/useCafeRowSun.js';
 import './AfterDarkPanel.css';
 
@@ -13,12 +16,15 @@ function EventRow({ event, weather, venues, evening }) {
     const price = afterDarkPriceLabel(event);
     const title = displayAfterDarkTitle(afterDarkTitle(event));
     const time = formatAfterDarkTime(event.start);
+    const place = afterDarkPlaceLine(event);
+    const distance = afterDarkDistanceLabel(event);
+    const site = event.ticketUrl ? ticketSiteName(event.ticketUrl) : null;
     return (
         <article className="ss-after-dark-event" aria-label={title}>
             <time className="ss-after-dark-time" dateTime={event.start} title="Melbourne time">{time}</time>
             <div className="ss-after-dark-event-content">
                 <p className="ss-after-dark-category"><ClayIcon name={category.icon} size={20} />
-                    <span>{category.label}{event.venueName && <> · {event.venueName}</>}</span>
+                    <span>{category.label}{place && <> · {place}</>}</span>
                 </p>
                 <h3>{title}</h3>
                 {note && <div className="ss-after-dark-forecast">
@@ -29,14 +35,18 @@ function EventRow({ event, weather, venues, evening }) {
                     <ClayIcon name="indoor-warmth" size={20} />
                     <span>{pairing.line}</span>
                 </p>}
-                {(event.walkMinutes != null || event.adultsOnly || price || event.ticketUrl) && <div className="ss-after-dark-event-footer">
+                {event.access && <p className="ss-after-dark-access">
+                    <ClayIcon name="wheelchair" size={20} />
+                    <span><strong>Access:</strong>{' '}{event.access}</span>
+                </p>}
+                {(distance || event.adultsOnly || price || event.ticketUrl) && <div className="ss-after-dark-event-footer">
                     <div className="ss-after-dark-event-facts">
-                        {event.walkMinutes != null && <span className="ss-after-dark-when">{`${event.walkMinutes}\u00a0min walk`}</span>}
+                        {distance && <span className="ss-after-dark-when">{distance}</span>}
                         {event.adultsOnly && <span className="ss-after-dark-age">18+</span>}
                         {price && <span className="ss-after-dark-price">{price}</span>}
                     </div>
                     {event.ticketUrl && <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer"
-                        aria-label={`Tickets for ${title}, on Ticketmaster`} className="ss-after-dark-tickets">
+                        aria-label={`Tickets for ${title}${site ? `, on ${site}` : ''}`} className="ss-after-dark-tickets">
                         Tickets{' '}<ExternalLink size={16} aria-hidden="true" />
                     </a>}
                 </div>}
@@ -45,16 +55,28 @@ function EventRow({ event, weather, venues, evening }) {
     );
 }
 
-/** Existing event engine and weather, presented as a list without event map pins. */
-export default function AfterDarkPanel({ origin, venues, weather, state, onRetry, onCosy, onLocate, locating = false, locateHint = null }) {
+/**
+ * Existing event engine and weather, presented as a list without event map
+ * pins, so it works when the map doesn't. Nearby is the default; Wider
+ * Melbourne is the opt-in under the list.
+ */
+export default function AfterDarkPanel({
+    origin, venues, weather, state, scope = 'nearby', onScope, onRetry, onCosy, onLocate, locating = false, locateHint = null,
+}) {
     const [category, setCategory] = useState(null);
     const [freeOnly, setFreeOnly] = useState(false);
+    const reachLabel = useId();
+    const reach = afterDarkScope(scope);
+    const { radiusKm } = AFTER_DARK_SCOPES[reach];
     const now = useMinuteNow();
     const events = useMemo(() => tonightsEvents(state.events, {
-        now: new Date(now), origin, maxKm: 3, categories: category ? [category] : null, freeOnly,
-    }), [state.events, origin, category, freeOnly, now]);
+        now: new Date(now), origin, maxKm: radiusKm, categories: category ? [category] : null, freeOnly,
+    }), [state.events, origin, radiusKm, category, freeOnly, now]);
     const evening = useMemo(() => eveningForecast(events, weather), [events, weather]);
+    // "10:30pm" is wider than the 56px time column: widen every row together so they stay aligned.
+    const longTimes = events.some(event => formatAfterDarkTime(event.start).includes(':'));
     const updated = formatAfterDarkTime(state.fetchedAt);
+    const night = afterDarkNightDate(new Date(now));
     const loading = state.status === 'loading' || state.status === 'idle';
 
     return (
@@ -62,7 +84,7 @@ export default function AfterDarkPanel({ origin, venues, weather, state, onRetry
             onPointerDownCapture={event => event.stopPropagation()}>
             <div className="ss-after-dark-context">
                 <div className="ss-after-dark-origin-row">
-                    <p className="ss-after-dark-origin" role="status">{locating ? 'Finding you…' : locateHint ?? origin.label}</p>
+                    <p className="ss-after-dark-origin" role="status">{locating ? 'Finding you…' : locateHint ?? afterDarkOriginLine(origin, reach)}</p>
                     {onLocate && origin.kind !== 'location' && <button type="button" className="ss-after-dark-locate"
                         onClick={onLocate} disabled={locating}>
                         <ClayIcon name="map-pin" size={22} />Near me
@@ -96,12 +118,20 @@ export default function AfterDarkPanel({ origin, venues, weather, state, onRetry
                     <button type="button" onClick={onRetry}>Retry</button>
                 </div> : events.length === 0 ? <div className="ss-after-dark-state" role="status">
                     <ClayIcon name="night" size={48} />
-                    <p>No shows listed near here tonight.</p>
+                    <p>{reach === 'nearby' ? 'No shows listed near here tonight.' : `No shows listed within ${radiusKm} km tonight.`}</p>
                     <button type="button" onClick={onCosy}><ClayIcon name="indoor-warmth" size={26} />Cosy spots</button>
-                </div> : <div className="ss-after-dark-event-list">
+                </div> : <div className={`ss-after-dark-event-list${longTimes ? ' ss-after-dark-event-list--long-times' : ''}`}>
                     {events.map(event => <EventRow key={event.id} event={event} weather={weather} venues={venues} evening={evening} />)}
                 </div>}
-                <p className="ss-after-dark-source">Events from Ticketmaster{updated && <> · updated <time dateTime={state.fetchedAt} title="Melbourne time">{updated}</time></>}</p>
+                {onScope && <div className="ss-after-dark-reach" role="group" aria-labelledby={reachLabel}>
+                    <span id={reachLabel} className="ss-after-dark-reach-label">How far</span>
+                    {Object.entries(AFTER_DARK_SCOPES).map(([key, item]) => <button key={key} type="button"
+                        aria-pressed={reach === key} onClick={() => onScope(key)}>{item.label}</button>)}
+                </div>}
+                <p className="ss-after-dark-source">
+                    Events from Ticketmaster{night && <> for {night}</>}{updated && <> · updated <time dateTime={state.fetchedAt} title="Melbourne time">{updated}</time></>}.
+                    {' '}Many pub gigs and comedy nights sell tickets elsewhere, so they may not be listed.
+                </p>
             </div>
         </section>
     );
