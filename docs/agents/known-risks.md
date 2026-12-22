@@ -16,8 +16,8 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
 - `src/index.css` still has 45 `backdrop-filter` lines; Xweather radar, cloud tiles and the comfort
   heatmap are optional map layers.
 - No component tests, lint script or typecheck script.
-- Venue data lives in several files: the app uses Supabase with `src/data/demoVenues.js` as the
-  fallback; `src/data/venues.js` and `src/data/seedVenues.js` are used only by `scripts/`.
+- Venue data lives in Supabase and `src/data/demoVenues.js` (the app's fallback, and what
+  `npm run seed` reads). `src/data/seedVenues.js` is not imported anywhere.
 - Rain radar verified on production 2026-11-03 (#286): the Netlify Xweather key authenticates and
   radar tiles load. App owns `weatherLayer` ('rain', 'wind' or null), shared by the header switches
   and the map's layers menu.

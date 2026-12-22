@@ -576,9 +576,8 @@ function VenueCard({ venue, weather, onClose, onCenter, onOpenSunReport, setShow
   const liveFeaturesForVenue = venue?.id ? liveVenueFeatures?.[venue.id] : null;
   const liveNote = liveWarmthNote(liveFeaturesForVenue);
 
-  // Room details come from the venue itself. The old catalogue
-  // (src/data/venues.js) is not looked up by name: its ids never match ours,
-  // and a name match can attach another venue's rooms.
+  // Room details come from the venue itself, never from a lookup by name:
+  // a name match can attach another venue's rooms.
   const roomIntelligence = venue?.roomIntelligence;
   const roomTypes = Array.isArray(venue?.roomTypes) ? venue.roomTypes : [];
   const showStay = isHotelOrStay && (roomIntelligence || roomTypes.length > 0);
