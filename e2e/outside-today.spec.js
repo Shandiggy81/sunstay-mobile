@@ -580,6 +580,30 @@ for (const [scenario, isHot] of [
   });
 }
 
+test.describe('Espy heat advice at 320×568', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('the extreme-heat message fits the card at full size', async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(10, 55), {
+      horizon: Array(36).fill(0), forecast: heatForecast(hour => hour >= 12),
+    });
+    await page.goto('/?venue=dv-21');
+    const card = page.getByRole('article', { name: 'The Espy', exact: true });
+    const empty = card.locator('[data-wind-times-empty]');
+    await expect(empty).toHaveText(/^Too hot to suggest a time in the sun today\. Extreme heat/);
+    await positionInVenueCard(empty, 0.5);
+    await expect(empty).toBeInViewport({ ratio: 0.99 });
+    const [cardBox, box] = await Promise.all([card.boundingBox(), empty.boundingBox()]);
+    expect(box.x, 'message starts inside the card').toBeGreaterThanOrEqual(cardBox.x);
+    expect(box.x + box.width, 'message ends inside the card').toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    // Wrapped in full: no ellipsis or clipped lines.
+    expect(await empty.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expectPhoneReady(page, card);
+    expect(errors).toEqual([]);
+  });
+
+});
+
 // Buildings everywhere except the east (60°–120°): morning sun only.
 const MORNING_HORIZON = Array.from({ length: 36 }, (_, i) => (i >= 6 && i < 12 ? 0 : 75));
 

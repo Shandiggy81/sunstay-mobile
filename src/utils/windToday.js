@@ -27,7 +27,7 @@ const GUSTS_WORTH_SAYING_KMH = 20;
 const ADVICE_LEVELS = new Set(['orange', 'red']);
 const NO_WIND_NOW = 'Wind forecast unavailable here now.';
 const NO_GOOD_TIME = 'No more hours in today’s forecast are sunny and not too windy.';
-const EXTREME_HEAT = 'No outdoor time recommended. Extreme heat is forecast during otherwise sunny, less windy hours.';
+const EXTREME_HEAT = 'Too hot to suggest a time in the sun today. Extreme heat is forecast for the sunny, calmer hours.';
 const NO_FORECAST_LATER = 'No wind forecast for later today.';
 
 const round3 = value => Math.round(value * 1000) / 1000;
