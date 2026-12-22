@@ -164,6 +164,33 @@ export function normaliseLmlResponse(feed, options = {}) {
     });
 }
 
+/** A verified-location One Ticket listing, keyed by slug and occurrence time. */
+export function normaliseOneTicketEvent(raw, { capturedAt = new Date(), status = 'review' } = {}) {
+    const slug = typeof raw?.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(raw.slug) && raw.slug.length <= 100 ? raw.slug : null;
+    const title = plainSourceText(raw?.name, 140), venueName = plainSourceText(raw?.venue?.name, 100);
+    const lat = finite(raw?.venue?.latitude), lng = finite(raw?.venue?.longitude);
+    const stamp = raw?.start_timestamp;
+    if (!slug || !title || !venueName || lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+        typeof stamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(stamp) ||
+        !Number.isFinite(Date.parse(stamp))) return null;
+    const url = `https://oneticket.com.au/e/${slug}`;
+    if (raw.bookUrl !== url) return null;
+    const start = new Date(stamp).toISOString();
+    const priceFrom = typeof raw.priceFrom === 'number' && Number.isFinite(raw.priceFrom) && raw.priceFrom > 0 ? raw.priceFrom : null;
+    return { id: `one:${slug}:${start}`, source:'one-ticket', sourceUrl:url, capturedAt:new Date(capturedAt).toISOString(), status,
+        title, category:'comedy', start, venueName, suburb:null, lat, lng, priceFrom, isFree: !priceFrom && raw.isFree===true ? true : null,
+        ticketUrl:url, exposure:null, adultsOnly:ADULTS_ONLY.test(title), access:null };
+}
+export function normaliseOneTicketResponse(feed, options = {}) {
+    if (feed?.status !== 'ready' || !Array.isArray(feed.events)) return [];
+    const seen = new Set();
+    return feed.events.map(raw => normaliseOneTicketEvent(raw, options)).filter(event => {
+        if (!event || seen.has(event.id)) return false;
+        seen.add(event.id);
+        return true;
+    });
+}
+
 /** Normalise a whole Discovery response, dropping unusable and duplicate events. */
 export function normaliseTicketmasterResponse(body, options = {}) {
     const raw = body?._embedded?.events;
@@ -350,7 +377,12 @@ export async function fetchEventsTonight({
         if (lmlStatus === 'ready' && Number.isFinite(feedTime)) {
             events.push(...normaliseLmlResponse(feed, { capturedAt: new Date(feedTime), status: 'approved' }));
         }
+        const one = body?.oneTicket;
+        const oneTime = Date.parse(one?.fetchedAt);
+        const oneStatus = one?.status === 'ready' && Number.isFinite(oneTime) ? 'ready' : one ? 'unavailable' : null;
+        if (oneStatus === 'ready') events.push(...normaliseOneTicketResponse(one, { capturedAt: new Date(oneTime), status: 'approved' }));
         return { ok: true, events, error: null, fetchedAt: capturedAt.toISOString(),
+            ...(oneStatus ? { oneStatus, oneLimited: oneStatus === 'ready' && one.limited === true } : {}),
             ...(lmlStatus ? { lmlStatus: lmlStatus === 'ready' && !Number.isFinite(feedTime) ? 'unavailable' : lmlStatus } : {}),
             ...(body?.ticketmasterStatus === 'unavailable' ? { ticketmasterStatus: 'unavailable' } : {}) };
     } catch (error) {
