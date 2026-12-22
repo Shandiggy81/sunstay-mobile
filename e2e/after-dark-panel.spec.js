@@ -194,3 +194,21 @@ test('shows three loading rows, then the unchanged empty state', async ({ page, 
     release();
   }
 });
+
+test('independent music source keeps Ticketmaster, deduplicates and credits Live Music Locator', async ({page,baseURL}) => {
+  await page.setViewportSize({width:320,height:568});
+  const local = {id:'e9afb140-b15e-4937-ae35-78ab0cf17557', name:'Neighbourhood Jazz', status:'confirmed',
+    start_timestamp:`${DAY}T19:30:00+11:00`, information_tags:['Free entry'], prices:[],
+    venue:{name:'Sample Music Bar',latitude:-37.8152,longitude:144.9677}};
+  const twin = {...local, id:'e9afb140-b15e-4937-ae35-78ab0cf17558', name:'Laneway Jazz (18+ Event)', start_timestamp:`${DAY}T21:00:00+11:00`,
+    venue:{name:'Sample Jazz Room',latitude:-37.8161,longitude:144.9680}};
+  const panel = await openPanel(page, baseURL, route=>route.fulfill({json:{_embedded:{events},
+    liveMusicLocator:{status:'ready',events:[local,twin],fetchedAt:NOW.toISOString()}}}));
+  await expect(panel.getByRole('article')).toHaveCount(4);
+  const row=panel.getByRole('article',{name:'Neighbourhood Jazz'});
+  await expect(row.getByText('Free',{exact:true})).toBeVisible();
+  await expect(row.getByRole('link',{name:'Event details for Neighbourhood Jazz, on Live Music Locator'})).toHaveAttribute('href','https://lml.live/gigs/'+local.id);
+  await expect(panel.locator('.ss-after-dark-source')).toContainText('Data courtesy of Live Music Locator');
+  await expect(panel.getByRole('link',{name:'Live Music Locator',exact:true})).toHaveAttribute('href','https://lml.live');
+  await expectNoSidewaysScroll(page);
+});

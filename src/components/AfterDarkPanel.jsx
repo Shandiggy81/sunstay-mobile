@@ -19,6 +19,7 @@ function EventRow({ event, weather, venues, evening }) {
     const place = afterDarkPlaceLine(event);
     const distance = afterDarkDistanceLabel(event);
     const site = event.ticketUrl ? ticketSiteName(event.ticketUrl) : null;
+    const localDetails = event.source === 'live-music-locator' && event.sourceUrl;
     return (
         <article className="ss-after-dark-event" aria-label={title}>
             <time className="ss-after-dark-time" dateTime={event.start} title="Melbourne time">{time}</time>
@@ -39,15 +40,15 @@ function EventRow({ event, weather, venues, evening }) {
                     <ClayIcon name="wheelchair" size={20} />
                     <span><strong>Access:</strong>{' '}{event.access}</span>
                 </p>}
-                {(distance || event.adultsOnly || price || event.ticketUrl) && <div className="ss-after-dark-event-footer">
+                {(distance || event.adultsOnly || price || event.ticketUrl || localDetails) && <div className="ss-after-dark-event-footer">
                     <div className="ss-after-dark-event-facts">
                         {distance && <span className="ss-after-dark-when">{distance}</span>}
                         {event.adultsOnly && <span className="ss-after-dark-age">18+</span>}
                         {price && <span className="ss-after-dark-price">{price}</span>}
                     </div>
-                    {event.ticketUrl && <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer"
-                        aria-label={`Tickets for ${title}${site ? `, on ${site}` : ''}`} className="ss-after-dark-tickets">
-                        Tickets{' '}<ExternalLink size={16} aria-hidden="true" />
+                    {(event.ticketUrl || localDetails) && <a href={event.ticketUrl || localDetails} target="_blank" rel="noopener noreferrer"
+                        aria-label={event.ticketUrl ? `Tickets for ${title}${site ? `, on ${site}` : ''}` : `Event details for ${title}, on Live Music Locator`} className="ss-after-dark-tickets">
+                        {event.ticketUrl ? 'Tickets' : 'Details'}{' '}<ExternalLink size={16} aria-hidden="true" />
                     </a>}
                 </div>}
             </div>
@@ -129,7 +130,7 @@ export default function AfterDarkPanel({
                         aria-pressed={reach === key} onClick={() => onScope(key)}>{item.label}</button>)}
                 </div>}
                 <p className="ss-after-dark-source">
-                    Events from Ticketmaster{night && <> for {night}</>}{updated && <> · updated <time dateTime={state.fetchedAt} title="Melbourne time">{updated}</time></>}.
+                    {state.ticketmasterStatus === 'unavailable' ? 'Ticketmaster unavailable' : 'Events from Ticketmaster'}{state.lmlStatus === 'ready' && <> · Data courtesy of <a href="https://lml.live" target="_blank" rel="noopener noreferrer">Live Music Locator</a></>}{state.lmlStatus === 'unavailable' && <> · Live Music Locator unavailable</>}{night && <> for {night}</>}{updated && <> · updated <time dateTime={state.fetchedAt} title="Melbourne time">{updated}</time></>}.
                     {' '}Many pub gigs and comedy nights sell tickets elsewhere, so they may not be listed.
                 </p>
             </div>
