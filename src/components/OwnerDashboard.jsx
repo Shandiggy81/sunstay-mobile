@@ -22,11 +22,11 @@ import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
 import { fitUpdatesToAreas, startAreaUpdate, stopAreaUpdate } from '../utils/areaUpdates.js';
 import { partnerServiceHours, partnerTodayTasks, venueDateLabel } from '../utils/partnerToday.js';
 import { partnerClock, upcomingPartnerEvents } from '../utils/partnerTools.js';
-import { PARTNER_TABS, partnerListingRows, partnerSheet, partnerTaskDestination } from '../utils/partnerListing.js';
+import { partnerListingRows, partnerSheet, partnerTabs, partnerTaskDestination } from '../utils/partnerListing.js';
 import { partnerDayModel, partnerSunLine } from '../utils/partnerSun.js';
 import { DEFAULT_TIME_ZONE } from '../utils/balconySunEngine.js';
 import {
-    PARTNER_STAY_KEY, clampStayDate, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
+    PARTNER_STAY_KEY, clampStayDate, editRoomType, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
     stayDateRange, stayGuestVenue, updateStayDraft,
 } from '../utils/partnerStay.js';
 import { partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagIcon, partnerTagSuggestions, partnerType } from '../utils/partnerVenueControls.js';
@@ -90,6 +90,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
     // Which first screen: a venue's service, a hotel's room types, or a short-stay home.
     const profile = partnerProfile(venue);
     const service = profile.lead === 'service';
+    const tabs = partnerTabs(profile);
     const timeZone = venue.timeZone ?? venue.timezone ?? DEFAULT_TIME_ZONE;
     const roomNameRef = useRef(null);
     const poolRef = useRef(null);
@@ -155,7 +156,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         writeStayDrafts(next);
         return next;
     });
-    const updateRoom = (index, patch) => updateStay({ rooms: rooms.map((room, at) => at === index ? { ...room, ...patch } : room) });
+    // Changing a confirmed room type takes its confirmation away (editRoomType).
+    const updateRoom = (index, patch) => updateStay({ rooms: rooms.map((room, at) => at === index ? editRoomType(room, patch) : room) });
     // The guest card with this preview's answers on it.
     const guestVenue = useMemo(() => stayGuestVenue(venueWithHeating(venue, heating), { rooms, garden: stayDraft?.garden ?? null }),
         [venue, heating, rooms, stayDraft?.garden]);
@@ -321,12 +323,12 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
     };
     // Left and Right move between the tabs (and wrap), Home and End jump to the ends.
     const onTabKey = event => {
-        const at = PARTNER_TABS.findIndex(entry => entry.key === tab);
-        const last = PARTNER_TABS.length - 1;
+        const at = tabs.findIndex(entry => entry.key === tab);
+        const last = tabs.length - 1;
         const next = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
         if (next == null) return;
         event.preventDefault();
-        selectTab(PARTNER_TABS[next].key, true);
+        selectTab(tabs[next].key, true);
     };
     const scrollEditorTo = element => {
         const content = contentRef.current;
@@ -392,7 +394,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
             <div ref={contentRef} className="ss-partner-content">
                 <div ref={tabsBarRef} className="ss-partner-tabs-bar" hidden={Boolean(sheet)}>
                     <div className="ss-partner-tabs" role="tablist" aria-label="Partner preview sections">
-                        {PARTNER_TABS.map(entry => <button key={entry.key} ref={element => { tabRefs.current[entry.key] = element; }} type="button" role="tab"
+                        {tabs.map(entry => <button key={entry.key} ref={element => { tabRefs.current[entry.key] = element; }} type="button" role="tab"
                             id={`partner-tab-${entry.key}`} data-partner-tab={entry.key} aria-selected={tab === entry.key} aria-controls={`partner-panel-${entry.key}`}
                             tabIndex={tab === entry.key ? 0 : -1} onClick={() => selectTab(entry.key)} onKeyDown={onTabKey}>{entry.label}</button>)}
                     </div>
@@ -425,7 +427,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}
-                            onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} />
+                            onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} onSeeGuest={() => showView('guest')} />
                         <PartnerPool venue={venue} date={stayDate} answer={stayDraft?.pool ?? null} onAnswer={pool => updateStay({ pool })} firstRef={poolRef} />
                     </> : <PartnerHome venue={venue} date={stayDate} range={stayRange} garden={stayDraft?.garden ?? null}
                         onDate={date => updateStay({ date })} onGarden={garden => updateStay({ garden })} gardenRef={gardenRef} />}

@@ -4,7 +4,7 @@ import { demoVenues } from '../data/demoVenues.js';
 import { partnerProfile } from './partnerStay.js';
 import { partnerServiceHours } from './partnerToday.js';
 import {
-    PARTNER_TABS, accessSummary, eventsSummary, outdoorSetupSummary, partnerListingRows, partnerSheet, partnerTaskDestination, tagsSummary,
+    PARTNER_TABS, accessSummary, eventsSummary, outdoorSetupSummary, partnerListingRows, partnerSheet, partnerTabs, partnerTaskDestination, tagsSummary,
 } from './partnerListing.js';
 
 const byId = id => demoVenues.find(venue => venue.id === id);
@@ -15,8 +15,10 @@ const clock = { today: '2026-10-19', nowMinutes: 12 * 60 }; // Monday noon
 const TRIVIA = { title: 'Trivia night', kind: 'trivia', date: '2026-10-19', start: '19:30' };
 const OPEN_MIC = { title: 'Open mic', kind: 'live-music', date: '2026-10-22', start: '20:00' };
 
-test('three tabs, the same for every partner type', () => {
+test('three tabs for every partner type; a hotel’s second holds its rooms, so it says Rooms', () => {
     assert.deepEqual(PARTNER_TABS.map(tab => [tab.key, tab.label]), [['today', 'Today'], ['sun', 'Sun'], ['listing', 'Listing']]);
+    assert.equal(partnerTabs(partnerProfile(corner)), PARTNER_TABS);
+    assert.deepEqual(partnerTabs(partnerProfile(lancemore)).map(tab => [tab.key, tab.label]), [['today', 'Today'], ['sun', 'Rooms'], ['listing', 'Listing']]);
 });
 
 test('a pub’s listing: events, hours, access, outdoor setup and tags, each saying what it holds', () => {

@@ -132,6 +132,13 @@
 .ss-partner-unknowns p { color: #334155; font-weight: 800; }
 .ss-partner-unknowns ul { padding-left: 18px; list-style: disc; }
 .ss-partner-compare-edit { width: 100%; margin-top: 12px; }
+.ss-partner-compare-edit + .ss-partner-compare-edit { margin-top: 8px; }
+.ss-partner-room-status { margin-top: 8px; color: #64748b; font-size: var(--text-caption); font-weight: 700; line-height: 1.45; }
+.ss-partner-room-status[data-confirmed] { color: #166534; }
+.ss-partner-room-confirm { padding-top: 10px; border-top: 1px solid var(--color-warm-rule); }
+.ss-partner-room-confirm .ss-partner-room-status { margin-top: 0; }
+.ss-partner-room-confirm .ss-partner-button { width: 100%; }
+.ss-partner-content .ss-partner-room-fields input[type=number] { font-size: var(--text-input); }
 .ss-partner-rooms { display: flex; flex-direction: column; gap: 12px; }
 .ss-partner-rooms[hidden] { display: none; }
 .ss-partner-room-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

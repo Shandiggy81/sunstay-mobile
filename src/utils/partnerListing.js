@@ -7,6 +7,12 @@ export const PARTNER_TABS = Object.freeze([
     Object.freeze({ key: 'sun', label: 'Sun' }),
     Object.freeze({ key: 'listing', label: 'Listing' }),
 ]);
+const ROOMS_TAB = Object.freeze({ key: 'sun', label: 'Rooms' });
+
+/** The tabs for one partner: a hotel's second tab holds its rooms and balconies, so it says Rooms. */
+export function partnerTabs(profile) {
+    return profile?.lead === 'rooms' ? PARTNER_TABS.map(tab => (tab.key === 'sun' ? ROOMS_TAB : tab)) : PARTNER_TABS;
+}
 
 /** Most tags a venue shows, as the tags editor allows. */
 export const PARTNER_TAG_LIMIT = 8;

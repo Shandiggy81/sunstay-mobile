@@ -4,8 +4,8 @@ import DataBadge from './DataBadge.jsx';
 import SunSideLane, { SunLaneTicks } from './SunSideLane.jsx';
 import { FACADE_TRUST_LINE } from '../utils/stayRoomTypes.js';
 import {
-    GARDEN_CHOICES, OUTDOOR_CHOICES, POOL_CHOICES, ROOM_NAME_MAX, compareRoomTypes, homeOutdoorView,
-    sharedPoolView, sideSun, stayDateLabel, staySides,
+    FLOOR_MAX, FLOOR_MIN, GARDEN_CHOICES, OUTDOOR_CHOICES, POOL_CHOICES, ROOM_NAME_MAX, compareRoomTypes, homeOutdoorView,
+    roomConfirmGaps, roomConfirmStatus, sharedPoolView, sideSun, stayDateLabel, staySides,
 } from '../utils/partnerStay.js';
 
 const LONG_DATE = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -50,6 +50,9 @@ function Unknowns({ items }) {
     return <div className="ss-partner-unknowns"><p>Not known yet</p><ul>{items.map(item => <li key={item}>{item}</li>)}</ul></div>;
 }
 
+const floorValue = value => (value === '' ? null : Number(value));
+const listWords = items => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0] ?? '');
+
 /** "Room name not set · A and B": the same gap in both room types is said once. */
 function mergedUnknowns(rows) {
     const byText = new Map();
@@ -58,16 +61,18 @@ function mergedUnknowns(rows) {
 }
 
 /**
- * Hotel and serviced-apartment first screen: two of the property's room types
- * on one date (Airbnb's listing comparison, Jobber's next-visit card). The sun
- * is the balcony engine's, on the modelled side each room type is placed on.
+ * Hotel and serviced-apartment rooms and balconies: two of the property's room
+ * types on one date. The sun is the balcony engine's, on the modelled side each
+ * room type is placed on. The hotel then confirms each mapping (side, floors,
+ * balcony or window), which stays on this phone until partner sign-in exists,
+ * and can open the guest card for the date being checked.
  */
-export const PartnerRoomSun = forwardRef(function PartnerRoomSun({ venue, date, range, rooms, editorOpen, onEditor, onDate, onRoom }, nameRef) {
+export const PartnerRoomSun = forwardRef(function PartnerRoomSun({ venue, date, range, rooms, editorOpen, onEditor, onDate, onRoom, onSeeGuest }, nameRef) {
     const compared = compareRoomTypes({ venue, rooms, date });
     const sides = staySides(venue);
     if (!sides.length) {
         return <section className="ss-partner-today ss-partner-stay" aria-labelledby="partner-stay-heading">
-            <StayHead headingId="partner-stay-heading" heading="Room sun" date={date} />
+            <StayHead headingId="partner-stay-heading" heading="Rooms and balconies" date={date} />
             <article className="ss-partner-service" aria-labelledby="partner-compare-heading">
                 <p className="ss-partner-service-kicker">{compared.dateLabel}</p>
                 <h4 id="partner-compare-heading">No sides of your building are modelled yet</h4>
@@ -76,8 +81,8 @@ export const PartnerRoomSun = forwardRef(function PartnerRoomSun({ venue, date, 
         </section>;
     }
     return <section className="ss-partner-today ss-partner-stay" aria-labelledby="partner-stay-heading">
-        <StayHead headingId="partner-stay-heading" heading="Room sun" date={date}
-            help="Compare two of your room types on one date." />
+        <StayHead headingId="partner-stay-heading" heading="Rooms and balconies" date={date}
+            help="Compare two of your room types on one date, then confirm what each one has." />
         <StayDate value={date} range={range} onChange={onDate} />
         <article className="ss-partner-service ss-partner-compare" aria-labelledby="partner-compare-heading">
             <p className="ss-partner-service-kicker">Direct sun · {compared.dateLabel}</p>
@@ -85,7 +90,7 @@ export const PartnerRoomSun = forwardRef(function PartnerRoomSun({ venue, date, 
             {/* Both room types share one day, so one row of times serves both lanes (as the sun-by-side lanes do). */}
             {compared.ticks.length ? <SunLaneTicks ticks={compared.ticks} /> : null}
             <div className="ss-partner-compare-grid">
-                {compared.rows.map(row => <section key={row.key} className="ss-partner-compare-room" aria-label={`${row.name}, ${row.sideLabel ?? 'side not set'}`}>
+                {compared.rows.map((row, index) => <section key={row.key} className="ss-partner-compare-room" aria-label={`${row.name}, ${row.sideLabel ?? 'side not set'}`}>
                     <div className="ss-partner-compare-head">
                         <div>
                             <p className="ss-partner-compare-name">{row.name}</p>
@@ -97,12 +102,16 @@ export const PartnerRoomSun = forwardRef(function PartnerRoomSun({ venue, date, 
                         </div>
                     </div>
                     {row.sun ? <><p className="ss-partner-compare-windows">{row.sun.windowsText}</p><SunSideLane lane={row.sun.lane} /><SunMoments sun={row.sun} /></> : null}
+                    <p className="ss-partner-room-status" data-confirmed={row.confirmed || undefined}>
+                        {row.floorsLabel ? <>{row.floorsLabel} · </> : null}{row.confirmed ? roomConfirmStatus(rooms[index], venue.timeZone ?? venue.timezone).text : 'Not confirmed yet'}
+                    </p>
                 </section>)}
             </div>
             <Unknowns items={mergedUnknowns(compared.rows)} />
             <div className="ss-partner-service-source"><DataBadge kind="estimated" source="Building footprint and neighbours" /><span>{FACADE_TRUST_LINE}</span></div>
             <button type="button" className="ss-partner-button ss-partner-button--soft ss-partner-compare-edit" aria-expanded={editorOpen}
-                aria-controls="partner-room-types" onClick={() => onEditor(!editorOpen)}>{editorOpen ? 'Done editing room types' : 'Edit room types'}</button>
+                aria-controls="partner-room-types" onClick={() => onEditor(!editorOpen)}>{editorOpen ? 'Done editing room types' : 'Edit and confirm room types'}</button>
+            {onSeeGuest ? <button type="button" className="ss-partner-button ss-partner-compare-edit" onClick={onSeeGuest}>See {compared.dateLabel} as a guest</button> : null}
         </article>
         <div id="partner-room-types" className="ss-partner-rooms" hidden={!editorOpen}>
             {compared.rows.map((row, index) => <fieldset key={row.key} className="ss-partner-card ss-partner-tools-card ss-partner-room-fields">
@@ -115,11 +124,30 @@ export const PartnerRoomSun = forwardRef(function PartnerRoomSun({ venue, date, 
                     {sides.map(side => <option key={side.id} value={side.id}>{side.label} · {sideSun(venue, side, date)?.durationText ?? 'not modelled'}</option>)}
                 </select></label>
                 <Choices legend="Outdoor space" choices={OUTDOOR_CHOICES} value={rooms[index].outdoor} onChange={outdoor => onRoom(index, { outdoor })} />
+                <div className="ss-partner-form-row">
+                    <label>Lowest floor<input type="number" inputMode="numeric" min={FLOOR_MIN} max={FLOOR_MAX} step={1} value={rooms[index].floorFrom ?? ''}
+                        onChange={event => onRoom(index, { floorFrom: floorValue(event.target.value) })} /></label>
+                    <label>Highest floor<input type="number" inputMode="numeric" min={FLOOR_MIN} max={FLOOR_MAX} step={1} value={rooms[index].floorTo ?? ''}
+                        onChange={event => onRoom(index, { floorTo: floorValue(event.target.value) })} /></label>
+                </div>
+                <p className="ss-partner-help">Use 0 for the ground floor. The sun is still modelled at one height per side.</p>
+                <RoomConfirm venue={venue} room={rooms[index]} name={row.name} confirmed={row.confirmed} onConfirm={() => onRoom(index, { confirmedAt: new Date().toISOString() })} />
             </fieldset>)}
+            <p className="ss-partner-help">Confirming stays on this phone: guests won’t see “Confirmed by the hotel” until hotel sign-in and publishing are built. Changing a room type takes its confirmation away.</p>
             <p className="ss-partner-save-status" role="status">Saved on this device · Preview only</p>
         </div>
     </section>;
 });
+
+/** Confirm one room type once everything a guest relies on is set; until then, say what's missing. */
+function RoomConfirm({ venue, room, name, confirmed, onConfirm }) {
+    const gaps = roomConfirmGaps(venue, room);
+    return <div className="ss-partner-room-confirm" role="group" aria-label={`Confirm ${name}`}>
+        {confirmed ? <p className="ss-partner-room-status" data-confirmed="true">{roomConfirmStatus(room, venue.timeZone ?? venue.timezone).text}</p>
+            : gaps.length ? <p className="ss-partner-help">To confirm, add {listWords(gaps)}.</p>
+                : <button type="button" className="ss-partner-button" onClick={onConfirm}>Confirm {name}</button>}
+    </div>;
+}
 
 /** The shared pool, on its own card so its sun is never read as a room's. */
 export function PartnerPool({ venue, date, answer, onAnswer, firstRef }) {
