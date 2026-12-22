@@ -212,3 +212,18 @@ test('independent music source keeps Ticketmaster, deduplicates and credits Live
   await expect(panel.getByRole('link',{name:'Live Music Locator',exact:true})).toHaveAttribute('href','https://lml.live');
   await expectNoSidewaysScroll(page);
 });
+
+test('One Ticket comedy appears with an original booking link and scoped credit',async({page,baseURL})=>{
+  await page.setViewportSize({width:320,height:568});
+  const event={slug:'sample-comedy',name:'Basement Comedy',start_timestamp:`${DAY}T19:30:00+11:00`,venue:{name:'Reviewed Bar',latitude:-37.815,longitude:144.96},bookUrl:'https://oneticket.com.au/e/sample-comedy',priceFrom:null,isFree:false};
+  const panel=await openPanel(page,baseURL,route=>route.fulfill({json:{_embedded:{events},oneTicket:{status:'ready',events:[event],fetchedAt:NOW.toISOString()}}}));
+  await expect(panel.getByRole('article')).toHaveCount(4);
+  await panel.getByRole('button',{name:'Comedy',exact:true}).click();
+  const row=panel.getByRole('article',{name:'Basement Comedy'});
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('link',{name:'Tickets for Basement Comedy, on One Ticket'})).toHaveAttribute('href',event.bookUrl);
+  await expect(row.locator('.ss-after-dark-price')).toHaveCount(0);
+  await expect(panel.locator('.ss-after-dark-source')).toContainText('One Ticket');
+  await expect(panel.locator('.ss-after-dark-source')).toContainText('City of Melbourne');
+  await expectNoSidewaysScroll(page);
+});

@@ -141,3 +141,39 @@ activation. No production secret, migration, key or deployment is part of this P
 - After the owner approves enabling it, validate the real function in a separate
   test environment and check cancellation, attribution and mixed-source rows
   before any production activation. Disable the server flag to roll back the feed.
+
+## Optional One Ticket comedy pilot (22 December 2026)
+
+[One Ticket's docs](https://business.oneticket.com.au/developers) publish a no-key,
+read-only event search. A Melbourne comedy query for 23–29 December returned four
+listings (Bar Humbug Comedy, Comedy Therapy, Mirage Comedy open mic, Working it out).
+Keep the original One Ticket booking page. No purchase or real booking is performed.
+No commercial-reuse terms have been separately confirmed.
+
+This small pilot handles only explicitly comedy-related listings at a reviewed venue
+AND exact street address. Match the source name and normalized Melbourne VIC 3000
+address (street abbreviations only); changed or unknown addresses are excluded, not
+guessed. The three building coordinates are from City of Melbourne
+[CLUE café/restaurant/bistro seats](https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/)
+(CC BY; metadata verified). Latest 2025 rows support 586 Little Bourke Street
+(Bar Humbug) and 25 Bank Place (Marrakech). Earlier 2019 rows identify the
+313–315 Flinders Lane building; the current
+[Miranda Bar](https://whatson.melbourne.vic.gov.au/eat-and-drink/miranda-bar) and
+[Underground Comedy](https://whatson.melbourne.vic.gov.au/things-to-do/underground-comedy)
+list the exact 313 address. Building coordinates do NOT verify step-free access,
+actual seating, or show status. The city also lists
+[Bar Humbug Comedy](https://whatson.melbourne.vic.gov.au/things-to-do/bar-humbug-comedy)
+on 23 December. Do not infer admission prices from promotional descriptions; for
+example, the API returned free=false and an absent price on several shows.
+
+Server-only `ONE_TICKET_ENABLED=true` is disabled by default; independent of the LML
+switch. Each warm edge instance shares the Melbourne date range cache across guests,
+two pages max per refresh, 15-minute TTL and short failure backoff. If the page cap
+is hit the guest sees a partial-list label. No visitor coordinates sent upstream, no
+geocoding requests. Keep the radius/time, cancellation, dedupe and source-credit
+checks. No scraping or paid APIs.
+
+Before enabling, confirm feed terms, the accuracy/freshness of the live source and
+an approved test environment. More venues require reviewed address mappings, not
+fuzzy geocoding. The limited pilot is not a comprehensive directory. Do not merge or
+deploy it merely to make a preview show the feed.

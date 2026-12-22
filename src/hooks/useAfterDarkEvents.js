@@ -56,7 +56,7 @@ export function useAfterDarkEvents({ open, origin, radiusKm = 3, supabaseUrl, an
         fetchEventsTonight({ supabaseUrl, anonKey, origin: point, radiusKm, signal: request.controller.signal })
             .then(result => {
                 if (active.current !== request || request.controller.signal.aborted || result.error === 'aborted') return;
-                const next = { status: result.ok ? 'ready' : 'error', events: result.events, error: result.error, fetchedAt: result.fetchedAt, lmlStatus: result.lmlStatus, ticketmasterStatus: result.ticketmasterStatus };
+                const next = { status: result.ok ? 'ready' : 'error', events: result.events, error: result.error, fetchedAt: result.fetchedAt, lmlStatus: result.lmlStatus, ticketmasterStatus: result.ticketmasterStatus, oneStatus: result.oneStatus, oneLimited: result.oneLimited };
                 cached.current = { ...cached.current, [radiusKm]: { origin: point, state: next } };
                 active.current = null;
                 setState(next);
