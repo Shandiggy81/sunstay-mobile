@@ -84,8 +84,7 @@ sunstay-mobile/
 │   │   ├── sunCalcLogic.js
 │   │   └── sunScore.js
 │   ├── data/
-│   │   ├── demoVenues.js          # Demo venue data
-│   │   └── venues.js              # Melbourne venues
+│   │   └── demoVenues.js          # Demo venue data
 │   ├── config/
 │   │   └── mapConfig.js           # Mapbox configuration
 │   ├── App.jsx                    # Main app component
