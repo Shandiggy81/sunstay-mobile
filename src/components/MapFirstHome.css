@@ -109,7 +109,9 @@
  /* Both sheets are portalled to body, outside the map-first app root. */
  body:has(.ss-map-first-home) > :is(.ss-filter-sheet, .ss-sunny-sheet) { right: auto; width: 390px; }
  .ss-map-first-home .ss-map-venue-preview { bottom: 16px; }
- .ss-home-sunny-row { bottom: 24px; right: 80px; }
+ /* The row starts beside the list, so the key is on the map: above Mapbox's logo, and short of the middle, where a picked pin lands. */
+ .ss-home-sunny-row { bottom: 24px; right: 80px; left: calc(390px + var(--ss-gutter)); }
+ .ss-weather-key-slot { max-width: 50%; margin: 0 auto 14px 0; }
  .ss-sidebar > .ss-home-info-line { padding: 0 12px; flex-shrink: 0; }
  .ss-sidebar > .ss-home-moments { flex-shrink: 0; padding: 8px 12px; }
  /* The .ss-map-first-home prefix outranks ExploreHeader.css. */

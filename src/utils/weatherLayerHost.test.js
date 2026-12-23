@@ -527,6 +527,16 @@ test("zooming about doesn't put off the time limit", async () => {
     assert.equal(t.statuses.at(-1), 'failed');
 });
 
+test("slow weather gets 30 seconds to arrive before it's called a failure", async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { host, statuses } = setup({ loadTimeoutMs: undefined }); // the app's own limit
+    await host.set(wind);
+    t.mock.timers.tick(29_000);
+    assert.deepEqual(statuses, ['loading']);
+    t.mock.timers.tick(1_000);
+    assert.deepEqual(statuses, ['loading', 'failed']);
+});
+
 test('asked for while the map is still loading, it waits for the map and then works', async () => {
     const t = setup({ loaded: false });
     const asked = t.host.set(rain);
