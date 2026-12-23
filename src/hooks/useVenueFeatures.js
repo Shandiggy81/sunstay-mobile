@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase.js';
+import { readReports } from '../utils/venueReports.js';
 import { nextAreaUpdateEnd } from '../utils/areaUpdates.js';
 import { currentLiveFeatures, restoreLivePreview, serialiseLivePreview } from '../utils/venueFeaturePin.js';
 
@@ -6,6 +8,7 @@ import { currentLiveFeatures, restoreLivePreview, serialiseLivePreview } from '.
 // write): kept in localStorage so a reload doesn't lose them. Each update ends
 // at its own time; a saved preview older than 12 h is dropped whole.
 const STORAGE_KEY = 'ss-partner-live-preview';
+const published = import.meta.env.VITE_VENUE_REPORTS === '1';
 
 function readSaved() {
     try { return restoreLivePreview(localStorage.getItem(STORAGE_KEY)); } catch { return {}; }
@@ -19,11 +22,49 @@ function readSaved() {
  * saved entries: `(venueId, patch)`, or a function of all of them.
  */
 export function useVenueFeatures() {
-    const [saved, setSaved] = useState(readSaved);
+    const [saved, setSaved] = useState(() => published ? {} : readSaved());
     const [now, setNow] = useState(() => Date.now());
-    const liveVenueFeatures = useMemo(() => currentLiveFeatures(saved, now), [saved, now]);
+    const liveVenueFeatures = useMemo(() => currentLiveFeatures(saved, now, published ? 'venue_staff' : 'preview'), [saved, now]);
+    const request = useRef(null);
+    const refreshReports = useCallback(async () => {
+        if (!published || !supabase) return false;
+        request.current?.abort();
+        const controller = new AbortController();
+        request.current = controller;
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        try {
+            const rows = await readReports(supabase, controller.signal);
+            if (request.current !== controller || controller.signal.aborted) return false;
+            setSaved(rows);
+            setNow(Date.now());
+            return true;
+        } catch {
+            if (request.current === controller) setSaved({});
+            return false;
+        } finally {
+            clearTimeout(timeout);
+            if (request.current === controller) request.current = null;
+        }
+    }, []);
 
     useEffect(() => {
+        if (!published || !supabase) return;
+        const poll = () => {
+            if (document.visibilityState === 'visible' && !request.current) void refreshReports();
+        };
+        poll();
+        const timer = setInterval(poll, 60000);
+        document.addEventListener('visibilitychange', poll);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', poll);
+            request.current?.abort();
+            request.current = null;
+        };
+    }, [refreshReports]);
+
+    useEffect(() => {
+        if (published) return;
         try {
             if (Object.keys(saved).length) localStorage.setItem(STORAGE_KEY, serialiseLivePreview(saved));
             else localStorage.removeItem(STORAGE_KEY);
@@ -58,5 +99,6 @@ export function useVenueFeatures() {
         }));
     }, []);
 
-    return { liveVenueFeatures, updateLiveVenueFeature };
+    return { liveVenueFeatures, updateLiveVenueFeature: published ? null : updateLiveVenueFeature,
+        published, refreshReports };
 }

@@ -69,7 +69,7 @@ export function partnerAreaUpdateKinds(area, baseVenue, previewTags) {
     const heating = String(venue.heating ?? '');
     const stay = venueKind(venue) === 'stay';
     const has = {
-        fireplace: /fireplace/i.test(heating) || hasTag(tags, FIREPLACE_TAGS),
+        fireplace: venue.hasFireplace === true || /fireplace/i.test(heating) || hasTag(tags, FIREPLACE_TAGS),
         firepit: /fire ?pit/i.test(heating) || hasTag(tags, FIRE_PIT_TAGS),
         heaters: !stay || venue.hasHeaters === true || hasTag(tags, ['heaters', 'heated outdoor']),
     };

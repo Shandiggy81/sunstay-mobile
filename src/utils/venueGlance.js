@@ -1,4 +1,4 @@
-import { currentAreaUpdates } from './areaUpdates.js';
+import { UPDATE_KINDS, currentAreaUpdates } from './areaUpdates.js';
 import { PIN_FEATURES } from './pinFeatures.js';
 import { warmthForVenue } from './tonightFeel.js';
 
@@ -56,7 +56,7 @@ export function bestGlance(times, { hoursChecked = false } = {}) {
 const LISTED = Object.freeze([
     { key: 'fireplace', feature: 'fireplace', icon: 'fireplace', label: 'Fireplace', kinds: ['fireplace'] },
     { key: 'heaters', feature: 'heaters', icon: 'heater', label: 'Outdoor heaters', kinds: ['heaters'] },
-    { key: 'covered', feature: 'umbrellas', icon: 'umbrella', label: 'Covered seating', kinds: ['umbrellas', 'blinds'] },
+    { key: 'covered', feature: 'umbrellas', icon: 'umbrella', label: 'Covered seating', kinds: ['umbrellas', 'blinds', 'shelter'] },
     { key: 'shaded', feature: 'shelter', icon: 'shaded', label: 'Shaded seating', kinds: [] },
     { key: 'indoor warmth', feature: 'heaters', icon: 'indoor-warmth', label: 'Warm inside', kinds: [] },
 ]);
@@ -90,8 +90,10 @@ export function updateFeature(kind) {
  */
 export function liveRowFeatures(liveFeatures, now = Date.now()) {
     const running = currentAreaUpdates(liveFeatures?.areaUpdates, now);
-    return PIN_FEATURES.filter(({ kinds }) => running.some(update => kinds.includes(update.kind)))
-        .slice(0, 2).map(({ key, icon }) => ({ feature: key, icon }));
+    return PIN_FEATURES.flatMap(({ key, kinds }) => {
+        const update = running.find(entry => kinds.includes(entry.kind));
+        return update ? [{ feature: key, icon: UPDATE_KINDS[update.kind].icon }] : [];
+    }).slice(0, 2);
 }
 
 const UV_STEPS = Object.freeze([

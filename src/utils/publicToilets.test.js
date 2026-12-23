@@ -1,23 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nearestAccessibleToilet, publicToiletHours, publicToiletDirectionsUrl, publicToiletLine, PUBLIC_TOILET_CREDIT } from './publicToilets.js';
+import { nearestAccessibleToilet, nearestPublicToilet, publicToiletHours, publicToiletKind, publicToiletLine, PUBLIC_TOILET_CREDIT } from './publicToilets.js';
 import { parseCsv } from './csv.js';
 
 const rows = [
-    ['a', 'Far Park', -37.8100, 144.9700, 0, '24 hours'],
-    ['b', 'Near Mall', -37.84650, 144.98994, 1 | 2, '9am-5pm'],
-    ['c', 'Nearer Lane', -37.84630, 144.98994, 4, 'Daylight hours'],
+    ['1', 'Far Park', -37.8100, 144.9700, 0, '24 hours', true],
+    ['2', 'Near Mall', -37.84650, 144.98994, 1 | 2, '9am-5pm', true],
+    ['3', 'Nearer Lane', -37.84630, 144.98994, 4, 'Daylight hours', true],
 ];
 const venue = { lat: -37.84614, lng: 144.98994 };
 
+test('ordinary facilities do not imply wheelchair access, and directions use the actual facility', () => {
+    const ordinary = rows[2].slice(0, 6);
+    const mixed = [ordinary, rows[1], null, ['../', 'Bad', venue.lat, venue.lng, 0, '', true],
+        ['7', 'Bad', null, venue.lng, 0, '', true]];
+    const publicFacility = nearestPublicToilet(venue, mixed);
+    assert.equal(publicFacility.id, '3');
+    assert.match(publicToiletLine(publicFacility), /wheelchair access unverified/);
+    assert.equal(nearestAccessibleToilet(venue, mixed).id, '2');
+    assert.equal(nearestAccessibleToilet(venue, [ordinary, [...ordinary, false]]), null);
+    assert.equal(new URL(publicFacility.directions).searchParams.get('destination'), '-37.8463,144.98994');
+});
+
 test('nearest accessible toilet within 500 m, with its facilities', () => {
     const t = nearestAccessibleToilet(venue, rows);
-    assert.equal(t.id, 'c');
+    assert.equal(t.id, '3');
     assert.equal(t.name, 'Nearer Lane');
     assert.ok(t.metres > 15 && t.metres < 20, `${t.metres}`);
     assert.deepEqual([t.keyRequired, t.changingPlaces, t.babyChange, t.paid], [false, false, true, false]);
-    assert.equal(t.url, 'https://toiletmap.gov.au/facility/c');
+    assert.equal(t.url, 'https://toiletmap.gov.au/facility/3');
     assert.equal(nearestAccessibleToilet(venue, [rows[0]]), null, 'more than 500 m away');
     assert.equal(nearestAccessibleToilet({ lat: null, lng: 1 }, rows), null);
     assert.equal(nearestAccessibleToilet(venue, null), null);
@@ -25,11 +37,11 @@ test('nearest accessible toilet within 500 m, with its facilities', () => {
 
 test('line rounds for walking and names the key and Changing Places', () => {
     assert.equal(publicToiletLine(null), null);
-    assert.equal(publicToiletLine({ metres: 17 }), 'About 20\u00a0m away');
-    assert.equal(publicToiletLine({ metres: 4 }), 'About 10\u00a0m away');
-    assert.equal(publicToiletLine({ metres: 128, keyRequired: true, changingPlaces: true }),
+    assert.equal(publicToiletLine({ accessible: true, metres: 17 }), 'About 20\u00a0m away');
+    assert.equal(publicToiletLine({ accessible: true, metres: 4 }), 'About 10\u00a0m away');
+    assert.equal(publicToiletLine({ accessible: true, metres: 128, keyRequired: true, changingPlaces: true }),
         'About 150\u00a0m away · MLAK key · Changing Places');
-    assert.equal(publicToiletLine({ metres: 310, paid: true }), 'About 300\u00a0m away · paid');
+    assert.equal(publicToiletLine({ accessible: true, metres: 310, paid: true }), 'About 300\u00a0m away · paid');
     assert.match(PUBLIC_TOILET_CREDIT, /CC BY 3\.0 AU/);
 });
 
@@ -60,8 +72,12 @@ test('hours read naturally', () => {
 });
 
 test('directions go to the listed toilet itself, on foot', () => {
-    const url = new URL(publicToiletDirectionsUrl(nearestAccessibleToilet(venue, rows)));
+    const url = new URL(nearestAccessibleToilet(venue, rows).directions);
+    assert.equal(url.searchParams.get('destination'), '-37.8463,144.98994');
     assert.equal(url.searchParams.get('travelmode'), 'walking');
-    assert.match(url.searchParams.get('destination'), /^-37\.\d+,14[45]\.\d+$/);
-    assert.equal(publicToiletDirectionsUrl(null), null);
+});
+
+test('only a listing that says so is called wheelchair accessible', () => {
+    assert.equal(publicToiletKind({ accessible: true }), 'Wheelchair-accessible public toilet');
+    for (const toilet of [{ accessible: false }, { accessible: null }, {}, null]) assert.equal(publicToiletKind(toilet), 'Public toilet');
 });

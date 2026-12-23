@@ -70,11 +70,20 @@ describe('sunPinView', () => {
         const both = sunPinView({ score: 90, features: [SUN, UMBRELLAS] });
         assert.deepEqual([both.features.map(f => f.key), both.more, both.marker], [['sun', 'umbrellas'], 0, null]);
         assert.equal(both.label, 'In the sun');
-        assert.equal(both.live, 'Umbrellas up (partner preview)');
         const three = sunPinView({ score: 90, features: [FIRE, SUN, UMBRELLAS] });
         assert.deepEqual([three.features.map(f => f.key), three.more], [['fireplace', 'sun'], 1]);
-        assert.equal(three.live, 'Fireplace lit, Umbrellas up (partner preview)', 'the label names what the chip only counts');
-        assert.equal(sunPinView({ score: 90, features: [SUN] }).live, null, 'the sun is a reading, not a partner update');
+    });
+
+    it('never goes gold or says sun under rain or cloud, selected or not', () => {
+        for (const [sky, label] of [[{ rainKind: 'raining' }, 'Raining'], [{ skyKind: 'rain', rainKind: 'likely' }, 'Rain likely'], [{ skyKind: 'cloud' }, 'Cloudy']]) {
+            for (const selected of [false, true]) {
+                const view = sunPinView({ score: 90, selected, ...sky });
+                assert.equal(view.label, label);
+                assert.notEqual(view.bg, SUN_PIN_TIERS.full.bg);
+            }
+            assert.equal(pinInSun({ score: 90, ...sky }), false, label);
+        }
+        assert.equal(sunPinView({ score: 90, skyKind: 'sun' }).label, 'In the sun');
     });
 
     it('a selected pin keeps saying why to go, and adds a ring', () => {
@@ -220,7 +229,8 @@ describe('pinAccessibleName', () => {
 
     it('names what is switched on last', () => {
         const view = sunPinView({ score: 90, features: [SUN, UMBRELLAS] });
-        assert.equal(pinAccessibleName({ venueName: 'Wonderland Bar', ...view }), 'Wonderland Bar, In the sun, Umbrellas up (partner preview)');
+        assert.equal(pinAccessibleName({ venueName: 'Wonderland Bar', ...view, liveNote: 'Umbrellas up · Courtyard · preview' }),
+            'Wonderland Bar, In the sun, Umbrellas up · Courtyard · preview');
     });
 
     it('falls back to the sun label when the venue has no name', () => {

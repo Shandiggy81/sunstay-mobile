@@ -7,9 +7,8 @@
  * listing fact (the partner tools' outdoor setup); "Heaters on" only ever
  * comes from one of these, with its area and end time.
  *
- * They stay on this device (useVenueFeatures) until partner sign-in and a
- * publishing path exist: docs/agents/partner-publishing.md lists what that
- * backend needs. Lengths match the heaters pilot's proposal (PR #314).
+ * Device-only by default. See docs/agents/iphone-reliability.md for the
+ * separately gated pilot. Sunshine has a shorter reconfirmation limit.
  */
 
 export const AREA_KINDS = Object.freeze({
@@ -26,13 +25,14 @@ export const UPDATE_KINDS = Object.freeze({
     blinds: Object.freeze({ label: 'Café blinds down', icon: 'wind-sheltered', areas: Object.freeze(['covered']) }),
     umbrellas: Object.freeze({ label: 'Umbrellas up', icon: 'umbrella', areas: Object.freeze(['open']) }),
     firepit: Object.freeze({ label: 'Fire pit lit', icon: 'fireplace', areas: Object.freeze(['open']) }),
+    sunshine: Object.freeze({ label: 'Sun on seating', icon: 'sun', areas: Object.freeze(['open', 'covered']), maxMinutes: 30 }),
+    shelter: Object.freeze({ label: 'Sheltered seating available', icon: 'pergola', areas: Object.freeze(['open', 'covered']) }),
 });
 
 export const UPDATE_MINUTES = Object.freeze([30, 60, 120, 240]);
 export const DEFAULT_UPDATE_MINUTES = 120;
-const MAX_UPDATE_MS = Math.max(...UPDATE_MINUTES) * 60000;
+const maxMinutes = kind => UPDATE_KINDS[kind]?.maxMinutes ?? Math.max(...UPDATE_MINUTES);
 export const AREA_NAME_MAX = 40;
-const MAX_LIVE_UPDATES = 12;
 /** A clock up to a minute fast still counts as now, so a just-set update isn't dropped. */
 const CLOCK_SLACK_MS = 60000;
 
@@ -57,14 +57,16 @@ export function updateKindsForArea(areaKind) {
 /** One stored update, cleaned, or null. The area's name is kept as it was when the update was set. */
 export function sanitiseAreaUpdate(raw) {
     if (!raw || typeof raw !== 'object') return null;
+    if (raw.confirmed === false || raw.active === false) return null;
     const kind = Object.hasOwn(UPDATE_KINDS, raw.kind) ? raw.kind : null;
     const areaKind = Object.hasOwn(AREA_KINDS, raw.areaKind) ? raw.areaKind : null;
     const areaId = text(raw.areaId, 40);
     const area = text(raw.area, AREA_NAME_MAX);
     const updated = ms(raw.updatedAt);
     const expires = ms(raw.expiresAt);
-    if (!kind || !areaKind || !areaId || !area || !Number.isFinite(updated) || !Number.isFinite(expires)) return null;
-    if (!UPDATE_KINDS[kind].areas.includes(areaKind) || expires <= updated || expires - updated > MAX_UPDATE_MS) return null;
+    if (!kind || !areaKind || !areaId || !area || !Number.isFinite(updated) || !Number.isFinite(expires)
+        || !Number.isFinite(+new Date(updated)) || !Number.isFinite(+new Date(expires))) return null;
+    if (!UPDATE_KINDS[kind].areas.includes(areaKind) || expires <= updated || expires - updated > maxMinutes(kind) * 60000) return null;
     return { areaId, area, areaKind, kind, updatedAt: new Date(updated).toISOString(), expiresAt: new Date(expires).toISOString() };
 }
 
@@ -80,11 +82,13 @@ export function currentAreaUpdates(list, now = Date.now()) {
         const update = sanitiseAreaUpdate(raw);
         if (!update) continue;
         const updated = Date.parse(update.updatedAt);
-        if (Date.parse(update.expiresAt) <= at || updated > at + CLOCK_SLACK_MS) continue;
+        if (updated > at + CLOCK_SLACK_MS) continue;
         const key = `${update.areaId}\u0000${update.kind}`;
         if (!latest.has(key) || Date.parse(latest.get(key).updatedAt) < updated) latest.set(key, update);
     }
-    return [...latest.values()].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, MAX_LIVE_UPDATES);
+    // Resolve duplicates before expiry: a shorter reconfirmation supersedes the old report.
+    return [...latest.values()].filter(update => Date.parse(update.expiresAt) > at)
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 /** The list with `kind` started now in `area` ({ id, name, kind }) for `minutes`, replacing that area's earlier one. */
@@ -92,7 +96,7 @@ export function startAreaUpdate(list, { area, kind, minutes = DEFAULT_UPDATE_MIN
     const at = ms(now);
     const length = UPDATE_MINUTES.includes(minutes) ? minutes : DEFAULT_UPDATE_MINUTES;
     const update = sanitiseAreaUpdate({ areaId: area?.id, area: area?.name, areaKind: area?.kind, kind,
-        updatedAt: at, expiresAt: at + length * 60000 });
+        updatedAt: at, expiresAt: at + Math.min(length, maxMinutes(kind)) * 60000 });
     const rest = currentAreaUpdates(list, at);
     if (!update) return rest;
     return [update, ...rest.filter(entry => !(entry.areaId === update.areaId && entry.kind === update.kind))];

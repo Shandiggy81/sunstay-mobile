@@ -50,7 +50,7 @@ export function isMicroclimateEntryStale(entry, now = Date.now()) {
     const computedAt = timestampMs(entry?.weather_computed_at);
     const nowMs = timestampMs(now);
     if (computedAt == null || nowMs == null) return true;
-    return nowMs - computedAt > MICROCLIMATE_MAX_AGE_MS;
+    return computedAt > nowMs + 60_000 || nowMs - computedAt > MICROCLIMATE_MAX_AGE_MS;
 }
 
 /** The venue's microclimate row, or null when it has none or the row is stale. */

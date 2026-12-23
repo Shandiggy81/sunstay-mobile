@@ -32,6 +32,32 @@ async function boot(page, baseURL, { path = '/?bookingPreview=1', clock = NOW, f
 
 const weatherPanel = page => page.getByRole('region', { name: /^Sun and weather for / });
 
+test('a west-facing room keeps its reviewed solar window and daylight through confirmation', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { errors, external } = await boot(page, baseURL);
+  await page.getByLabel('Check-in').fill('2027-01-21');
+  await page.getByLabel('Room and orientation').selectOption('amber-roof');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  const window = await page.locator('.ss-book-preview__compare-sun').innerText();
+  const daylight = await page.getByRole('article').locator('.ss-aspect__edges strong').allInnerTexts();
+  expect(daylight).toHaveLength(2);
+  await page.getByRole('button', { name: 'Preview booking: Amber Roof Hotel' }).tap();
+  const review = page.getByRole('region', { name: 'Review your demo stay' });
+  await expect(review).toContainText('West-facing open balcony');
+  await expect(review).toContainText(window);
+  await expect(review.locator('.ss-aspect__edges strong')).toHaveText(daylight);
+  const snapshot = await review.locator('dl').innerText();
+  await review.getByRole('button', { name: 'Confirm demo booking' }).tap();
+  const done = page.getByRole('region', { name: 'Demo booking confirmed' });
+  await page.getByLabel('Explore your stay').selectOption('0');
+  await expect(done.locator('dl')).toHaveText(snapshot, { useInnerText: true });
+  await expect(done.locator('.ss-aspect__edges strong')).toHaveText(daylight);
+  await expect(done).toContainText('No reservation was made and nothing was charged.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(errors).toEqual([]);
+  expect(external).toEqual([]);
+});
+
 /** The home map screen, with the forecast from the fixture and nothing else from the network. */
 async function bootHome(page, baseURL) {
   const errors = [];
@@ -263,6 +289,8 @@ test('stay outlook defaults to first morning and changes every sun/weather view 
   const { errors, external, forecasts } = await boot(page, baseURL);
   const outlook = page.getByLabel('Explore your stay');
   await expect(outlook).toHaveValue('1');
+  // The page load asks twice: the weather function, then Open-Meteo as its fallback.
+  await expect.poll(() => forecasts.length).toBe(2);
   const initialCount = forecasts.length;
   await page.getByLabel('Check-in').fill('2026-10-31');
   await expect(weatherPanel(page).getByRole('heading')).toHaveText('Sun and weather for Sun 1 Nov');

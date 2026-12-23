@@ -14,6 +14,7 @@
  */
 import { formatDuration, formatHour, RAIN_CHANCE_PCT, slotForecastShare } from './sunForecastState.js';
 import { venueHour, venueUtcOffsetSeconds } from './venueTime.js';
+import { venueDayBounds } from './balconySunEngine.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -48,12 +49,19 @@ function roundedOrNull(value) {
 export function cardSunWindows(daily) {
     if (!daily || !Array.isArray(daily.windows)) return null;
     if (typeof daily.date !== 'string' || typeof daily.timeZone !== 'string' || !daily.timeZone) return null;
+    let bounds;
+    try { bounds = venueDayBounds(daily.date, daily.timeZone); } catch { return null; }
+    if (daily.date !== bounds.date) return null;
+    const sunrise = roundedOrNull(daily.sunrise);
+    const sunset = roundedOrNull(daily.sunset);
+    if ([sunrise, sunset].some(t => t != null && (t < bounds.start || t > bounds.end))
+        || (sunrise != null && sunset != null && sunset <= sunrise)) return null;
 
     const rounded = [];
     for (const window of daily.windows) {
         const start = instantMs(window?.start);
         const end = instantMs(window?.end);
-        if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || start < bounds.start || end > bounds.end) return null;
         const roundedStart = roundToMinute(start);
         const roundedEnd = roundToMinute(end);
         if (roundedEnd - roundedStart < MINUTE) continue;
@@ -72,8 +80,7 @@ export function cardSunWindows(daily) {
         windows,
         date: daily.date,
         timezone: daily.timeZone,
-        sunrise: roundedOrNull(daily.sunrise),
-        sunset: roundedOrNull(daily.sunset),
+        sunrise, sunset,
     };
 }
 

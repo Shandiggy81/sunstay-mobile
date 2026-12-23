@@ -7,10 +7,10 @@ import {
 /**
  * Right now: one tap per area says what's on there ("Heaters on" under the
  * covered terrace) for the length chosen, and the update ends by itself. Below
- * the switches, the exact lines a guest would read. Nothing is published:
- * the updates show on this phone's card and map pin only.
+ * the switches, the exact lines a guest would read. Local preview by default;
+ * only PublishedRightNow supplies the opt-in pilot's server actions.
  */
-export default function PartnerRightNow({ areas, kindsFor, updates, onStart, onStop, hint = null, onAddArea = null, timeZone }) {
+export default function PartnerRightNow({ areas, kindsFor, updates, onStart, onStop, hint = null, onAddArea = null, timeZone, published = false, busy = false }) {
     const lengthId = useId();
     const [minutes, setMinutes] = useState(DEFAULT_UPDATE_MINUTES);
     const running = (area, kind) => updates.find(update => update.areaId === area.id && update.kind === kind) ?? null;
@@ -31,11 +31,12 @@ export default function PartnerRightNow({ areas, kindsFor, updates, onStart, onS
                 <legend>{area.name} · {AREA_KINDS[area.kind].label}</legend>
                 {kinds.map(kind => {
                     const update = running(area, kind);
-                    return <button key={kind} type="button" className="ss-partner-toggle" role="switch" aria-checked={Boolean(update)}
+                    return <button key={kind} type="button" className="ss-partner-toggle" role="switch" aria-checked={Boolean(update)} disabled={busy}
                         data-area-update={`${area.id}:${kind}`} onClick={() => (update ? onStop(area, kind) : onStart(area, kind, minutes))}>
                         <ClayIcon name={UPDATE_KINDS[kind].icon} size={40} />
                         <span className="ss-partner-toggle-label">{UPDATE_KINDS[kind].label}{' '}
-                            <small>{update ? `Until ${clockTime(update.expiresAt, timeZone)}` : 'Off'}</small></span>
+                            <small>{update ? `Until ${clockTime(update.expiresAt, timeZone)}` :
+                                kind === 'sunshine' ? 'Off (30 minutes per update)' : 'Off'}</small></span>
                         <span className="ss-partner-switch" aria-hidden="true"><span /></span>
                     </button>;
                 })}
@@ -46,12 +47,12 @@ export default function PartnerRightNow({ areas, kindsFor, updates, onStart, onS
             {onAddArea ? <button type="button" className="ss-partner-button ss-partner-button--soft" onClick={onAddArea}>Add an area</button> : null}
         </div></div> : null}
         <div className="ss-partner-now-guest" role="status">
-            <h4>What guests would see</h4>
+            <h4>{published ? 'Published venue reports' : 'What guests would see'}</h4>
             {updates.length ? <ul>{updates.map(update => <li key={`${update.areaId}:${update.kind}`}>
                 <ClayIcon name={UPDATE_KINDS[update.kind].icon} size={28} />
                 <span><strong>{areaUpdateLine(update)}</strong><small>{areaUpdateTimes(update, timeZone)}</small></span>
             </li>)}</ul> : <p>Nothing right now. Your card shows your listing as usual.</p>}
-            <p className="ss-partner-now-note">Preview only: these show on this phone’s card and map pin. Guests will see them once partner sign-in and publishing are built.</p>
+            <p className="ss-partner-now-note">{published ? 'Each tap publishes to guests. Sun on seating expires in 30 minutes.' : 'Preview only: these show on this phone’s card and map pin. Guests will see them once partner sign-in and publishing are built.'}</p>
         </div>
     </section>;
 }

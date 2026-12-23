@@ -2,8 +2,8 @@ import { UPDATE_KINDS, currentAreaUpdates } from './areaUpdates.js';
 
 /**
  * What a map pin shows: the reasons to go to a venue right now. Sun on the
- * outdoor area comes from the pin's own sun reading; everything else only from
- * a running right-now update (areaUpdates.js), never from a listing saying the
+ * outdoor area comes from the pin's own sun reading or a staff report of it;
+ * everything else only from a running right-now update (areaUpdates.js), never from a listing saying the
  * venue owns a fireplace or umbrellas.
  *
  * Listed in the order they lead a pin. `icon` is a clay pin image
@@ -11,10 +11,10 @@ import { UPDATE_KINDS, currentAreaUpdates } from './areaUpdates.js';
  */
 export const PIN_FEATURES = Object.freeze([
     { key: 'fireplace', icon: 'fireplace', kinds: ['fireplace', 'firepit'] },
-    { key: 'sun', icon: 'sun', kinds: [] },
+    { key: 'sun', icon: 'sun', kinds: ['sunshine'] },
     { key: 'heaters', icon: 'heater', kinds: ['heaters'] },
     { key: 'umbrellas', icon: 'umbrella', kinds: ['umbrellas'] },
-    { key: 'shelter', icon: 'wind-sheltered', kinds: ['blinds'] },
+    { key: 'shelter', icon: 'pergola', kinds: ['shelter', 'blinds'] },
     { key: 'aircon', icon: 'air-con', kinds: ['aircon'] },
 ].map(Object.freeze));
 
@@ -26,17 +26,19 @@ export const PIN_FEATURES_SHOWN = 2;
 
 /**
  * The features of one pin.
- * @param {{ inSun?: boolean, liveFeatures?: { areaUpdates?: object[] }|null, now?: number }} input
+ * @param {{ inSun?: boolean, sunReports?: boolean, liveFeatures?: { areaUpdates?: object[] }|null, now?: number }} input
  *   inSun: the pin's own reading says direct sun, and the sun is up.
+ *   sunReports: false after dark or while it's raining, when a report of sun on
+ *   the seating can't outrank the sky. The pin's label still names the report.
  * @returns {Array<{ key: string, icon: string, label: string|null }>} `label` is
- *   the update's words ("Heaters on"); null for the sun, which the pin's own label says.
+ *   the update's words ("Heaters on"); null for a sun reading, which the pin's own label says.
  */
-export function pinFeatures({ inSun = false, liveFeatures = null, now = Date.now() } = {}) {
+export function pinFeatures({ inSun = false, sunReports = true, liveFeatures = null, now = Date.now() } = {}) {
     const running = currentAreaUpdates(liveFeatures?.areaUpdates, now);
     return PIN_FEATURES.flatMap(({ key, icon, kinds }) => {
-        if (key === 'sun') return inSun ? [{ key, icon, label: null }] : [];
-        const update = running.find(entry => kinds.includes(entry.kind));
-        return update ? [{ key, icon, label: UPDATE_KINDS[update.kind].label }] : [];
+        const update = key === 'sun' && !sunReports ? null : running.find(entry => kinds.includes(entry.kind));
+        if (update) return [{ key, icon: UPDATE_KINDS[update.kind].icon, label: UPDATE_KINDS[update.kind].label }];
+        return key === 'sun' && inSun ? [{ key, icon, label: null }] : [];
     });
 }
 

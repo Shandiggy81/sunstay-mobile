@@ -7,7 +7,7 @@ import VenueIcon from './common/VenueIcon';
 import LiveSunTimeline from './LiveSunTimeline';
 import { OFFERINGS_PREVIEW } from '../utils/venueOfferings';
 import { accessSourceLine, venueAccessibleToilet } from '../utils/venueAccess.js';
-import { PUBLIC_TOILET_CREDIT, publicToiletDirectionsUrl, publicToiletHours, publicToiletLine } from '../utils/publicToilets.js';
+import { PUBLIC_TOILET_CREDIT, publicToiletHours, publicToiletKind, publicToiletLine } from '../utils/publicToilets.js';
 import { PHOTO_COMING_SOON_MESSAGE } from '../utils/demoDeadEnds';
 
 const PHOTO_NOTICE_MS = 4500;
@@ -169,7 +169,7 @@ export function VenueOfferingsList({ offerings, amenities = [] }) {
 
 const TOILET_LEAD = {
   no: 'This venue doesn’t have an accessible toilet. The nearest listed public one:',
-  unknown: 'We can’t confirm an accessible toilet inside. The nearest listed public one:',
+  unknown: 'The nearest listed public one:',
   yes: 'Outside the venue, if you need one:',
 };
 
@@ -188,26 +188,28 @@ export function AccessSection({ access, publicToilet = null }) {
           <ul>{access.facts.map(fact => <li key={fact.key} data-tone={fact.tone}>
             <ClayIcon name={fact.icon} size={44} /><span>{fact.tone === 'heads-up' ? <span className="sr-only">Heads-up: </span> : null}{fact.text}</span>
           </li>)}</ul>
+          {venueAccessibleToilet(access) === 'unknown' ? <p>On-site wheelchair-accessible toilet not confirmed.</p> : null}
           <p className="ss-venue-fact-source">{accessSourceLine(access)}</p>
         </> : <div className="ss-access-unknown"><ClayIcon name="toilet" size={44} /><p>Steps, lifts and toilets aren't confirmed for this venue yet. Worth a quick call before you go.</p></div>}
       </div>
       <div className="ss-access-card ss-access-card--public">
         <h4>Public toilets nearby</h4>
-        {publicToilet ? <div data-public-toilet="accessible">
+        {publicToilet ? <div data-public-toilet={publicToilet.accessible === true ? 'accessible' : 'unverified'}>
           <p className="ss-access-lead">{TOILET_LEAD[venueAccessibleToilet(access)]}</p>
           <div className="ss-access-toilet">
-            <ClayIcon name="public-toilet-accessible" size={76} />
+            <ClayIcon name={publicToilet.accessible === true ? 'public-toilet-accessible' : 'public-toilet'} size={76} />
             <div>
-              <h5>Wheelchair-accessible public toilet</h5>
+              <h5>{publicToiletKind(publicToilet)}</h5>
               <p><strong>{publicToilet.name}</strong></p>
               <p>{publicToiletLine(publicToilet)}</p>
               {publicToiletHours(publicToilet.hours) ? <p>{publicToiletHours(publicToilet.hours)}</p> : null}
             </div>
           </div>
           <div className="ss-access-actions">
-            <a href={publicToiletDirectionsUrl(publicToilet)} target="_blank" rel="noopener noreferrer" aria-label={`Walk there: directions to ${publicToilet.name}`} className="ss-access-go">Walk there</a>
+            <a href={publicToilet.directions} target="_blank" rel="noopener noreferrer" aria-label={`Walk there: directions to ${publicToilet.name}`} className="ss-access-go">Walk there</a>
             <a href={publicToilet.url} target="_blank" rel="noopener noreferrer" aria-label={`Details: ${publicToilet.name} on the Toilet Map`} className="ss-access-more">Details</a>
           </div>
+          <p className="ss-venue-fact-source">Straight-line distance. We haven’t checked the walk for steps or kerbs.</p>
         </div> : null}
         <div className="ss-access-toilet ss-access-toilet--all" data-public-toilet="any">
           <ClayIcon name="public-toilet" size={56} />
@@ -303,7 +305,8 @@ export function VibeSection({ onManage, venueName }) {
     </label>
     <p role="status" aria-live="polite" className={photoNotice ? 'ss-venue-fact-source' : 'sr-only'}>{photoNotice ? PHOTO_COMING_SOON_MESSAGE : ''}</p>
     {onManage ? <button type="button" onClick={onManage} className="ss-venue-list-action">
-      <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>Partner preview · changes stay on this device</span></span><ChevronRight size={20} aria-hidden="true" />
+      <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>{import.meta.env.VITE_VENUE_REPORTS === '1'
+        ? 'Manager sign-in for public updates' : 'Partner preview · changes stay on this device'}</span></span><ChevronRight size={20} aria-hidden="true" />
     </button> : null}
   </div>;
 }

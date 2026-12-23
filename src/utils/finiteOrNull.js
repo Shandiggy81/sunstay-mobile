@@ -11,7 +11,7 @@
  * @returns {number|null}
  */
 export function finiteOrNull(value) {
-    if (value === null || value === undefined || value === '' || typeof value === 'boolean') {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) {
         return null;
     }
     const n = Number(value);

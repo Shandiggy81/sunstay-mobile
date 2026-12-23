@@ -6,6 +6,7 @@ import OutsideToday from './OutsideToday.jsx';
 import WindToday from './WindToday.jsx';
 import PartnerToolsEditor from './PartnerToolsEditor.jsx';
 import PartnerRightNow from './PartnerRightNow.jsx';
+import PublishedRightNow from './PublishedRightNow.jsx';
 import { PartnerAreasEditor, PartnerMenuEditor } from './PartnerAreasEditor.jsx';
 import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
@@ -83,7 +84,7 @@ function ListingRow({ row, icon, onOpen }) {
     </button>;
 }
 
-function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFeatures, onVenueUpdate }) {
+function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFeatures, onVenueUpdate, published, refreshReports }) {
     const venueId = venue.id;
     const venueName = venue.venueName || venue.name || 'Your venue';
     const type = partnerType(venue);
@@ -386,7 +387,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
             <header className="ss-partner-header">
                 <div className="ss-partner-title">
                     <h2 id="partner-preview-title">{venueName}</h2>
-                    <p className="ss-partner-subtitle"><ClayIcon name={type.icon} size={24} /><span>{type.label} · Partner preview, changes stay on this phone</span></p>
+                    <p className="ss-partner-subtitle"><ClayIcon name={type.icon} size={24} /><span>{type.label} · {published ? 'Right now reports are public. Other edits are previews.' : 'Partner preview, changes stay on this phone'}</span></p>
                 </div>
                 <button type="button" className="ss-partner-close" onClick={onClose} aria-label="Close partner preview"><X size={20} aria-hidden="true" /></button>
             </header>
@@ -409,7 +410,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         {todayLabel ? <p className="ss-partner-today-date">{todayLabel}</p> : null}
                         <PartnerTodoList tasks={tasks} onTask={openTask} heading="Before you host" />
                     </>}
-                    {nowAreas.length || areaUpdates.length ? <PartnerRightNow areas={nowAreas} kindsFor={area => partnerAreaUpdateKinds(area, venue, previewedTags)}
+                    {published ? <PublishedRightNow venueId={venueId} updates={areaUpdates} timeZone={timeZone} refresh={refreshReports} />
+                    : nowAreas.length || areaUpdates.length ? <PartnerRightNow areas={nowAreas} kindsFor={area => partnerAreaUpdateKinds(area, venue, previewedTags)}
                         updates={areaUpdates} onStart={startUpdate} onStop={stopUpdate} timeZone={timeZone}
                         hint={service ? areaHint : null} onAddArea={service ? event => openSheet('areas', event.currentTarget) : null} /> : null}
                 </div>

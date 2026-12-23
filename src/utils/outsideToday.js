@@ -15,6 +15,7 @@ import { formatHour, slotForecastShare } from './sunForecastState.js';
 import { windBand, windWord } from './venueConditionChips.js';
 import { venueHour, venueTimeParts } from './venueTime.js';
 import { rowWindKmh } from './windComfortView.js';
+import { toWindKmh, windDegrees } from './windUnits.js';
 import { venueDayBounds } from './balconySunEngine.js';
 import { generateHourlyForecast, getComfortZone, getVenueWindExposure, getWindWarning, measuredWindOptions, readWindSpeed, resolveVenueWindFactor } from '../data/windIntelligence.js';
 
@@ -152,7 +153,7 @@ export function outsideToday(input = {}) {
 
     const base = sky.map((slot, hour) => {
         const row = rowByHour.get(hour) ?? null;
-        const windKmh = row ? finite(rowWindKmh(row)) : null;
+        const windKmh = row ? toWindKmh(rowWindKmh(row)) : null;
         return {
             hour,
             isDaylight: daylightAt(hour, slot),
@@ -166,7 +167,7 @@ export function outsideToday(input = {}) {
             windKmh,
             windLevel: verdictWindLevel(windKmh),
             feelsLike: finite(row?.feelsLike),
-            windFrom: finite(row?.windDirection),
+            windFrom: windDegrees(row?.windDirection),
             rainChance: finite(slot?.rainChance),
             // Not this venue's own shelter figure, or no forecast for the hour.
             estimated: Boolean(row) && (row.source === 'estimate'
@@ -177,7 +178,7 @@ export function outsideToday(input = {}) {
     // "Now" uses what the card already shows for this moment.
     const withLive = base.map((entry) => {
         if (entry.hour !== nowHour || !live) return entry;
-        const windKmh = finite(live.windKmh) ?? entry.windKmh;
+        const windKmh = toWindKmh(live.windKmh) ?? entry.windKmh;
         // With today's windows as the shade, the score's year-round reading is left out (see applyLiveSun).
         const sunFraction = shade?.source === 'windows' || finite(live.sunFraction) == null ? null : clamp01(live.sunFraction);
         return applyLiveSun({
@@ -185,8 +186,8 @@ export function outsideToday(input = {}) {
             windKmh,
             windLevel: verdictWindLevel(windKmh),
             feelsLike: finite(live.feelsLike) ?? entry.feelsLike,
-            windFrom: live.windFrom === undefined ? entry.windFrom : finite(live.windFrom),
-            estimated: false,
+            windFrom: live.windFrom === undefined ? entry.windFrom : windDegrees(live.windFrom),
+            estimated: toWindKmh(live.windKmh) == null ? entry.estimated : false,
         }, live.sunKind ?? null, sunFraction, live.rain === 'likely');
     });
 
@@ -247,6 +248,8 @@ export function outsideToday(input = {}) {
         isNow,
         nowHour,
         selectedHour,
+        date: forecast.date ?? null,
+        timezone: forecast.timezone ?? null,
         timeLabel,
         whenLabel: isNow ? 'Right now' : `At ${timeLabel}`,
         // null: the venue's surroundings are not mapped, so the sun lane is the sky alone.
@@ -323,8 +326,8 @@ export function venueDayWind({ weather, venue, microclimate = null, dayKey, time
     const temp = finite(weather.main?.temp);
     if (temp == null) return null;
     const windMs = readWindSpeed(weather.wind?.speed);
-    const direction = finite(weather.windDirection ?? weather.wind?.deg);
-    const gustKmh = finite(weather.windGusts);
+    const direction = windDegrees(weather.windDirection ?? weather.wind?.deg);
+    const gustKmh = toWindKmh(weather.windGusts);
     const gustMs = gustKmh == null ? null : gustKmh / 3.6;
     const measured = measuredWindOptions(microclimate, direction);
     let dayStart;

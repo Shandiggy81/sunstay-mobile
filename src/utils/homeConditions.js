@@ -32,7 +32,7 @@ export function homeConditions(weather, { now = new Date(), sky } = {}) {
     const wind = finiteOrNull(weather.windKmh);
     const gusts = finiteOrNull(weather.windGusts);
     const main = weather.weather?.[0]?.main;
-    if (precipitation == null && probability == null && feels == null && wind == null && !main) return null;
+    if (precipitation == null && probability == null && feels == null && wind == null && gusts == null && !main) return null;
 
     const verdict = sky === undefined ? citySkyNow(weather, { now }) : sky;
     if (verdict?.rain) return 'wet';
@@ -141,8 +141,12 @@ export function rowComfortReason(venue, kind, { fireplaceOn = false, heatersOn =
  * - cold:  warm indoors 2, outdoor heaters 1.
  * - windy: sheltered or behind a windbreak 1.
  */
-export function comfortTier(venue, kind) {
+export function comfortTier(venue, kind, live = null) {
     if (kind !== 'wet' && kind !== 'cold' && kind !== 'windy') return 0;
+    const active = live?.activeKinds ?? [];
+    if (kind === 'cold' && active.some(k => ['fireplace', 'heaters', 'firepit'].includes(k))) return 3;
+    if (kind === 'wet' && active.includes('shelter')) return 3;
+    if (kind === 'windy' && active.includes('blinds')) return 2;
     const c = venueComfort(venue);
     if (kind === 'wet') return c.indoorWarm ? 2 : c.sheltered ? 1 : 0;
     if (kind === 'cold') return c.indoorWarm ? 2 : c.outdoorHeat ? 1 : 0;
@@ -153,24 +157,24 @@ export function comfortTier(venue, kind) {
  * Stable re-rank: comfort tier first, the incoming (sun) order within a tier.
  * Returns the same array when nothing would change.
  */
-export function rankForConditions(venues, kind) {
+export function rankForConditions(venues, kind, features) {
     if (!Array.isArray(venues) || venues.length < 2 || !['wet', 'cold', 'windy'].includes(kind)) return venues;
-    const tiers = venues.map((venue, index) => ({ venue, index, tier: comfortTier(venue, kind) }));
+    const tiers = venues.map((venue, index) => ({ venue, index, tier: comfortTier(venue, kind, features?.[venue.id]) }));
     if (tiers.every(entry => entry.tier === 0)) return venues;
     return tiers.sort((a, b) => b.tier - a.tier || a.index - b.index).map(entry => entry.venue);
 }
 
 /**
  * The clause after the venue count on the home sheet, or null to keep the
- * existing sun clause. Counts only venues with declared comfort facts.
+ * existing sun clause. Counts the same tiers as the sort, including active reports.
  * `rain` is the sky-now verdict's rain ('raining' | 'likely'): a wet clause
  * says "raining" only with rain in the current reading, else "rain likely".
  */
-export function conditionsClause(venues, kind, { rain = null } = {}) {
+export function conditionsClause(venues, kind, { rain = null, features } = {}) {
     if (!['wet', 'cold', 'windy', 'grey'].includes(kind)) return null;
     // A grey day keeps the sun order but counts the same cosy venues as a wet one.
     const countKind = kind === 'grey' ? 'wet' : kind;
-    const n = (Array.isArray(venues) ? venues : []).filter(venue => comfortTier(venue, countKind) > 0).length;
+    const n = (Array.isArray(venues) ? venues : []).filter(venue => comfortTier(venue, countKind, features?.[venue.id]) > 0).length;
     const lead = { wet: rainClauseWord(rain), cold: 'chilly out', windy: 'windy', grey: 'overcast' }[kind];
     if (n === 0) return lead;
     const what = { wet: 'cosy and dry', cold: 'with heating', windy: 'sheltered', grey: 'cosy' }[kind];
@@ -180,7 +184,7 @@ export function conditionsClause(venues, kind, { rain = null } = {}) {
 const SORT_LABELS = { wet: 'Cosy and dry first', cold: 'Warmest first', windy: 'Sheltered first' };
 
 /** The list's sort chip when comfort leads the order, or null for "Sunniest first". */
-export function comfortSortLabel(venues, kind) {
+export function comfortSortLabel(venues, kind, features) {
     if (!SORT_LABELS[kind]) return null;
-    return (Array.isArray(venues) ? venues : []).some(venue => comfortTier(venue, kind) > 0) ? SORT_LABELS[kind] : null;
+    return (Array.isArray(venues) ? venues : []).some(venue => comfortTier(venue, kind, features?.[venue.id]) > 0) ? SORT_LABELS[kind] : null;
 }

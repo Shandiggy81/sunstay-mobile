@@ -168,7 +168,7 @@ test('toilets inside the venue and public ones nearby are separate, and only a l
   await expect(accessible.getByRole('heading', { name: 'Wheelchair-accessible public toilet' })).toBeVisible();
   await expect(accessible.locator('img')).toHaveAttribute('src', /\/public-toilet-accessible(?:-[^/]+)?\.webp$/);
   const walk = accessible.getByRole('link', { name: /^Walk there: directions to Prahran Market$/ });
-  await expect(walk).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-37\.\d+,14[45]\.\d+&travelmode=walking$/);
+  await expect(walk).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-37\.\d+%2C14[45]\.\d+&travelmode=walking$/);
   await expect(accessible.getByRole('link', { name: /^Details: / })).toHaveAttribute('href', /^https:\/\/toiletmap\.gov\.au\/facility\//);
   const any = access.locator('[data-public-toilet="any"]');
   await expect(any.locator('img')).toHaveAttribute('src', /\/public-toilet(?:-(?!accessible)[^/]+)?\.webp$/);
@@ -197,7 +197,7 @@ test('a feature switched on glows on the card and the list row, and says it is a
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   await page.getByRole('searchbox').or(page.getByRole('combobox')).first().fill('Wonderland');
   const row = page.locator('.ss-venue-list-card').filter({ hasText: 'Wonderland Bar' }).first();
-  await expect(row.locator('.ss-vlc-moment--live')).toContainText('Fireplace lit · Lounge +1 more · preview');
+  await expect(row.locator('.ss-vlc-moment--live')).toContainText('Fireplace lit · Lounge; Air con on · Main room · preview');
   await expect(row.locator('.ss-vlc-moment--live .ss-feature[data-on]')).toHaveCount(2);
 });
 

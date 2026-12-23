@@ -231,7 +231,7 @@ test('right now: one tap posts an update for one area, both cards show it with i
   const garden = rightNow.getByRole('group', { name: 'Beer garden · Open-air' });
   // Updates go with the kind of area: no umbrellas inside, and no fireplace or fire pit the listing doesn't have.
   await expect(rightNow.getByRole('group', { name: 'Main room · Inside' }).getByRole('switch')).toHaveText(['Air con on Off']);
-  await expect(garden.getByRole('switch')).toHaveText(['Heaters on Off', 'Umbrellas up Off']);
+  await expect(garden.getByRole('switch')).toHaveText(['Heaters on Off', 'Umbrellas up Off', 'Sun on seating Off (30 minutes per update)', 'Sheltered seating available Off']);
   const guestBox = rightNow.getByRole('status');
   await expect(guestBox).toContainText('Nothing right now.');
   await expectTouchTargets(rightNow.locator('select, [role="switch"]'));
@@ -243,6 +243,13 @@ test('right now: one tap posts an update for one area, both cards show it with i
   await expect(heaters).toContainText('Until 6:05pm');
   await expect(guestBox).toContainText('Heaters on · Beer garden');
   await expect(guestBox).toContainText('Updated 5:05pm · until 6:05pm');
+  const sun = garden.getByRole('switch', { name: /^Sun on seating/ });
+  await sun.click();
+  await expect(sun).toContainText('Until 5:35pm');
+  await garden.getByRole('switch', { name: /^Umbrellas up/ }).click();
+  await sun.click();
+  await expect(guestBox).not.toContainText('Sun on seating');
+  await sun.click();
   await expect(guestBox).toContainText('Preview only');
 
   // Air con on, then off again before it ends.
@@ -260,6 +267,8 @@ test('right now: one tap posts an update for one area, both cards show it with i
   for (const where of [guest, card]) {
     const note = where.locator('.ss-venue-live-note');
     await expect(note).toContainText('Heaters on · Beer garden');
+    await expect(note).toContainText('Sun on seating · Beer garden');
+    await expect(note).toContainText('Umbrellas up · Beer garden');
     await expect(note).toContainText('Updated 5:05pm · until 6:05pm');
     await expect(note).toContainText('Partner preview on this device');
     await expect(note).not.toContainText('Set by the venue');

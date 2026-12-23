@@ -55,10 +55,10 @@ export function VenueGlance({ sun, best, tonight, hours = null }) {
 
 /**
  * Right-now updates for this venue's areas, each with when it was set and when
- * it ends, on the glow its map pin has. Until publishing exists they come only
- * from this device's partner preview, and say so.
+ * it ends, on the glow its map pin has. They say whose word they are: venue
+ * staff in the publishing pilot, otherwise only this device's partner preview.
  */
-export function LiveAreaUpdates({ updates = [], timeZone }) {
+export function LiveAreaUpdates({ updates = [], timeZone, source }) {
     if (!updates.length) return null;
     return (
         <div role="status" className="ss-venue-live-note">
@@ -68,7 +68,7 @@ export function LiveAreaUpdates({ updates = [], timeZone }) {
                     <span>{areaUpdateLine(update)}<small>{areaUpdateTimes(update, timeZone)}</small></span>
                 </li>
             ))}</ul>
-            <p className="ss-venue-live-note-source">{AREA_UPDATE_SOURCE}</p>
+            <p className="ss-venue-live-note-source">{source === 'venue_staff' ? 'Reported by venue staff, not a forecast' : AREA_UPDATE_SOURCE}</p>
         </div>
     );
 }

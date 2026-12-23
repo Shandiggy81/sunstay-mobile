@@ -39,8 +39,9 @@ export const CONDITION_CLAUSE_ICONS = Object.freeze({ wet: 'rain', cold: 'jacket
  * `rain` is the sky-now verdict's rain (skyNow.js), which picks the wet wording.
  * @returns {{ text: string, icon: string } | null}
  */
-export function homeSheetClause({ venues, condition, summary, night = false, rain = null }) {
-    const conditionText = conditionsClause(venues, condition, { rain });
+export function homeSheetClause({ venues, condition, summary, night = false, rain = null, features }) {
+    const conditionText = conditionsClause(venues, condition, { rain, features });
+    if (!condition && rain) return { text: rain === 'raining' ? 'raining' : 'rain likely', icon: 'rain' };
     if (conditionText) return { text: conditionText, icon: CONDITION_CLAUSE_ICONS[condition] };
     const text = homeSunClause(summary, night ? 'night' : null);
     if (!text) return null;

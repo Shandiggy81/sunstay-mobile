@@ -667,7 +667,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       <p className="ss-venue-sun-sentence">{staySun?.sentence ?? outsideSentence}</p>
                     </>}
                     {weatherUnavailable && !weatherLoading ? <p className="ss-venue-sun-caption" role="status">Live weather is unavailable right now, so the forecast below is limited.</p> : null}
-                    <LiveAreaUpdates updates={liveUpdates} timeZone={venueTimeZone} />
+                    <LiveAreaUpdates updates={liveUpdates} source={liveVenueFeatures?.[venue.id]?.source} timeZone={venueTimeZone} />
                     <VenueGlance sun={sunTile} best={bestTile} tonight={tonight} hours={hoursView.verified ? hoursView.text : null} />
                     <ListedComforts comforts={comforts} />
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />

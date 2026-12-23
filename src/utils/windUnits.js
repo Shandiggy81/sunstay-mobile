@@ -2,6 +2,12 @@ import { finiteOrNull } from './finiteOrNull.js';
 
 export const MS_TO_KMH = 3.6;
 
+/** Meteorological degrees FROM true north, not the arrow's direction of travel. */
+export function windDegrees(value) {
+    const n = finiteOrNull(value);
+    return n != null && n >= 0 && n <= 360 ? n % 360 : null;
+}
+
 /**
  * Convert a wind value to km/h.
  * Open-Meteo `wind_speed_unit=kmh` (the API default) is already km/h.

@@ -25,7 +25,8 @@ if (import.meta.env.DEV) {
     { name: 'Air con on', x: 34, y: 57, view: { score: 55, features: has('aircon') } },
     { name: 'Selected', x: 72, y: 64, view: { score: 90, selected: true, features: has('sun') } },
     { name: 'Plain café', x: 14, y: 71, view: { score: 60, iconUrl: CLAY_PIN_URLS.coffee, emoji: '☕' } },
-    { name: 'Plain, rain', x: 42, y: 76, view: { score: 12, pinKey: 'rain', iconUrl: CLAY_PIN_URLS.pint, emoji: '🍺' } },
+    { name: 'Shelter', x: 44, y: 22, view: { score: 40, features: has('shelter') } },
+    { name: 'Sunny seat, raining', x: 42, y: 76, view: { score: 92, pinKey: 'rain', rainKind: 'raining', iconUrl: CLAY_PIN_URLS.pint, emoji: '🍺' } },
     { name: 'Fire + sun + heaters', x: 32, y: 92, view: { score: 90, features: has('fireplace', 'sun', 'heaters') } },
     { name: 'Night', x: 86, y: 84, view: { score: 0, nightMode: true, iconUrl: CLAY_PIN_URLS.cocktail, emoji: '🍸' } },
   ];

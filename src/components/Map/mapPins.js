@@ -71,7 +71,7 @@ function paintPinIcon(icon, view) {
 
 /** The medallions of a pin with something on, rebuilt only when what they show changes. */
 function paintFeatures(bubble, view) {
-    const key = `${view.features.map(feature => feature.key).join(' ')}+${view.more}`;
+    const key = `${view.features.map(feature => `${feature.key}:${feature.icon}`).join(' ')}+${view.more}`;
     if (bubble.dataset.painted === key) return;
     bubble.dataset.painted = key;
     bubble.querySelectorAll('.ss-pin-face, .ss-pin-more').forEach(part => part.remove());
@@ -117,6 +117,9 @@ export function paintMarkerEl(el, view) {
     }
     // The venue first, so pins can be told apart ("Mr Tulk, After dark", not "After dark").
     el.setAttribute('aria-label', pinAccessibleName(view));
+    el.dataset.activeKinds = view.activeKinds ?? '';
+    el.dataset.updateSource = view.updateSource ?? '';
+    el.title = view.liveNote ?? '';
     el.dataset.sunTier = view.tier;
     el.dataset.ring = view.ring ? 'true' : 'false';
     el.dataset.highlighted = view.raised ? 'true' : 'false';

@@ -44,6 +44,11 @@ export function sunTier(score) {
     return 'low';
 }
 
+/** What the sky says over a high reading: a pin never glows gold under rain or cloud. Null when it's clear or unknown. */
+function pinSkyLabel({ skyKind, rainKind } = {}) {
+    return rainKind === 'raining' ? 'Raining' : skyKind === 'rain' ? 'Rain likely' : skyKind === 'cloud' ? 'Cloudy' : null;
+}
+
 /**
  * @param {{ pinKey?: string, score?: number|null, emoji?: string|null, iconUrl?: string|null, selected?: boolean, highlighted?: boolean, night?: boolean, nightMode?: boolean, features?: Array<{ key: string, icon: string, label: string|null }> }} input
  *   night: the sun is down at the map's time; the pin shows a moon, not 0.
@@ -53,13 +58,13 @@ export function sunTier(score) {
  *   pairing). It raises the pin above every other, the selected one included.
  *   features: pinFeatures() for this venue, in the order they lead the pin.
  */
-export function sunPinView({ pinKey = 'default', score = null, emoji = null, iconUrl = null, selected = false, highlighted = false, night = false, nightMode = false, features = [] } = {}) {
-    const n = Number.isFinite(score) ? Math.round(score) : null;
+export function sunPinView({ pinKey = 'default', score = null, emoji = null, iconUrl = null, selected = false, highlighted = false, night = false, nightMode = false, skyKind, rainKind, features = [] } = {}) {
+    const skyLabel = pinSkyLabel({ skyKind, rainKind });
+    const n = Number.isFinite(score) ? (skyLabel || night ? 0 : Math.round(score)) : null;
     const level = sunTier(n);
     // Selection adds a ring; the pin keeps saying why to go.
     const style = SUN_PIN_TIERS[selected && !features.length ? 'selected' : level];
     const icon = typeof emoji === 'string' && emoji.trim() ? emoji.trim() : '📍';
-    const live = features.map(feature => feature.label).filter(Boolean);
     return {
         tier: selected ? 'selected' : level,
         features: features.slice(0, PIN_FEATURES_SHOWN),
@@ -71,9 +76,7 @@ export function sunPinView({ pinKey = 'default', score = null, emoji = null, ico
         bg: style.bg,
         border: style.border,
         text: style.text,
-        label: nightMode || (night && n != null) ? 'After dark' : n == null ? UNKNOWN_WORDS : TIER_WORDS[level],
-        // Updates only live on this device until partners can publish, so the label says so.
-        live: live.length ? `${live.join(', ')} (partner preview)` : null,
+        label: nightMode || (night && n != null) ? 'After dark' : skyLabel ?? (n == null ? UNKNOWN_WORDS : TIER_WORDS[level]),
         // A selected or highlighted pin also gets a ring, so the cue is a
         // shape and not colour alone; highlighted also grows a little.
         ring: Boolean(selected || highlighted),
@@ -82,9 +85,9 @@ export function sunPinView({ pinKey = 'default', score = null, emoji = null, ico
     };
 }
 
-/** True when the reading says direct sun on the outdoor area, the sun is up and it isn't raining. */
-export function pinInSun({ score = null, pinKey = null, night = false, nightMode = false } = {}) {
-    return !night && !nightMode && pinKey !== 'rain' && sunTier(score) === 'full';
+/** True when the reading says direct sun on the outdoor area, the sun is up and the sky isn't wet or cloudy. */
+export function pinInSun({ score = null, pinKey = null, night = false, nightMode = false, skyKind, rainKind } = {}) {
+    return !night && !nightMode && pinKey !== 'rain' && !pinSkyLabel({ skyKind, rainKind }) && sunTier(score) === 'full';
 }
 
 /**
@@ -120,11 +123,11 @@ export function clusterSize(count) {
 /**
  * A venue pin's accessible name: the venue, any sun-moment badge, the pin's
  * sun label ("In the sun", or "After dark" at night), then what's switched on
- * ("Umbrellas up, Heaters on (partner preview)"). With the venue first, a
+ * and where ("Umbrellas up · Courtyard · preview"). With the venue first, a
  * screen reader can tell the pins apart.
  */
-export function pinAccessibleName({ venueName = null, momentBadge = null, label = null, live = null } = {}) {
-    return [venueName, momentBadge?.label, label, live]
+export function pinAccessibleName({ venueName = null, momentBadge = null, label = null, liveNote = null } = {}) {
+    return [venueName, momentBadge?.label, label, liveNote]
         .map(value => (typeof value === 'string' ? value.trim() : ''))
         .filter(Boolean)
         .join(', ');

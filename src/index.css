@@ -4951,6 +4951,8 @@ body,
 .ss-filter-chip-emoji { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ss-filter-chip-check { flex-shrink: 0; color: var(--color-gold-text); }
 .ss-filter-chip--active { background: #fef3c7; border-color: var(--color-gold-fill); }
+.ss-filter-more { margin-top: 22px; }
+.ss-filter-more > p { margin-top: 4px; font-size: var(--text-caption); font-weight: 600; color: #64748b; }
 .ss-filter-all { margin-top: 22px; }
 .ss-filter-all > h4 { margin-bottom: 6px; }
 .ss-filter-group { border-bottom: 1px solid var(--color-warm-rule); }
@@ -5613,7 +5615,7 @@ body,
 .ss-discovery-context { margin: 0; color: #334155; font-size: var(--text-caption); font-weight: 700; line-height: 1.5; }
 .ss-discovery-source { margin: 3px 0 0; color: #475569; font-size: var(--text-caption); font-weight: 600; line-height: 1.5; }
 .ss-vlc-moment { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 4px 0 0; padding: 6px 12px 6px 6px; border-radius: var(--radius-pill); background: #fdf6e6; color: var(--color-gold-text); font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; }
-.ss-vlc-moment--live { margin-top: 6px; padding: 8px 14px 8px 10px; background: linear-gradient(100deg, #ffe3c2, #fff7ea 75%); font-size: var(--text-body); font-weight: 800; }
+.ss-vlc-moment--live { margin-top: 6px; padding: 8px 14px 8px 10px; border-radius: 28px; background: linear-gradient(100deg, #ffe3c2, #fff7ea 75%); font-size: var(--text-body); font-weight: 800; }
 .ss-vlc-moment--live:has(.ss-feature[data-feature="aircon"]:first-child) { background: linear-gradient(100deg, #cdecfd, #f3fbff 75%); color: #0b4a6f; }
 .ss-vlc-moment-art { display: flex; flex: 0 0 auto; }
 .ss-vlc-moment-art > * + * { margin-left: -8px; }

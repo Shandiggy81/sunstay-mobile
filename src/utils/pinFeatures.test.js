@@ -31,6 +31,18 @@ describe('pinFeatures', () => {
         assert.deepEqual(PIN_FEATURES.map(feature => feature.key), ['fireplace', 'sun', 'heaters', 'umbrellas', 'shelter', 'aircon']);
     });
 
+    it('shows sun that staff report, but not after dark or in the rain', () => {
+        const report = { liveFeatures: live('sunshine', 'umbrellas'), now };
+        assert.deepEqual(pinFeatures(report).map(f => [f.key, f.label]), [['sun', 'Sun on seating'], ['umbrellas', 'Umbrellas up']]);
+        assert.deepEqual(keys(pinFeatures({ ...report, inSun: true })), ['sun', 'umbrellas'], 'one sun, not two');
+        assert.deepEqual(keys(pinFeatures({ ...report, sunReports: false })), ['umbrellas']);
+    });
+
+    it('draws the update’s own art: a pergola for shelter, a windbreak for blinds', () => {
+        assert.equal(pinFeatures({ liveFeatures: live('shelter'), now })[0].icon, 'pergola');
+        assert.equal(pinFeatures({ liveFeatures: live('blinds'), now })[0].icon, 'wind-sheltered');
+    });
+
     it('never treats owning something as having it on, and drops ended updates', () => {
         assert.deepEqual(pinFeatures({ liveFeatures: { fireplaceOn: true, heatersOn: true }, now }), []);
         assert.deepEqual(pinFeatures({ liveFeatures: live('heaters'), now: now + 60 * 60000 }), []);
