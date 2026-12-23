@@ -6,6 +6,10 @@ import { forecastKindAt } from '../utils/venueFilters.js';
 import { skyPillWord } from '../utils/skyNow.js';
 import { angularDifference } from '../utils/balconySunEngine.js';
 import ClayIcon from './common/ClayIcon.jsx';
+import { FacingDial } from './OutdoorSun.jsx';
+import SunWindowsGraph from './SunWindowsGraph.jsx';
+import { cardSunWindows } from '../utils/sunWindowsCard.js';
+import { SUN_RATING_MEANING, sunRating } from '../utils/outdoorSun.js';
 import './OutsideToday.css';
 import './BuildingSunPlan.css';
 
@@ -80,16 +84,33 @@ function BuildingPicture({ view, pale }) {
     );
 }
 
-function SideCards({ sides }) {
+/** Every side the same way: where it faces, how much sun, and when, on the shared sun graph. */
+function SideCards({ sides, day }) {
     return (
-        <ul className="ss-building-sun__sides">
-            {sides.map(side => <li key={side.id} data-building-side data-lit={side.lit || undefined}>
-                <strong>{side.name}</strong>
-                {side.most && <span className="ss-building-sun__most">Most sun</span>}
-                {side.window && <><span className="ss-building-sun__duration">{side.duration}</span><span>{side.window}</span></>}
-                <span className="ss-building-sun__status">{side.status}</span>
-            </li>)}
-        </ul>
+        <>
+            <ul className="ss-building-sun__sides">
+                {sides.map(side => {
+                    const rating = sunRating(side.totalMinutes);
+                    const sun = side.totalMinutes == null ? null
+                        : cardSunWindows({ windows: side.windows, date: day.date, timeZone: day.timeZone, sunrise: day.sunrise, sunset: day.sunset });
+                    return <li key={side.id} data-building-side data-lit={side.lit || undefined}>
+                        <div className="ss-building-sun__side-head">
+                            {Number.isFinite(side.bearing) && <FacingDial facing={side.bearing} size={52} />}
+                            <div>
+                                <strong>{side.name}</strong>{' '}
+                                {rating && <span className="ss-building-sun__rating" data-sun-rating={rating.key}>{rating.word}</span>}
+                                {side.most && <>{' '}<span className="ss-building-sun__most">Most sun</span></>}
+                            </div>
+                            {side.window && rating.index > 0 && <span className="ss-building-sun__duration">{side.duration}</span>}
+                        </div>
+                        {sun && <SunWindowsGraph variant="mini" {...sun} axisStart={sun.sunrise ?? undefined} axisEnd={sun.sunset ?? undefined} now={null} />}
+                        <p className="ss-building-sun__side-foot">{side.window && rating.index > 0 && <><span>{side.window}</span>{' '}</>}
+                            <span className="ss-building-sun__status">{side.status}</span></p>
+                    </li>;
+                })}
+            </ul>
+            <p className="ss-building-sun__note">{SUN_RATING_MEANING}</p>
+        </>
     );
 }
 
@@ -132,7 +153,7 @@ export default function BuildingSunPlan({ day, now, forecast = null, sky = null,
                 </div>
                 {shared && picked != null && <button type="button" className="ss-outside__now" onClick={() => onSelectMinutes(null)}>Back to now</button>}
             </> : <p className="ss-building-sun__empty">Sun estimate unavailable</p>}
-            {children ? children(view || null) : view ? <SideCards sides={view.sides} /> : null}
+            {children ? children(view || null) : view ? <SideCards sides={view.sides} day={day} /> : null}
             {windLine && <p className="ss-building-sun__note ss-building-sun__wind"><ClayIcon name="windsock" size={24} />{windLine}</p>}
         </div>
     );

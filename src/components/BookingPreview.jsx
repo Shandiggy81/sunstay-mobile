@@ -1,9 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
+import OutdoorSun, { FacingDial, SeasonBars } from './OutdoorSun.jsx';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
 import { formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
-import { formatHour } from '../utils/sunForecastState.js';
+import { formatDuration } from '../utils/sunForecastState.js';
+import { dateForecastSpans } from '../utils/dayGraph.js';
+import { SUN_RATING_MEANING, facingWord, forecastEffect, seasonSun, sunMinutes, sunRating } from '../utils/outdoorSun.js';
 import { WeatherProvider, useWeather } from '../context/WeatherContext.jsx';
 import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS, BOOKING_DEMO_POINT } from '../data/bookingDemoListings.js';
 import {
@@ -36,7 +39,15 @@ const DEMO_PLACE = { ...BOOKING_DEMO_POINT, timeZone: TZ };
 function useDateForecast(date, today) {
   const { weather, loading, unavailable } = useWeather();
   const result = stayDateWeather({ venue: DEMO_PLACE, date, today, weather, loading, unavailable });
-  return { result, words: stayForecastText(result) };
+  return { result, words: stayForecastText(result), hourly: result.status === 'forecast' ? weather : null };
+}
+
+/** One stay's sun on one date: the shared panel, hatched where a loaded forecast hides the sun. */
+function StaySun({ item, date, today, sun }) {
+  const { hourly } = useDateForecast(date, today);
+  const seasons = useMemo(() => seasonSun(date, day => sunMinutes(demoSunDay(item, day))), [item, date]);
+  const spans = useMemo(() => hourly && sun ? dateForecastSpans({ weather: hourly, date, sunrise: sun.sunrise, sunset: sun.sunset, timeZone: TZ }) : null, [hourly, date, sun]);
+  return <OutdoorSun facing={item.facing} sun={sun} line={clearDaySunLine(sun)} seasons={seasons} weather={spans} />;
 }
 
 // The date's three kinds of evidence, each in its own labelled place: the clear-day
@@ -44,13 +55,14 @@ function useDateForecast(date, today) {
 function DateWeather({ date, today, model }) {
   const headingId = useId();
   const { result, words } = useDateForecast(date, today);
+  const effect = forecastEffect(result);
   return <section className="ss-book-preview__weather" aria-labelledby={headingId}>
     <h2 id={headingId}>Sun and weather for {formatDate(date)}</h2>
     <dl>
-      <div><dt><ClayIcon name="sun" size={28} /> Clear-day sun</dt><dd>{model}</dd></div>
-      <div><dt><ClayIcon name={result.status === 'forecast' ? weatherClayIcon(result.condition) : 'sun-cloud'} size={28} /> Forecast</dt>
-        <dd><span role="status">{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}</span></dd></div>
-      <div><dt><ClayIcon name="sun-calendar" size={28} /> {typicalMonthLabel(date)}</dt>
+      <div><dt><ClayIcon name="sun" size={40} /> Clear-day sun</dt><dd>{model}</dd></div>
+      <div><dt><ClayIcon name={result.status === 'forecast' ? weatherClayIcon(result.condition) : 'sun-cloud'} size={40} /> Forecast</dt>
+        <dd><span role="status">{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}{effect && <>{' '}<strong className="ss-book-preview__effect">{effect}</strong></>}</span></dd></div>
+      <div><dt><ClayIcon name="sun-calendar" size={40} /> {typicalMonthLabel(date)}</dt>
         <dd><a href={MELBOURNE_CLIMATE_URL} target="_blank" rel="noopener noreferrer">Melbourne monthly climate averages (Bureau of Meteorology)</a>
           {' '}<small>Long-term averages, not a forecast.</small></dd></div>
     </dl>
@@ -73,7 +85,7 @@ function IllustrativeInputs({ items, note }) {
   </div>;
 }
 
-function StayCard({ item, date, sun, onPreview }) {
+function StayCard({ item, date, today, sun, onPreview }) {
   const titleId = useId();
   const evidence = useMemo(() => demoOutdoorEvidence(item), [item]);
   return (
@@ -90,7 +102,7 @@ function StayCard({ item, date, sun, onPreview }) {
         {item.view && <p className="ss-book-preview__view"><ClayIcon name="morning-sun" size={24} />
           <span><strong>{item.view}</strong> from the room. A view isn’t sun on the seats: the graph below shows when sun reaches them.</span></p>}
         <p className="ss-book-preview__muted">Direct sun on the seats · clear day · {formatDate(date)}</p>
-        {sun && <SunWindowsGraph {...sun} now={null} className="ss-book-preview__graph" />}
+        <StaySun item={item} date={date} today={today} sun={sun} />
         <p className="ss-book-preview__muted">{item.comfort}</p>
         <IllustrativeInputs items={item.inputs} note={STAY_MODEL_NOTE} />
         <div className="ss-book-preview__card-action">
@@ -108,11 +120,12 @@ function StayCard({ item, date, sun, onPreview }) {
 function StayCompare({ items, sunById, date }) {
   return <ul className="ss-book-preview__compare" aria-label={`Outdoor areas compared, ${formatDate(date)}`}>
     {items.map(item => <li key={item.id}>
-      <ClayIcon name={item.icon} size={36} />
+      <ClayIcon name={item.icon} size={52} />
       <div>
         <strong>{item.title}</strong>
         <span>{item.outdoor}</span>
         <span className="ss-book-preview__compare-sun">{clearDaySunLine(sunById[item.id])}</span>
+        <span className="ss-book-preview__rating" data-sun-rating={sunRating(sunMinutes(sunById[item.id]))?.key}>{sunRating(sunMinutes(sunById[item.id]))?.word}</span>
         <span>{demoOutdoorEvidence(item)?.label}</span>
       </div>
     </li>)}
@@ -124,8 +137,12 @@ function SiteCard({ item, date, hours }) {
   const trading = useMemo(() => tradingWindow(date, hours), [date, hours]);
   const seats = useMemo(() => item.seats.map(seat => {
     const sun = demoSunDay(seat, date);
-    return { seat, sun, during: sunDuringHours(sun, trading), wind: windExposure(seat.wind), traffic: trafficExposure(seat.traffic) };
-  }), [item, date, trading]);
+    return {
+      seat, sun, during: sunDuringHours(sun, trading), wind: windExposure(seat.wind), traffic: trafficExposure(seat.traffic),
+      minutes: sunMinutes(sun),
+      seasons: seasonSun(date, day => sunDuringHours(demoSunDay(seat, day), tradingWindow(day, hours))?.sunMinutes),
+    };
+  }), [item, date, hours, trading]);
   return (
     <article className="ss-book-preview__card" aria-labelledby={titleId}>
       <div className="ss-book-preview__art" data-tone={item.id === 'corner-lease' ? 'evening' : 'morning'}>
@@ -138,20 +155,27 @@ function SiteCard({ item, date, hours }) {
         <strong className="ss-book-preview__pitch">{item.pitch}</strong>
         <p className="ss-book-preview__muted">Proposed seats · {tradingHoursLabel(hours)} · {formatDate(date)}</p>
         <ul className="ss-book-preview__seats">
-          {seats.map(({ seat, sun, during, wind, traffic }) => <li key={seat.id}>
-            <p className="ss-book-preview__seat-head"><strong>{seat.name}</strong> <span>{seat.count} seats</span></p>
+          {seats.map(({ seat, sun, during, wind, traffic, minutes, seasons }) => <li key={seat.id}>
+            <div className="ss-book-preview__seat-head">
+              <FacingDial facing={seat.facing} size={64} />
+              <div><p><strong>{seat.name}</strong> <span>{seat.count} seats</span></p>
+                <p>{Number.isFinite(seat.facing) ? `Faces ${facingWord(seat.facing).toLowerCase()}` : 'Open to the sky'}</p>
+                {sunRating(minutes) && <p><span className="ss-book-preview__rating" data-sun-rating={sunRating(minutes).key}>{sunRating(minutes).word}</span>
+                  {minutes > 0 && <>{' '}<span>{formatDuration(minutes)} all day</span></>}</p>}</div>
+            </div>
             <div className="ss-book-preview__seat-graph">
               {sun && <SunWindowsGraph variant="mini" {...sun} axisStart={trading.start} axisEnd={trading.end} now={null} />}
             </div>
-            <p className="ss-book-preview__seat-axis" aria-hidden="true"><span>{formatHour(hours.from)}</span><span>{formatHour(hours.to)}</span></p>
             <p className="ss-book-preview__seat-sun">{sunDuringHoursSentence(during)}</p>
             <p className="ss-book-preview__muted">{sunDuringHoursTotals(during)}</p>
-            <p className="ss-book-preview__exposure"><ClayIcon name={wind.icon} size={22} />
-              <span>Wind: {wind.word} <small>(estimate)</small> · {seat.windNote}</span></p>
-            {traffic && <p className="ss-book-preview__exposure"><ClayIcon name={traffic.icon} size={22} />
-              <span>Traffic: {traffic.word} <small>(estimate)</small></span></p>}
+            <ul className="ss-book-preview__exposure">
+              <li><ClayIcon name={wind.icon} size={44} /><span>Wind: {wind.word} <small>(estimate)</small>{' '}<small>{seat.windNote}</small></span></li>
+              {traffic && <li><ClayIcon name={traffic.icon} size={44} /><span>Traffic: {traffic.word} <small>(estimate)</small></span></li>}
+            </ul>
+            <SeasonBars seasons={seasons} title={`${hours.label} sun through the year`} note="In these hours, on a clear day in the middle of each season." />
           </li>)}
         </ul>
+        <p className="ss-book-preview__muted">{SUN_RATING_MEANING}</p>
         <IllustrativeInputs items={item.inputs} note={SITE_MODEL_NOTE} />
         <div className="ss-book-preview__card-action"><span>Example only · no listing, enquiry or inspection is available.</span></div>
       </div>
@@ -166,7 +190,8 @@ function DemoReservation({ item, date, outlookDate, today, checkOut, guests, nig
   const titleId = useId();
   const sun = useMemo(() => demoSunDay(item, outlookDate), [item, outlookDate]);
   const evidence = useMemo(() => demoOutdoorEvidence(item), [item]);
-  const { words } = useDateForecast(outlookDate, today);
+  const { result, words } = useDateForecast(outlookDate, today);
+  const effect = forecastEffect(result);
   useEffect(() => {
     // Move to the new step after the mobile scroller settles its layout.
     const frame = requestAnimationFrame(() => {
@@ -176,19 +201,21 @@ function DemoReservation({ item, date, outlookDate, today, checkOut, guests, nig
     return () => cancelAnimationFrame(frame);
   }, [confirmed]);
   return <section ref={panel} className="ss-book-preview__booking" aria-labelledby={titleId}>
-    <div className="ss-book-preview__booking-head"><ClayIcon name="sun-calendar" size={42} />
+    <div className="ss-book-preview__booking-head"><ClayIcon name={item.icon} size={76} />
       <div><p className="ss-book-preview__kicker">{confirmed ? 'Simulation only' : 'Step 3 · Review'}</p>
         <h2 id={titleId} ref={heading} tabIndex={-1}>{confirmed ? 'Demo booking confirmed' : 'Review your demo stay'}</h2></div>
     </div>
     <dl>
-      <div><dt>Stay</dt><dd>{item.title} · {item.space}</dd></div>
-      <div><dt>Outdoor area</dt><dd>{item.outdoor} <small>{evidence.label}{evidence.date && <>{' · '}<span className="ss-book-preview__date">{evidence.date}</span></>}</small></dd></div>
-      <div><dt>Dates</dt><dd>{formatDate(date)} to {formatDate(checkOut)} · {nights} {nights === 1 ? 'night' : 'nights'}</dd></div>
+      <div data-wide><dt>Stay</dt><dd><strong>{item.title}</strong>{' '}<span>{item.space}</span></dd></div>
+      <div data-wide><dt><ClayIcon name="sun-calendar" size={40} /> Dates</dt><dd>{formatDate(date)} to {formatDate(checkOut)} · <span className="ss-book-preview__date">{nights} {nights === 1 ? 'night' : 'nights'}</span></dd></div>
       <div><dt>Guests</dt><dd>{guests}</dd></div>
-      <div><dt>Clear-day sun, {formatDate(outlookDate)}</dt><dd>{clearDaySunLine(sun)} <small>A model, not a forecast</small></dd></div>
-      <div><dt>Forecast, {formatDate(outlookDate)}</dt><dd>{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}</dd></div>
       <div><dt>Example total</dt><dd>{money.format(item.rate * nights)} AUD</dd></div>
+      <div data-wide><dt>Outdoor area</dt><dd>{item.outdoor} <small>{evidence.label}{evidence.date && <>{' · '}<span className="ss-book-preview__date">{evidence.date}</span></>}</small></dd></div>
+      <div data-wide><dt><ClayIcon name="sun" size={40} /> Clear-day sun, {formatDate(outlookDate)}</dt><dd>{clearDaySunLine(sun)} <small>A model, not a forecast</small></dd></div>
+      <div data-wide><dt><ClayIcon name={result.status === 'forecast' ? weatherClayIcon(result.condition) : 'sun-cloud'} size={40} /> Forecast, {formatDate(outlookDate)}</dt><dd>{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}{effect && <>{' '}<strong className="ss-book-preview__effect">{effect}</strong></>}</dd></div>
     </dl>
+    <h3>Your sun outside</h3>
+    <StaySun item={item} date={outlookDate} today={today} sun={sun} />
     <p role={confirmed ? 'status' : undefined}>{confirmed
       ? 'No reservation was made and nothing was charged.'
       : 'Demo only: no payment or contact details, and nothing is sent anywhere.'}</p>
@@ -286,7 +313,7 @@ function BookingDemo() {
       <div className="ss-book-preview__grid">
         {items.map(item => property
           ? <SiteCard key={item.id} item={item} date={date} hours={hours} />
-          : <StayCard key={item.id} item={item} date={outlookDate} sun={sunById[item.id]} onPreview={setSelection} />)}
+          : <StayCard key={item.id} item={item} date={outlookDate} today={today} sun={sunById[item.id]} onPreview={setSelection} />)}
       </div>
     </div>
   </main>;

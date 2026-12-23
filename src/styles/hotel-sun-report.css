@@ -157,6 +157,7 @@
 .ss-sun-report__outlook-row > img { flex: none; }
 .ss-sun-report__outlook-row h2 { font-size: var(--text-body); margin-bottom: 4px; }
 .ss-sun-report__outlook-row p, .ss-sun-report__outlook-row a { font-size: var(--text-secondary); line-height: 1.5; }
+.ss-sun-report__outlook-row a { display: inline-flex; align-items: center; min-height: 44px; }
 .ss-sun-report__outlook-row a { color: var(--color-gold-text); text-decoration: underline; }
 
 @media print {

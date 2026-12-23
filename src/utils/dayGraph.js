@@ -6,6 +6,7 @@
  */
 import { venueDayBounds } from './balconySunEngine.js';
 import { sceneStretches } from './clayScene.js';
+import { deriveSunForecast } from './sunForecastState.js';
 import { venueTimeAt } from './venueTime.js';
 import { WIND_BANDS } from './weatherScales.js';
 
@@ -42,6 +43,21 @@ export function forecastSpans(forecast, { dayKey, timeZone = DEFAULT_TIME_ZONE }
         const start = hourInstant(dayKey, from, timeZone), end = hourInstant(dayKey, to, timeZone);
         return start == null || end == null || end <= start ? [] : [{ start, end, kind }];
     });
+}
+
+/**
+ * The same spans for a date with no card forecast of its own (the booking
+ * demo): the loaded hourly forecast for that date, or none past its last day.
+ * It reads the hours only, so today's current reading never lands on another date.
+ */
+export function dateForecastSpans({ weather, date, sunrise = null, sunset = null, timeZone = DEFAULT_TIME_ZONE } = {}) {
+    const midnight = date ? hourInstant(date, 0, timeZone) : null;
+    if (midnight == null || !Array.isArray(weather?.hourly?.time)) return [];
+    const forecast = deriveSunForecast({
+        hourly: weather.hourly, timeZone, now: new Date(midnight),
+        sunrise: sunrise == null ? undefined : new Date(sunrise), sunset: sunset == null ? undefined : new Date(sunset),
+    });
+    return forecastSpans(forecast, { dayKey: date, timeZone });
 }
 
 /**

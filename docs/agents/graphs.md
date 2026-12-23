@@ -20,3 +20,16 @@ Wind bars use the wind map's five bands. Dashed caps are gusts and the dashed li
 Speeds at a venue are estimates from that forecast, so keep the "Estimate" stamp beside them.
 
 Don't draw a new strip or gradient for sun or wind. Add a prop or a variant to these parts instead.
+
+## The parts around the graphs
+
+- `common/FeatureMedallion.jsx` is a clay icon in a round frame. With `on` it takes the glow its map pin has
+  (`common/featureGlow.css`), so a lit fireplace looks the same on the map, the list row and the card. `on` is only for
+  something switched on now; a listed amenity stays plain.
+- `ScaleCard.jsx` is one reading on a labelled scale (UV, air, the sun rating). The words always say what the marker does.
+- `OutdoorSun.jsx` is how a stay or property shows its outdoor space: `FacingDial`, sunrise and sunset, the sun graph, the
+  sun rating and `SeasonBars`. The booking demo's cards, review and confirmation, and the sides of a real hotel, use its parts.
+- The sun rating (`src/utils/outdoorSun.js`) is hours of direct sun on a clear day, in words: a little under 3 hours, good
+  3 to 6, lots 6 or more. Show it with its hours. It is not the 0 to 100 reading, which guests never see.
+- `VenueGlance.jsx` is the top of the venue card. Its best time repeats the wind section's, so change `goodTimes` in
+  `src/utils/windToday.js`, never the tile.
