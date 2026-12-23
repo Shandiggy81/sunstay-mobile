@@ -34,11 +34,15 @@ export function windOpacity(zoom) {
 /**
  * The library spreads a fixed number of streaks over each map tile, and tiles
  * double in size between whole zooms. This keeps the share of the map they
- * cover about the same. Steps of 4, because a change restarts the streaks.
+ * cover about the same.
+ *
+ * Only 16 or 32. The library keeps the streaks in a grid twice this wide, and
+ * when that isn't a power of two, some graphics chips read the wrong cells.
+ * That thinned the wind and put dark red specks all over the map.
  */
 export function windDensity(zoom) {
     if (!Number.isFinite(zoom)) return 32;
-    return 4 * Math.round(4 * 2 ** (zoom - Math.floor(zoom)));
+    return zoom - Math.floor(zoom) < 0.5 ? 16 : 32;
 }
 
 const STREAK_SPEED = 5;

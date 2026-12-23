@@ -24,11 +24,15 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
   and the map's layers menu.
 - `src/utils/weatherLayerHost.js` is the only code that talks to the Xweather library
   (@xweather/mapsgl 1.11.0). It builds one controller on first use, shows one layer at a time, and
-  reports loading, ready, failed or unavailable. It works around three traps in the library:
+  reports loading, ready, failed or unavailable. It works around four traps in the library:
   - Made while the map is still loading, the controller never starts. Wait for `map.isStyleLoaded()`.
   - Moving `controller.timeline`, or calling `setRefreshInterval`, while a streaks layer exists, shown
     or hidden, stops its streaks for good. Take every layer out first.
   - Streaks can't be drawn on a second map in the same visit, so after a lost map wind is arrows.
+  - A streak density other than 16, 32 or 64 can thin the wind and scatter wrongly coloured specks
+    over the map. The library keeps streaks in a grid twice the density wide. When that width isn't a
+    power of two, dividing by it (`stateResolution` in its shaders) lands in the wrong cell on some
+    graphics chips.
 - Xweather bills by use: 150 accesses per five minutes with a layer on, and the free plan has 15,000
   a month. That is about 100 five-minute looks, so launch needs a paid plan.
 - When Xweather refuses a request, the key says the layer didn't load after about 15 seconds, and the
