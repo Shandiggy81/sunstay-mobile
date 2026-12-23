@@ -186,6 +186,49 @@ test('Stays keeps the list and successful estimates during failed and partial ro
     expect(errors).toEqual([]);
 });
 
+for (const pending of [true, false]) {
+    test('hotel card restores its Stays row without Retry when the room batch is ' + (pending ? 'pending' : 'missing a hotel'), async ({ page, baseURL }) => {
+        const venues = ['east', 'west'].map(id => ({
+            ...PROPERTY_FIXTURES[1], id, venueName: 'Hotel ' + id, venue_description: 'Room details for ' + id,
+            roomTypes: [{ id: 'side', name: 'East room', orientation: 'E' }],
+        }));
+        const requests = [];
+        const { errors } = await boot(page, baseURL, {
+            venues, roomReply: route => { requests.push(route); },
+        });
+        await expect(page.locator('#home-list-context')).toContainText('Venue listings');
+        await list(page).getByRole('button', { name: 'Stays', exact: true }).tap();
+        const east = rows(page).filter({ hasText: 'Hotel east' });
+        const west = rows(page).filter({ hasText: 'Hotel west' });
+        const retry = list(page).getByRole('button', { name: 'Retry estimates' });
+        await expect.poll(() => requests.length).toBe(1);
+        if (!pending) {
+            await requests[0].fulfill({ json: [venues[1]] });
+            await expect(east).toHaveAccessibleName(/Sun estimate unavailable/);
+            await expect(retry).toBeVisible();
+        }
+        await east.tap();
+        const card = page.getByRole('article', { name: 'Hotel east', exact: true });
+        await expect(card.getByText('Room details for east')).toBeVisible();
+        await card.getByRole('button', { name: 'Close venue details' }).tap();
+        await expect(card).toHaveCount(0);
+        await openList(page);
+        await expect(east).toHaveAccessibleName(/Morning /);
+        if (pending) {
+            await expect(west).toHaveAccessibleName(/Loading sun estimate/);
+            await requests[0].fulfill({ status: 503, json: { message: 'offline' } });
+            await expect(west).toHaveAccessibleName(/Sun estimate unavailable/);
+            await expect(east).toHaveAccessibleName(/Morning /);
+            await expect(retry).toBeVisible();
+        } else {
+            await expect(west).toHaveAccessibleName(/Morning /);
+            await expect(retry).toHaveCount(0);
+        }
+        expect(requests).toHaveLength(1);
+        expect(errors).toEqual([]);
+    });
+}
+
 test('stay comparison distinguishes unavailable sunlight from a modelled zero without a winner', async ({ page, baseURL }, testInfo) => {
     const fixtures = [
         { id: 'unknown-a', venueName: 'Unknown Hotel A' },

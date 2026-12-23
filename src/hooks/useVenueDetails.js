@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { isStayVenue } from '../utils/propertyTypes.js';
 
 // A selection is a snapshot (map, chat, search, history or partner preview).
@@ -42,6 +42,9 @@ export function useVenueDetails(loader, brief) {
     return { venue, ...state };
 }
 
+const noSubscription = () => () => {};
+const noProfiles = () => null;
+
 export function useStayRooms(loader, venues, filters) {
     const intent = filters.some(filter => filter.startsWith('sun-'));
     const stays = filters.includes('all-stays');
@@ -51,12 +54,16 @@ export function useStayRooms(loader, venues, filters) {
         return candidates.length ? candidates.map(v => v.id) : null;
     }, [loader, venues, intent, stays]);
     const { data, ...state } = useLookup(loader, ids, 'loadRooms');
+    const profiles = useSyncExternalStore(
+        ids ? loader.subscribeRooms : noSubscription,
+        ids ? loader.getRooms : noProfiles,
+    );
     const rows = useMemo(() => !ids ? venues : venues.map(venue => {
         const id = String(venue.id);
-        if (data?.has(id)) return { ...venue, roomTypes: data.get(id) };
+        if (profiles.has(id)) return { ...venue, roomTypes: profiles.get(id) };
         if (!isStayVenue(venue) && !(intent && venue.roomFacing)) return venue;
         return { ...venue, roomStatus: state.loading ? 'loading' : 'unavailable' };
-    }), [venues, ids, intent, data, state.loading]);
-    const incomplete = Boolean(state.error || (ids && data && data.size < ids.length));
+    }), [venues, ids, intent, profiles, state.loading]);
+    const incomplete = Boolean(ids && (data || state.error) && ids.some(id => !profiles.has(String(id))));
     return { rows, incomplete, ...state };
 }
