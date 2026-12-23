@@ -71,6 +71,9 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   which matches the card's scene title. The context's `byId` already holds
   only fresh rows (under 60 minutes old), so look venues up in it and never add a freshness check in a
   component. Pass `useScoreNow()` as the time, not `new Date()`. `heldById` keeps stale rows, for wording only.
+- Rain or Wind on (below 1024px) hands the screen to the map: App adds `ss-map-first-home--weather`, which makes the venue
+  bar one line (`HomeSheetSummary`'s `slim`), the header two tight rows and Ask Sunny a round button, and closes an open list.
+  The key (`WeatherMapKey.jsx`) starts as a pill and opens upwards. The map already fills the screen, so nothing resizes it.
 - `src/components/VenueCard.jsx` is wrapped in `VenueDetailErrorBoundary` and `ForecastErrorBoundary`,
   defers forecast fetching (`useDeferredForecastReady`), and calls `useOpenAQ` (Open-Meteo air quality through
   the `weather` function, despite its name) and `useTomorrowRain`.

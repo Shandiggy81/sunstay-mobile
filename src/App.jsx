@@ -817,6 +817,13 @@ const AppContent = () => {
     const [weatherLayer, setWeatherLayer] = useState(null);
     const [weatherLayerStatus, setWeatherLayerStatus] = useState('loading');
     const [weatherLayerTime, setWeatherLayerTime] = useState(null);
+    // Turning Rain or Wind on is asking to see the map, so an open list drops out of the way.
+    // A paused map re-sends the layer that's already on, which must leave the list alone.
+    const changeWeatherLayer = useCallback(layer => {
+        setWeatherLayer(layer);
+        if (layer && layer !== weatherLayer) setMobileSheetState('peek');
+    }, [weatherLayer]);
+    const weatherMapOpen = isMobile && weatherLayer !== null;
     const [homeModeChoice, setHomeModeChoice] = useState(() => {
         try { return sessionStorage.getItem('ss-home-sheet-mode'); } catch { return null; }
     });
@@ -1482,7 +1489,7 @@ const AppContent = () => {
             </div>
 
             <div
-                className={`ss-app-root ss-map-first-home ${previewVenue ? 'ss-map-first-home--preview' : ''} ${sheetExpanded ? 'ss-map-first-home--list-open' : ''} ${sheetExpanded && homeMode === 'after-dark' ? 'ss-map-first-home--after-dark' : ''} flex h-dvh min-h-0 flex-col overflow-hidden ${mobileMapExpanded ? 'ss-app-root--map-expanded' : ''}`}
+                className={`ss-app-root ss-map-first-home ${previewVenue ? 'ss-map-first-home--preview' : ''} ${sheetExpanded ? 'ss-map-first-home--list-open' : ''} ${sheetExpanded && homeMode === 'after-dark' ? 'ss-map-first-home--after-dark' : ''} ${weatherMapOpen ? 'ss-map-first-home--weather' : ''} flex h-dvh min-h-0 flex-col overflow-hidden ${mobileMapExpanded ? 'ss-app-root--map-expanded' : ''}`}
             >
                 {/* Explore uses a solid warm surface; detail weather retains its own presentation. */}
 
@@ -1491,7 +1498,7 @@ const AppContent = () => {
                     searchQuery={searchQuery} onSearchChange={setSearchQuery}
                     onSearchSubmit={() => { setPreviewVenue(null); if (isMobile) setMobileSheetState('expanded'); }}
                     venues={venues} onSuggestionSelect={handleVenueSelect}
-                    weatherLayer={weatherLayer} onWeatherLayerChange={setWeatherLayer}
+                    weatherLayer={weatherLayer} onWeatherLayerChange={changeWeatherLayer}
                     sharedVenueNotice={linkVenueId && venueLink.status !== 'found' ? (
                         <div className="pointer-events-auto mt-2 flex flex-wrap items-center gap-x-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1 text-sm text-slate-900" data-shared-venue-notice>
                             <p role="status" aria-atomic="true" className="flex-1 min-w-40">
@@ -1634,7 +1641,7 @@ const AppContent = () => {
                                         onSearchArea={setAreaBounds}
                                         onCameraSettle={setEventCamera}
                                         weatherLayer={weatherLayer}
-                                        onWeatherLayerChange={setWeatherLayer}
+                                        onWeatherLayerChange={changeWeatherLayer}
                                         weatherLayerCovered={homeMapCovered({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded,
                                             filtersOpen: mobileFilterOpen, reportOpen: reportId !== null, isMobile })}
                                         onWeatherLayerStatus={setWeatherLayerStatus}
@@ -1781,12 +1788,15 @@ const AppContent = () => {
                         onClick={() => { if (peekDragged.current) { peekDragged.current = false; return; } setPreviewVenue(null); setMobileSheetState(prev => prev === 'expanded' ? 'peek' : 'expanded'); }}
                     >
                         <div className="ss-mobile-sheet-grab" />
+                        {/* While Rain or Wind is on the peek is one slim line; the rest is a tap away in the list. */}
                         <HomeSheetSummary mode={homeMode} onModeChange={handleHomeMode} count={homeCount} clause={homeClause?.text} clauseIcon={homeClause?.icon}
-                            onExpand={() => { setPreviewVenue(null); setMobileSheetState('expanded'); }} />
-                        {areaBounds && homeMode === 'sun' ? showAllChip() : null}
-                        {homeMode === 'sun' && ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
-                        {homeMode === 'after-dark' ? <p className="ss-home-night-source">Events within 3 km · Events from Ticketmaster</p> : discoveryInfo}
-                        <HomeDemoLinks />
+                            slim={weatherMapOpen} onExpand={() => { setPreviewVenue(null); setMobileSheetState('expanded'); }} />
+                        {!weatherMapOpen && <>
+                            {areaBounds && homeMode === 'sun' ? showAllChip() : null}
+                            {homeMode === 'sun' && ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
+                            {homeMode === 'after-dark' ? <p className="ss-home-night-source">Events within 3 km · Events from Ticketmaster</p> : discoveryInfo}
+                            <HomeDemoLinks />
+                        </>}
                     </motion.div>
                     </div>
                 )}
@@ -1796,7 +1806,7 @@ const AppContent = () => {
                         <button ref={sunnyTriggerRef} type="button" className="ss-home-sunny-fab" onClick={toggleChat} aria-label="Ask Sunny">
                             <img src={mascotLogoImg} alt="" width={44} height={44} /><span>Ask Sunny</span>
                         </button>
-                        <WeatherMapKey view={weatherKey} />
+                        <WeatherMapKey view={weatherKey} startOpen={!isMobile} />
                     </div>
                 )}
 

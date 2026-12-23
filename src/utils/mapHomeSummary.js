@@ -49,6 +49,15 @@ export function homeSheetClause({ venues, condition, summary, night = false, rai
 }
 
 /**
+ * The clause for the one-line sheet while Rain or Wind is on. "raining · 36 cosy
+ * and dry" doesn't fit a phone, and the icon beside it already shows the weather,
+ * so only the part after the dot stays: "36 cosy and dry".
+ */
+export function slimClause(clause) {
+    return clause ? clause.split(' · ').at(-1) : null;
+}
+
+/**
  * The home sheet summary button's accessible name: the words it shows ("1,087
  * venues, 391 in full sun"), then what it does, so a speech user can say what
  * they see (WCAG 2.5.3 Label in Name). After Dark shows "Tonight's events" and
