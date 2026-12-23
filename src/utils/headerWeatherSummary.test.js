@@ -27,6 +27,13 @@ describe('headerWeatherSummary', () => {
         assert.equal(s.details[0].note, '13 km/h · gusts 12');
     });
 
+    it('shows no rain chance when the forecast has none, however humid or wet it is', () => {
+        const rain = (over) => headerWeatherSummary({ ...weather, precipProbability: null, ...over }).details[1].value;
+        assert.equal(rain({ main: { temp: 21.6, humidity: 90 } }), '–');
+        assert.equal(rain({ weather: [{ main: 'Rain', description: 'light rain' }] }), '–');
+        assert.equal(rain({ precipProbability: 0 }), '0% chance', 'a forecast of 0% is still a forecast');
+    });
+
     it('shows a loading line and no details before weather arrives', () => {
         const s = headerWeatherSummary(null);
         assert.equal(s.condition, 'Loading weather…');
@@ -60,9 +67,9 @@ describe('plain-language weather words', () => {
             ['Mostly clear', 'Mostly clear', 'Some cloud', 'Some cloud', 'Cloudy', null]);
     });
 
-    it('prefers the reported rain chance and clamps it', () => {
+    it('clamps the reported rain chance, and gives none when it is missing', () => {
         assert.equal(rainChancePercent({ precipProbability: 140 }), 100);
-        assert.equal(rainChancePercent({ main: { humidity: 50 }, weather: [{ main: 'Rain' }] }), 55);
+        assert.equal(rainChancePercent({ main: { humidity: 50 }, weather: [{ main: 'Rain' }] }), null);
     });
 });
 
