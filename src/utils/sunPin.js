@@ -48,8 +48,9 @@ export function sunTier(score) {
  *   highlighted: the list row for this venue is hovered or focused (list ↔ map
  *   pairing). It raises the pin above every other, the selected one included.
  */
-export function sunPinView({ pinKey = 'default', score = null, emoji = null, iconUrl = null, selected = false, highlighted = false, night = false, nightMode = false } = {}) {
-    const n = Number.isFinite(score) ? Math.round(score) : null;
+export function sunPinView({ pinKey = 'default', score = null, emoji = null, iconUrl = null, selected = false, highlighted = false, night = false, nightMode = false, skyKind, rainKind } = {}) {
+    const skyLabel = rainKind === 'raining' ? 'Raining' : skyKind === 'rain' ? 'Rain likely' : skyKind === 'cloud' ? 'Cloudy' : null;
+    const n = Number.isFinite(score) ? (skyLabel || night ? 0 : Math.round(score)) : null;
     const tier = selected ? 'selected' : sunTier(n);
     const style = SUN_PIN_TIERS[tier];
     const icon = typeof emoji === 'string' && emoji.trim() ? emoji.trim() : '📍';
@@ -63,7 +64,7 @@ export function sunPinView({ pinKey = 'default', score = null, emoji = null, ico
         bg: style.bg,
         border: style.border,
         text: style.text,
-        label: nightMode || (night && n != null) ? 'After dark' : n == null ? UNKNOWN_WORDS : TIER_WORDS[sunTier(n)],
+        label: nightMode || (night && n != null) ? 'After dark' : skyLabel ?? (n == null ? UNKNOWN_WORDS : TIER_WORDS[sunTier(n)]),
         // A selected or highlighted pin also gets a ring, so the cue is a
         // shape and not colour alone; highlighted also grows a little.
         ring: Boolean(selected || highlighted),
@@ -97,8 +98,8 @@ export function clusterSize(count) {
  * pin's sun label ("In the sun", or "After dark" at night). With the venue
  * first, a screen reader can tell the pins apart.
  */
-export function pinAccessibleName({ venueName = null, momentBadge = null, label = null } = {}) {
-    return [venueName, momentBadge?.label, label]
+export function pinAccessibleName({ venueName = null, momentBadge = null, label = null, liveNote = null } = {}) {
+    return [venueName, momentBadge?.label, label, liveNote]
         .map(value => (typeof value === 'string' ? value.trim() : ''))
         .filter(Boolean)
         .join(', ');

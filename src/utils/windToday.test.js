@@ -40,6 +40,10 @@ describe('windTodayChart', () => {
         assert.deepEqual(chart.columns.map(c => c.hour), model.lanes.map(l => l.hour));
         const known = chart.columns.filter(c => c.kmh != null);
         assert.ok(known.length > 0);
+        assert.equal(chart.date, DAY);
+        assert.equal(chart.timezone, TZ);
+        assert.equal(known[0].regionalKmh, 20);
+        assert.equal(known[0].timestamp, rows.find(row => row.hour === known[0].hour).time.getTime());
         for (const column of known) {
             assert.equal(column.towards, 45, column.label);
             assert.equal(column.from, 'SW', column.label);

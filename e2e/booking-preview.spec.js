@@ -32,6 +32,30 @@ async function boot(page, baseURL, { path = '/?bookingPreview=1', clock = NOW, f
 
 const weatherPanel = page => page.getByRole('region', { name: /^Sun and weather for / });
 
+test('a west-facing room keeps its reviewed solar window and daylight through confirmation', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { errors, external } = await boot(page, baseURL);
+  await page.getByLabel('Check-in').fill('2027-01-21');
+  await page.getByLabel('Room and orientation').selectOption('amber-roof');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  const window = await page.locator('.ss-book-preview__compare-sun').innerText();
+  const daylight = await page.getByRole('article').getByText(/^Sunrise .*Sunset /).innerText();
+  await page.getByRole('button', { name: 'Preview booking: Amber Roof Hotel' }).tap();
+  const review = page.getByRole('region', { name: 'Review your demo stay' });
+  await expect(review).toContainText('West-facing open balcony');
+  await expect(review).toContainText(window);
+  await expect(review).toContainText(daylight);
+  const snapshot = await review.locator('dl').innerText();
+  await review.getByRole('button', { name: 'Confirm demo booking' }).tap();
+  const done = page.getByRole('region', { name: 'Demo booking confirmed' });
+  await page.getByLabel('Explore your stay').selectOption('0');
+  await expect(done.locator('dl')).toHaveText(snapshot, { useInnerText: true });
+  await expect(done).toContainText('No reservation was made and nothing was charged.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(errors).toEqual([]);
+  expect(external).toEqual([]);
+});
+
 /** The home map screen, with the forecast from the fixture and nothing else from the network. */
 async function bootHome(page, baseURL) {
   const errors = [];

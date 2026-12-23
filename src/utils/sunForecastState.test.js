@@ -35,6 +35,14 @@ const rainyMorningClearAfternoon = hourlyFor((h) => (h < 12
 const base = { sunrise: SUNRISE, sunset: SUNSET };
 
 describe('deriveSunForecast', () => {
+  it('dry probability without cloud, code or radiation does not promise sunshine', () => {
+    const hourly = { time: ['2026-10-13T09:00'], precipitation_probability: [0] };
+    const f = deriveSunForecast({ ...base, hourly, now: at(9), timeZone: 'Australia/Melbourne' });
+    assert.equal(f.hours[9].kind, 'day');
+    assert.equal(f.hours[9].forecastShare, null);
+    assert.equal(f.now.kind, 'unknown');
+    assert.equal(f.date, '2026-10-13');
+  });
   it('rainy morning: card, headline and bar all say rain, with sun from noon', () => {
     const f = deriveSunForecast({ ...base, hourly: rainyMorningClearAfternoon, now: at(10, 30) });
     assert.equal(f.now.kind, 'rain');

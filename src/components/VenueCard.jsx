@@ -797,7 +797,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                   <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
                   {details?.loading && <p className="ss-venue-sun-caption" role="status">Loading venue details…</p>}
                   {details?.error && <p className="ss-venue-sun-caption" role="alert">Venue details unavailable. <button type="button" className="min-h-11 underline" onClick={details.retry}>Try again</button></p>}
-                  <LiveAreaUpdates updates={liveUpdates} timeZone={venueTimeZone} />
+                  <LiveAreaUpdates updates={liveUpdates} source={liveVenueFeatures?.[venue.id]?.source} timeZone={venueTimeZone} />
 
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
                     <OutsideVerdict model={outside} />

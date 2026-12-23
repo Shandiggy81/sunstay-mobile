@@ -99,6 +99,13 @@ export function demoClock(ms, timeZone = BOOKING_DEMO_TIME_ZONE) {
   return formatHour(p.hour + p.minute / 60);
 }
 
+/** Astronomy is not a view guarantee, or a prediction of direct sun on a seat. */
+export function demoDaylight(sun) {
+  if (!Number.isFinite(sun?.sunrise) || !Number.isFinite(sun?.sunset)) return 'Daylight times unavailable';
+  return 'Sunrise ' + demoClock(sun.sunrise, sun.timezone) + ' · Sunset ' + demoClock(sun.sunset, sun.timezone)
+    + ' (local time, not a guaranteed view)';
+}
+
 const range = (w, timeZone) => `${demoClock(w.start, timeZone)}–${demoClock(w.end, timeZone)}`;
 
 /**

@@ -200,11 +200,15 @@ export function AccessSection({ access, publicToilet = null }) {
         </li>)}</ul>
         <p className="ss-venue-fact-source">{accessSourceLine(access)}</p>
       </> : <div className="ss-venue-fact"><Accessibility size={22} aria-hidden="true" /><p>Steps, lifts and toilets aren't confirmed for this venue yet. Worth a quick call before you go.</p></div>}
+      {access.facts.length > 0 && !access.facts.some(fact => fact.key === 'accessible-toilet') &&
+        <p>On-site wheelchair-accessible toilet not confirmed.</p>}
       {publicToilet ? <>
         <div className="ss-venue-fact"><MapPin size={22} aria-hidden="true" /><div>
           <p>{publicToiletLine(publicToilet)}</p>
           {publicToiletHours(publicToilet.hours) ? <p className="ss-venue-fact-detail">{publicToiletHours(publicToilet.hours)}</p> : null}
           <a href={publicToilet.url} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">{publicToilet.name} on the Toilet Map</a>
+          {publicToilet.directions && <p><a href={publicToilet.directions} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">Directions to {publicToilet.name}</a></p>}
+          <p className="ss-venue-fact-detail">Straight-line distance. Route accessibility not verified.</p>
         </div></div>
         <p className="ss-venue-fact-source">{PUBLIC_TOILET_CREDIT}</p>
       </> : null}
@@ -264,14 +268,14 @@ export function PartnerExtrasSection({ events = [], outdoor = [] }) {
  * it ends. Until publishing exists they come only from this device's partner
  * preview, and say so.
  */
-export function LiveAreaUpdates({ updates = [], timeZone }) {
+export function LiveAreaUpdates({ updates = [], timeZone, source }) {
   if (!updates.length) return null;
   return <div role="status" className="ss-venue-live-note">
     <ul>{updates.map(update => <li key={`${update.areaId}:${update.kind}`}>
       <ClayIcon name={UPDATE_KINDS[update.kind].icon} size={28} />
       <span>{areaUpdateLine(update)}<small>{areaUpdateTimes(update, timeZone)}</small></span>
     </li>)}</ul>
-    <p className="ss-venue-live-note-source">{AREA_UPDATE_SOURCE}</p>
+    <p className="ss-venue-live-note-source">{source === 'venue_staff' ? 'Reported by venue staff, not a forecast' : AREA_UPDATE_SOURCE}</p>
   </div>;
 }
 
@@ -324,7 +328,8 @@ export function VibeSection({ onManage, venueName }) {
     </label>
     <p role="status" aria-live="polite" className={photoNotice ? 'ss-venue-fact-source' : 'sr-only'}>{photoNotice ? PHOTO_COMING_SOON_MESSAGE : ''}</p>
     {onManage ? <button type="button" onClick={onManage} className="ss-venue-list-action">
-      <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>Partner preview · changes stay on this device</span></span><ChevronRight size={20} aria-hidden="true" />
+      <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>{import.meta.env.VITE_VENUE_REPORTS === '1'
+        ? 'Manager sign-in for public updates' : 'Partner preview · changes stay on this device'}</span></span><ChevronRight size={20} aria-hidden="true" />
     </button> : null}
   </div>;
 }

@@ -36,7 +36,7 @@ describe('area updates as everything else reads them', () => {
     const heaters = startAreaUpdate([], { area: terrace, kind: 'heaters', minutes: 60, now });
     it('keeps only running updates, and sets the warmth flags from them', () => {
         const saved = { 'dv-1': { areaUpdates: heaters }, 'dv-2': { heatersOn: true, fireplaceOn: true, sunshineNow: true } };
-        assert.deepEqual(currentLiveFeatures(saved, now + 59 * 60000), { 'dv-1': { areaUpdates: heaters, heatersOn: true, fireplaceOn: false } });
+        assert.deepEqual(currentLiveFeatures(saved, now + 59 * 60000), { 'dv-1': { areaUpdates: heaters, activeKinds: ['heaters'], source: 'preview', heatersOn: true, fireplaceOn: false } });
         // Old whole-venue switches had no area or end time: they never read as live.
         assert.equal(currentLiveFeatures(saved, now)['dv-2'], undefined);
         assert.deepEqual(currentLiveFeatures(saved, now + 60 * 60000), {});

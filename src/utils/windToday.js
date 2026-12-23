@@ -9,6 +9,7 @@
  * wind tile shows, so the section cannot disagree with the rest of the card.
  */
 import { compassPoint } from './comfortDisplay.js';
+import { toWindKmh, windDegrees } from './windUnits.js';
 import { DAY_CHART_WIDTH, dayAxis, dayTicks, finite, round } from './dayChart.js';
 import { directionName } from './roomProfiles.js';
 import { formatHour } from './sunForecastState.js';
@@ -67,11 +68,11 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
     }
     const hours = axis.lanes.map(lane => {
         const row = rowByHour.get(lane.hour) ?? null;
-        const live = now && lane.hour === model.nowHour && finite(now.kmh) != null ? now : null;
-        const kmh = finite(live?.kmh) ?? finite(lane.windKmh);
-        const gust = finite(live?.gustKmh) ?? kmhFromMs(row?.windExposure?.effectiveGustMs);
+        const live = now && lane.hour === model.nowHour && toWindKmh(now.kmh) != null ? now : null;
+        const kmh = toWindKmh(live?.kmh) ?? toWindKmh(lane.windKmh);
+        const gust = toWindKmh(live?.gustKmh) ?? kmhFromMs(row?.windExposure?.effectiveGustMs);
         // A gap has no wind to point: no arrow and no letters.
-        const direction = kmh == null ? null : finite(live?.direction) ?? finite(row?.windDirection);
+        const direction = kmh == null ? null : windDegrees(live?.direction) ?? windDegrees(row?.windDirection);
         const feelsLike = finite(live?.feelsLike) ?? finite(row?.feelsLike);
         return {
             lane,
@@ -93,6 +94,8 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
     const scaleKmh = Math.max(SCALE_FLOOR_KMH, ...known.map(hour => hour.gustKmh ?? hour.kmh));
     const columns = hours.map(({ lane, direction, kmh, gustKmh, feelsLike, estimated, pattern }) => ({
         hour: lane.hour,
+        timestamp: rowByHour.get(lane.hour)?.time?.getTime?.() ?? null,
+        regionalKmh: toWindKmh(rowByHour.get(lane.hour)?.wind),
         label: lane.label,
         kmh,
         gustKmh,
@@ -138,6 +141,8 @@ export function windTodayChart(model, { rows = [], now = null, showSun = false }
 
     return {
         scaleKmh,
+        date: model.date ?? null,
+        timezone: model.timezone ?? null,
         columns,
         ticks: ticks.map(tick => ({ hour: tick.hour, label: tick.label, at: round3(tick.x / DAY_CHART_WIDTH) })),
         readout: {

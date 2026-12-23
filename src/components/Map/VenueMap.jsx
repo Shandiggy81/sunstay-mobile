@@ -88,7 +88,7 @@ import { createDebouncer } from '../../utils/debounce';
 import { CITY_BUILDINGS_ATTRIBUTION } from '../../utils/cityBuildings.js';
 import ClayIcon from '../common/ClayIcon';
 import MapTimeControls from './MapTimeControls.jsx';
-import { venueFeaturePinState } from '../../utils/venueFeaturePin.js';
+import { liveAreaNote, venueFeaturePinState } from '../../utils/venueFeaturePin.js';
 import { isHoverPointer, orphanedPinHover } from '../../utils/listMapPairing.js';
 import { viewportBboxFromCanvas } from '../../utils/viewportBbox.js';
 import {
@@ -153,22 +153,6 @@ function getPinStateKey(venue, weather, liveVenueFeatures, weatherColorFn, cozyF
         if (fnResult && PIN_STATES[fnResult]) return fnResult;
     }
 
-    const live = liveVenueFeatures?.[venue.id] || {};
-    const apparentTemp = weather?.apparentTemp ?? weather?.main?.feels_like ?? weather?.main?.temp ?? 20;
-    const precipProb   = weather?.precipProbability ?? 0;
-    const cloudCover   = weather?.cloudCoverPct ?? weather?.clouds?.all ?? 0;
-    const condition    = (weather?.weather?.[0]?.main || '').toLowerCase();
-    const heatersOn    = venueFeaturePinState(venue, live) === 'heater';
-    const sunshineNow  = !!live.sunshineNow || !!venue.sunshineNow;
-
-    if (sunshineNow) {
-        if (venue.beerGarden) return 'sunny';
-        return 'sunshine';
-    }
-    if (heatersOn)   return 'heater';
-    if (condition.includes('rain') || condition.includes('drizzle') || precipProb >= 40) return 'rain';
-    if (apparentTemp <= 11) return 'cold';
-    if (apparentTemp >= 18 && cloudCover <= 35 && precipProb < 20) return 'sunny';
     return 'default';
 }
 
@@ -323,6 +307,9 @@ function paintMarkerEl(el, view) {
     tail.innerHTML = PIN_TAIL_SVG(view.bg, view.border);
     // The venue first, so pins can be told apart ("Mr Tulk, After dark", not "After dark").
     el.setAttribute('aria-label', pinAccessibleName(view));
+    el.dataset.activeKinds = view.activeKinds;
+    el.dataset.updateSource = view.updateSource;
+    el.title = view.liveNote ?? '';
     el.dataset.sunTier = view.tier;
     el.dataset.highlighted = view.raised ? 'true' : 'false';
     el.style.zIndex = String(view.zIndex ?? 1);
@@ -824,6 +811,7 @@ const VenueMap = forwardRef(({
     highlightedVenueId = null, // list ↔ map pairing: the hovered/focused row's venue
     onVenueHover = null,        // (venueId, 'enter' | 'leave') => void, from a pin hover
     liveVenueFeatures = {},
+    skyKind = null, rainKind = null,
     // ── NEW: props wired from App.jsx ──────────────────────────────
     weatherColorFn    = null,   // (weather, venue) => pinKey string
     cozyWeatherActive = false,  // true when weather is cold/rainy
@@ -1826,20 +1814,25 @@ const VenueMap = forwardRef(({
                     const venueName = String(venue.venueName || venue.name || venue.title || 'Venue');
                     const night = Boolean(isNightRef.current);
                     const afterDark = Boolean(nightModeRef.current);
+                    const entry = live?.[venueId];
+                    const liveNote = liveAreaNote(entry);
                     const view = {
-                        ...sunPinView({ pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark }),
-                        momentBadge, venueName,
+                        ...sunPinView({ pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark, skyKind, rainKind }),
+                        momentBadge, venueName, liveNote, activeKinds: entry?.activeKinds.join(' ') ?? '', updateSource: entry?.source ?? '',
                     };
                     specs.push({
                         id: `venue-${venueId}`,
                         update(existing) {
                             if (existing.pinKey !== pinKey || existing.score !== score
+                                || existing.liveNote !== liveNote || existing.label !== view.label
                                 || existing.emoji !== emoji || existing.iconUrl !== iconUrl
                                 || existing.momentBadge !== momentBadge || existing.venueName !== venueName
                                 || existing.selected !== selected || Boolean(existing.highlighted) !== highlighted
                                 || Boolean(existing.night) !== night || Boolean(existing.nightMode) !== afterDark) {
                                 paintMarkerEl(existing.el, view);
                                 existing.pinKey = pinKey;
+                                existing.liveNote = liveNote;
+                                existing.label = view.label;
                                 existing.score = score;
                                 existing.emoji = emoji;
                                 existing.iconUrl = iconUrl;
@@ -1873,7 +1866,7 @@ const VenueMap = forwardRef(({
                             const marker = new mapboxgl.Marker({ element: el, ...MAP_SURFACE_MARKER })
                                 .setLngLat([venueLng, venueLat])
                                 .addTo(instance);
-                            return { marker, el, pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark, momentBadge, venueName, venueId: String(venueId), isCluster: false, generation };
+                            return { marker, el, pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark, momentBadge, venueName, liveNote, label: view.label, venueId: String(venueId), isCluster: false, generation };
                         },
                     });
                 }
@@ -1942,7 +1935,7 @@ const VenueMap = forwardRef(({
                 markersRef.current = {};
             }
         };
-    }, [mapLoaded, recovery.generation, weather, weatherUnavailable, liveKey, cozyFilterActive, isNight, nightMode, weatherColorFn, calculateSunScore, microById, clusterTodMinutes, scoreNow, activeSunMoment, sunMomentsById]);
+    }, [mapLoaded, recovery.generation, weather, weatherUnavailable, liveKey, cozyFilterActive, isNight, nightMode, weatherColorFn, calculateSunScore, microById, clusterTodMinutes, scoreNow, activeSunMoment, sunMomentsById, skyKind, rainKind]);
 
     // ── viewport bbox → microclimate fetch ──────────────────────────
     // Reported on settle rather than on every move frame; the hook debounces

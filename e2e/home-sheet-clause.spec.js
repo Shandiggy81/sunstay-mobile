@@ -58,6 +58,39 @@ test('home sheet: a full-sun count keeps the sun icon', async ({ page, baseURL }
 });
 
 const list = page => page.locator('.ss-mobile-sheet');
+
+test('rain changes order only; Clear all dismisses it until restored', async ({ page, baseURL }) => {
+  const errors = await boot(page, baseURL, melbourne(11), rainy);
+  const open = page.getByRole('button', { name: 'Filters', exact: true });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Filters', exact: true });
+  const sort = dialog.getByRole('switch', { name: /Automatic weather order/ });
+  const clear = dialog.getByRole('button', { name: 'Clear all' });
+  const show = dialog.getByRole('button', { name: /^Show \d+ venue/ });
+  await expect(sort).toHaveAttribute('aria-checked', 'true');
+  await expect(show).not.toHaveText('Show 0 venues');
+  const all = await show.innerText();
+  await clear.click();
+  await expect(sort).toHaveAttribute('aria-checked', 'false');
+  await expect(show).toHaveText(all);
+  const quick = dialog.getByRole('group', { name: /Quick picks/ }).getByRole('button').first();
+  await quick.click();
+  await expect(show).not.toHaveText(all);
+  await clear.click();
+  await expect(quick).toHaveAttribute('aria-pressed', 'false');
+  await expect(sort).toHaveAttribute('aria-checked', 'false');
+  await expect(show).toHaveText(all);
+  await show.click();
+  await openList(page);
+  await expect(list(page).locator('.ss-explore-sort')).toHaveText('Sunniest first');
+  await open.click();
+  await sort.click();
+  await expect(show).toHaveText(all);
+  await show.click();
+  await expect(list(page).locator('.ss-explore-sort')).toHaveText('Cosy and dry first');
+  expect(errors).toEqual([]);
+});
+
 async function openList(page) {
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   await expect(list(page).getByRole('button', { name: /^Venue: / }).first()).toBeVisible();

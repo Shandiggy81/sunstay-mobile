@@ -6,7 +6,8 @@ import { nearestAccessibleToilet } from '../utils/publicToilets.js';
 let rowsPromise = null;
 function loadRows() {
     rowsPromise ??= import('../data/publicAccessibleToilets.json')
-        .then(module => module.default)
+        // This particular extract is prefiltered by Accessible=true in buildPublicToilets.mjs.
+        .then(module => module.default.map(row => [...row, true]))
         .catch(() => { rowsPromise = null; return null; });
     return rowsPromise;
 }
@@ -15,14 +16,13 @@ function loadRows() {
 export function usePublicAccessibleToilet(venue) {
     const lat = venue?.lat;
     const lng = venue?.lng;
-    const [toilet, setToilet] = useState(null);
+    const [result, setResult] = useState(null);
     useEffect(() => {
         let live = true;
-        setToilet(null);
         loadRows().then(rows => {
-            if (live && rows) setToilet(nearestAccessibleToilet({ lat, lng }, rows));
+            if (live && rows) setResult({ lat, lng, toilet: nearestAccessibleToilet({ lat, lng }, rows) });
         });
         return () => { live = false; };
     }, [lat, lng]);
-    return toilet;
+    return result && result.lat === lat && result.lng === lng ? result.toilet : null;
 }

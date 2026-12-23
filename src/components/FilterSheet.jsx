@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { clayIconFor, clayIconUrls } from '../utils/clayFilterIcons';
 import { SHOW_CUSTOM_FILTERS } from '../utils/demoDeadEnds';
+import { liveFilters } from '../utils/venueFeaturePin.js';
 import { quickPicks, filterSheetGroups, groupSelectedCount } from '../utils/filterSheetGroups.js';
 
 // Hashed /assets/<name>-<hash>.webp URLs, so new artwork is never cached stale.
@@ -20,6 +21,7 @@ const FilterSheet = ({
     activeFilters = [],
     onToggleFilter = () => {},
     onClearAll = () => {},
+    canClear = false, autoWeather, onAutoWeather, showReports, published,
     customFilters = [],
     newCustomFilter = '',
     setNewCustomFilter = () => {},
@@ -115,6 +117,19 @@ const FilterSheet = ({
                                     {QUICK_PICKS.map(filter => renderFilter(filter, true))}
                                 </div>
                             </section>
+                            <section>
+                                <button className="ss-filter-chip ss-chip ss-chip--selectable" type="button" role="switch"
+                                    aria-checked={autoWeather} onClick={() => onAutoWeather(!autoWeather)}>
+                                    Automatic weather order: {autoWeather ? 'on' : 'off'}
+                                </button>
+                                <p>Changes the order only. No venues are hidden.</p>
+                            </section>
+                            {showReports && <section>
+                                <h4>{published ? 'Right now (venue reports)' : 'Right now (partner preview on this device)'}</h4>
+                                <div className="ss-filter-quick-picks" role="group" aria-label="Match all active updates">
+                                    {liveFilters.map(filter => renderFilter(filter, true))}
+                                </div>
+                            </section>}
                             <section className="ss-filter-all" aria-labelledby="ss-filter-all-heading">
                                 <h4 id="ss-filter-all-heading">All filters</h4>
                                 {FILTER_GROUPS.map(group => {
@@ -167,7 +182,7 @@ const FilterSheet = ({
 
                         {/* The footer stays outside the scrolling filter inventory. */}
                         <div className="ss-filter-sheet-footer">
-                            <button type="button" onClick={onClearAll} disabled={safeActiveFilters.length === 0} className="ss-filter-sheet-clear ss-action ss-action--tertiary">Clear all</button>
+                            <button type="button" onClick={onClearAll} disabled={!canClear} className="ss-filter-sheet-clear ss-action ss-action--tertiary">Clear all</button>
                             <button
                                 className="ss-filter-sheet-apply ss-action ss-action--primary"
                                 onClick={onClose}

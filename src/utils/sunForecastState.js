@@ -50,9 +50,10 @@ function isRainyHour({ rainChance, code, rainMm }) {
 // Sunlight reaching the ground (sky_clearness, see skyClearness.js) decides
 // when it is known: thin high cloud pushes cloud_cover past 60% while the sun
 // still shines. Cloud cover is the fallback near sunrise and sunset.
-function isCloudyHour({ cloud, clearness }) {
+function isCloudyHour({ cloud, clearness, code }) {
   if (clearness != null) return clearness < SUNNY_CLEARNESS;
-  return (cloud ?? 0) >= CLOUDY_PCT;
+  if (cloud == null) return code === 3 || code === 45 || code === 48;
+  return cloud >= CLOUDY_PCT;
 }
 
 function finite(value) {
@@ -224,6 +225,7 @@ export function deriveSunForecast({
       else if (!byHour.has(hour)) kind = 'day';
       else if (isRainyHour(f)) kind = 'rain';
       else if (isCloudyHour(f)) kind = 'cloud';
+      else if (f.cloud == null && f.clearness == null && ![0, 1, 2].includes(f.code)) kind = 'day';
       else kind = 'sun';
     }
     hours.push({
@@ -267,6 +269,8 @@ export function deriveSunForecast({
 
   return {
     utcOffsetSeconds: offset,
+    date: dayKey,
+    timezone: timeZone ?? null,
     hasHourly,
     nowHour,
     sunriseHour,

@@ -1,8 +1,19 @@
-import { areaUpdateLine, currentAreaUpdates, warmthFromUpdates } from './areaUpdates.js';
+import { UPDATE_KINDS, areaUpdateLine, currentAreaUpdates, warmthFromUpdates } from './areaUpdates.js';
+
+export const liveFilters = Object.entries(UPDATE_KINDS).map(([kind, { label }]) => ({ id: 'live-' + kind, label }));
+export const isLiveFilter = id => id.startsWith('live-');
+export const matchesLiveFilters = (entry, ids) => ids.every(id => entry?.activeKinds?.includes(id.slice(5)));
+
+/** Shared by list and pin. Keep all areas, including two with the same kind. */
+export function liveAreaNote(entry) {
+    if (!entry?.areaUpdates?.length) return null;
+    const source = entry.source === 'venue_staff' ? 'venue report' : 'preview';
+    return entry.areaUpdates.map(areaUpdateLine).join('; ') + ' · ' + source;
+}
 
 /**
- * Live warmth status for a venue: only what the venue switched on through the
- * partner preview counts as "on now". A venue row's stored fireplaceOn /
+ * Live warmth status comes from area updates only, with a separate source
+ * for the device preview. A venue row's stored fireplaceOn /
  * heatersOn is not live (it was seed data and never changes), so it is
  * ignored: a stored "on" would contradict the owner turning it off.
  * `liveFeatures` is the venue's entry from the live venue-feature map.
@@ -37,11 +48,14 @@ export function liveWarmthNote(liveFeatures, now = Date.now()) {
  * whole-venue switches (heaters, fireplace, sun) had no area or end time, so
  * they are dropped rather than shown as live.
  */
-export function currentLiveFeatures(features, now = Date.now()) {
+export function currentLiveFeatures(features, now = Date.now(), source = 'preview') {
     const out = {};
     for (const [venueId, saved] of Object.entries(features && typeof features === 'object' ? features : {})) {
         const areaUpdates = currentAreaUpdates(saved?.areaUpdates, now);
-        if (areaUpdates.length) out[venueId] = { areaUpdates, ...warmthFromUpdates(areaUpdates) };
+        if (areaUpdates.length) out[venueId] = {
+            areaUpdates, activeKinds: [...new Set(areaUpdates.map(update => update.kind))],
+            source, ...warmthFromUpdates(areaUpdates),
+        };
     }
     return out;
 }

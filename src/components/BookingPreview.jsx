@@ -8,7 +8,7 @@ import { WeatherProvider, useWeather } from '../context/WeatherContext.jsx';
 import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS, BOOKING_DEMO_POINT } from '../data/bookingDemoListings.js';
 import {
   BOOKING_DEMO_TIME_ZONE as TZ, DEFAULT_TRADING_HOURS, TRADING_HOURS, bookingDemoHref, bookingDemoKind, clearDaySunLine,
-  demoOutdoorEvidence, demoSunDay, sunDuringHours, sunDuringHoursSentence, sunDuringHoursTotals, tradingHours,
+  demoDaylight, demoOutdoorEvidence, demoSunDay, sunDuringHours, sunDuringHoursSentence, sunDuringHoursTotals, tradingHours,
   tradingHoursLabel, tradingWindow, trafficExposure, windExposure,
 } from '../utils/bookingDemo.js';
 import { MELBOURNE_CLIMATE_URL, stayDateWeather, stayForecastText, typicalMonthLabel } from '../utils/stayDateWeather.js';
@@ -91,6 +91,7 @@ function StayCard({ item, date, sun, onPreview }) {
           <span><strong>{item.view}</strong> from the room. A view isn’t sun on the seats: the graph below shows when sun reaches them.</span></p>}
         <p className="ss-book-preview__muted">Direct sun on the seats · clear day · {formatDate(date)}</p>
         {sun && <SunWindowsGraph {...sun} now={null} className="ss-book-preview__graph" />}
+        <p className="ss-book-preview__muted">{demoDaylight(sun)}</p>
         <p className="ss-book-preview__muted">{item.comfort}</p>
         <IllustrativeInputs items={item.inputs} note={STAY_MODEL_NOTE} />
         <div className="ss-book-preview__card-action">
@@ -159,14 +160,16 @@ function SiteCard({ item, date, hours }) {
   );
 }
 
-function DemoReservation({ item, date, outlookDate, today, checkOut, guests, nights, onClose }) {
-  const [confirmed, setConfirmed] = useState(false);
+function DemoReservation({ item, date, outlookDate: selectedDate, sun: selectedSun, today, checkOut, guests, nights, onClose }) {
+  const [confirmed, setConfirmed] = useState(null);
   const heading = useRef(null);
   const panel = useRef(null);
   const titleId = useId();
-  const sun = useMemo(() => demoSunDay(item, outlookDate), [item, outlookDate]);
+  const sun = confirmed ? confirmed.sun : selectedSun;
+  const outlookDate = confirmed?.outlookDate ?? selectedDate;
   const evidence = useMemo(() => demoOutdoorEvidence(item), [item]);
-  const { words } = useDateForecast(outlookDate, today);
+  const forecast = useDateForecast(outlookDate, today);
+  const words = confirmed?.words ?? forecast.words;
   useEffect(() => {
     // Move to the new step after the mobile scroller settles its layout.
     const frame = requestAnimationFrame(() => {
@@ -186,6 +189,7 @@ function DemoReservation({ item, date, outlookDate, today, checkOut, guests, nig
       <div><dt>Dates</dt><dd>{formatDate(date)} to {formatDate(checkOut)} · {nights} {nights === 1 ? 'night' : 'nights'}</dd></div>
       <div><dt>Guests</dt><dd>{guests}</dd></div>
       <div><dt>Clear-day sun, {formatDate(outlookDate)}</dt><dd>{clearDaySunLine(sun)} <small>A model, not a forecast</small></dd></div>
+      <div><dt>Daylight, {formatDate(outlookDate)}</dt><dd>{demoDaylight(sun)}</dd></div>
       <div><dt>Forecast, {formatDate(outlookDate)}</dt><dd>{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}</dd></div>
       <div><dt>Example total</dt><dd>{money.format(item.rate * nights)} AUD</dd></div>
     </dl>
@@ -193,7 +197,7 @@ function DemoReservation({ item, date, outlookDate, today, checkOut, guests, nig
       ? 'No reservation was made and nothing was charged.'
       : 'Demo only: no payment or contact details, and nothing is sent anywhere.'}</p>
     <div className="ss-book-preview__booking-actions">
-      {!confirmed && <button type="button" className="ss-book-preview__primary" onClick={() => setConfirmed(true)}>Confirm demo booking</button>}
+      {!confirmed && <button type="button" className="ss-book-preview__primary" onClick={() => setConfirmed({ sun, outlookDate, words })}>Confirm demo booking</button>}
       <button type="button" className="ss-book-preview__secondary" onClick={onClose}>{confirmed ? 'Back to examples' : 'Keep browsing'}</button>
       {confirmed && <a href="./" className="ss-book-preview__secondary">Explore Melbourne venues <ArrowRight size={16} aria-hidden="true" /></a>}
     </div>
@@ -211,16 +215,19 @@ function BookingDemo() {
   const [guests, setGuests] = useState(2);
   const [hoursKey, setHoursKey] = useState(DEFAULT_TRADING_HOURS);
   const [selection, setSelection] = useState(null);
+  const [roomId, setRoomId] = useState('');
   const listHeading = useRef(null);
   const property = kind === 'property';
   const hours = tradingHours(hoursKey);
   const outlookDate = property ? date : addDays(date, outlookDay);
-  const items = useMemo(() => BOOKING_DEMO_LISTINGS.filter(item => item.kind === kind), [kind]);
+  const options = useMemo(() => BOOKING_DEMO_LISTINGS.filter(item => item.kind === kind), [kind]);
+  const items = useMemo(() => roomId ? options.filter(item => item.id === roomId) : options, [options, roomId]);
   const sunById = useMemo(() => property ? {} : Object.fromEntries(items.map(item => [item.id, demoSunDay(item, outlookDate)])), [items, outlookDate, property]);
   const change = handler => event => { handler(event.target.value); setSelection(null); };
   const backToExamples = () => { setSelection(null); listHeading.current?.focus(); };
   const chooseKind = next => {
     setKind(next);
+    setRoomId('');
     setSelection(null);
     // The address keeps the tab, so a reload or a shared link opens the same one.
     window.history.replaceState(window.history.state, '', bookingDemoHref(next));
@@ -261,6 +268,10 @@ function BookingDemo() {
       {!property && <div className="ss-book-preview__outlook">
         <ClayIcon name="sun-calendar" size={36} />
         <div>
+          <label>Room and orientation<select value={roomId} onChange={change(setRoomId)}>
+            <option value="">Compare both</option>
+            {options.map(item => <option key={item.id} value={item.id}>{item.space} · {item.outdoor}</option>)}
+          </select></label>
           <label>Explore your stay<select value={outlookDay} onChange={event => setOutlookDay(Number(event.target.value))}>
             {Array.from({ length: nights + 1 }, (_, day) => {
               const label = day === 0 ? 'Arrival day' : day === 1
@@ -275,11 +286,11 @@ function BookingDemo() {
       <DateWeather date={outlookDate} today={today} model={property
         ? 'From the building model, at each site’s proposed seats below. Not a forecast.'
         : 'From the building model, for each outdoor area below. Not a forecast.'} />
-      {selection && <DemoReservation key={selection.id} item={selection} date={date} outlookDate={outlookDate} today={today} checkOut={addDays(date, nights)}
+      {selection && <DemoReservation key={selection.id} item={selection} sun={sunById[selection.id]} date={date} outlookDate={outlookDate} today={today} checkOut={addDays(date, nights)}
         guests={guests} nights={nights} onClose={backToExamples} />}
       <div className="ss-book-preview__list-heading">
         <p className="ss-book-preview__kicker">{property ? 'Step 2 · Compare the outdoor seating' : 'Step 2 · Compare outdoor areas'}</p>
-        <h2 ref={listHeading} tabIndex={-1}>{property ? 'Compare two commercial sites' : `Compare two ${kind === 'hotel' ? 'hotels' : 'short stays'}`}</h2>
+        <h2 ref={listHeading} tabIndex={-1}>{property ? 'Compare two commercial sites' : roomId ? 'Your selected stay' : `Compare two ${kind === 'hotel' ? 'hotels' : 'short stays'}`}</h2>
         {property && <p>Sun, shade, wind and traffic at each site’s proposed seats, for the same trading hours. This compares outdoor conditions only. It isn’t a site, trade or noise assessment.</p>}
       </div>
       {!property && <StayCompare items={items} sunById={sunById} date={outlookDate} />}

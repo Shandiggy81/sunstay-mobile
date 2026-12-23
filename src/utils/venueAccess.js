@@ -50,15 +50,15 @@ export function venueAccessFacts(venue) {
 
     const accessibleToilet = bool(venue?.access_accessible_toilet);
     const accessibleFloor = text(venue?.access_accessible_toilet_floor);
-    if (accessibleToilet === true) add('accessible-toilet', 'wheelchair', accessibleFloor ? `Accessible toilet (${accessibleFloor})` : 'Accessible toilet', 'good');
-    else if (accessibleToilet === false) add('accessible-toilet', 'wheelchair', 'No accessible toilet', 'heads-up');
+    if (accessibleToilet === true) add('accessible-toilet', 'wheelchair', accessibleFloor ? `On-site wheelchair-accessible toilet (${accessibleFloor})` : 'On-site wheelchair-accessible toilet', 'good');
+    else if (accessibleToilet === false) add('accessible-toilet', 'wheelchair', 'No wheelchair-accessible toilet on site', 'heads-up');
 
     const level = ['same floor', 'upstairs', 'downstairs'].includes(venue?.access_toilet_level) ? venue.access_toilet_level : null;
     const metres = finiteOrNull(venue?.access_toilet_distance_m);
     const distance = metres != null && metres >= 0 ? `about ${Math.max(5, Math.round(metres / 5) * 5)} m` : null;
     const where = level === 'same floor' ? 'on the same floor' : level;
     if (where || distance) {
-        add('nearest-toilet', 'toilet', `Nearest toilet ${[where, distance && `${distance} from the bar`].filter(Boolean).join(', ')}`,
+        add('nearest-toilet', 'toilet', `${where ? 'On-site toilet' : 'Nearest toilet'} ${[where, distance && `${distance} from the bar`].filter(Boolean).join(', ')}`,
             level && level !== 'same floor' ? 'heads-up' : 'good');
     }
 

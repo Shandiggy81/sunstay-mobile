@@ -7,13 +7,13 @@ test('a beer garden pub reports on its main room and its garden', () => {
     const areas = partnerAreas(pub);
     assert.deepEqual(areas, [{ id: 'inside', name: 'Main room', kind: 'inside' }, { id: 'outside', name: 'Beer garden', kind: 'open' }]);
     // No fireplace or fire pit in the listing, so neither is offered.
-    assert.deepEqual(areas.map(area => partnerAreaUpdateKinds(area, pub)), [['aircon'], ['heaters', 'umbrellas']]);
+    assert.deepEqual(areas.map(area => partnerAreaUpdateKinds(area, pub)), [['aircon'], ['heaters', 'umbrellas', 'sunshine', 'shelter']]);
     const firePit = { ...pub, tags: ['Beer Garden', 'Fire Pit'] };
-    assert.deepEqual(partnerAreaUpdateKinds(areas[1], firePit), ['heaters', 'umbrellas', 'firepit']);
+    assert.deepEqual(partnerAreaUpdateKinds(areas[1], firePit), ['heaters', 'umbrellas', 'firepit', 'sunshine', 'shelter']);
     // A "Covered" tag makes the outdoor space a covered one: heaters and café blinds, no umbrellas.
     const covered = partnerAreas({ ...pub, tags: ['Beer Garden', 'Covered'] })[1];
     assert.equal(covered.kind, 'covered');
-    assert.deepEqual(partnerAreaUpdateKinds(covered, pub), ['heaters', 'blinds']);
+    assert.deepEqual(partnerAreaUpdateKinds(covered, pub), ['heaters', 'blinds', 'sunshine', 'shelter']);
 });
 
 test('the manager’s own areas replace the listing’s, keeping only name and kind', () => {

@@ -1,5 +1,10 @@
 # Partner publishing: what the backend PR needs
 
+See [the iPhone walkthrough handoff](iphone-reliability.md) for the disabled
+area-report pilot and its unapplied SQL proposal. It supersedes the report
+notes below only. Staff sunlight is a separate, expiring area report, never
+an override for the model. No other partner data is published by that pilot.
+
 The partner preview (`src/components/OwnerDashboard.jsx`) is a labelled demo. Everything a manager
 sets stays on their phone, and nothing reaches Supabase. This file lists what a separate backend PR
 has to add before guests can see any of it. Nothing here is applied. That PR is a production change
