@@ -5,16 +5,14 @@ import React, {
 import * as Sentry from '@sentry/react';
 import mapboxgl from 'mapbox-gl';
 import { Layers, Check, Search } from 'lucide-react';
-import { clusterSize, pinAccessibleName, pinHitHeight, sunPinView } from '../../utils/sunPin';
-import { scoreRingBackground, scoreRingTone } from '../../utils/scoreRing.js';
-import { clayPinUrlFor, clayPinUrls } from '../../utils/clayVenuePins';
+import { pinHitHeight, pinInSun, pinStand, sunPinView } from '../../utils/sunPin';
+import { livePinIds, pinFeatureKey, pinFeatures } from '../../utils/pinFeatures.js';
+import { CLAY_PIN_URLS, createClusterMarkerEl, createMarkerEl, paintMarkerEl, updateClusterMarkerEl } from './mapPins.js';
+import { clayPinUrlFor } from '../../utils/clayVenuePins';
 import { mapMomentBadge } from '../../utils/mapMomentBadge.js';
 import {
     CLUSTER_MOMENT_PROPERTIES, pointMomentMatches, clusterMomentBadge, clusterMomentFeatureSignature,
 } from '../../utils/clusterMomentBadge.js';
-import coffeeBadgeUrl from '../../assets/clay/coffee.webp';
-import lunchBadgeUrl from '../../assets/clay/dining.webp';
-import sunsetBadgeUrl from '../../assets/clay/cocktail.webp';
 import { areaPromptNeeded } from '../../utils/searchArea';
 import { filterRefitNeeded } from '../../utils/filterRefit';
 import { parseXweatherCredentials } from '../../utils/xweatherKey';
@@ -113,17 +111,7 @@ import {
 } from '../../utils/mapGpuGuard';
 
 // ── Pin states ──────────────────────────────────────────────────────────
-const PIN_STATES = {
-    sunshine: { emoji: '☀️',  bg: '#f59e0b', border: '#d97706', color: '#0f172a' },
-    heater:   { emoji: '🔥',  bg: '#ff6b35', border: '#c2410c', color: '#ffffff' },
-    rain:     { emoji: '🌦️', bg: '#e2e8f0', border: '#cbd5e1', color: '#64748b' },
-    cold:     { emoji: '🥶',  bg: '#e2e8f0', border: '#cbd5e1', color: '#64748b' },
-    sunny:    { emoji: '😎',  bg: '#f59e0b', border: '#d97706', color: '#0f172a' },
-    default:  { emoji: '🌤️', bg: '#e2e8f0', border: '#cbd5e1', color: '#64748b' },
-    cozy:     { emoji: '🛋️', bg: '#fde68a', border: '#f59e0b', color: '#0f172a' },
-    windy:    { emoji: '💨',  bg: '#e2e8f0', border: '#cbd5e1', color: '#64748b' },
-    cloudy:   { emoji: '☁️',  bg: '#e2e8f0', border: '#cbd5e1', color: '#64748b' },
-};
+const PIN_STATES = new Set(['sunshine', 'heater', 'rain', 'cold', 'sunny', 'default', 'cozy', 'windy', 'cloudy']);
 
 function getPinStateKey(venue, weather, liveVenueFeatures, weatherColorFn, cozyFilterActive, microReading, weatherUnavailable) {
     // Cozy filter is a user intent overlay, not a weather recompute.
@@ -141,7 +129,7 @@ function getPinStateKey(venue, weather, liveVenueFeatures, weatherColorFn, cozyF
     // Cached RPC profile wins: marker colour comes from effective_sun /
     // sun_hour_fraction / effective_wind, never from client weather APIs.
     const profilePin = pinStateFromMicroclimate(microReading);
-    if (profilePin && PIN_STATES[profilePin]) return profilePin;
+    if (PIN_STATES.has(profilePin)) return profilePin;
 
     // Missing, demo or failed weather must not colour pins as if it were real.
     // Heating is a venue feature, not weather, so it still shows.
@@ -150,7 +138,7 @@ function getPinStateKey(venue, weather, liveVenueFeatures, weatherColorFn, cozyF
     // Soft fallback only when the venue has no microclimate profile.
     if (typeof weatherColorFn === 'function') {
         const fnResult = weatherColorFn(weather, venue);
-        if (fnResult && PIN_STATES[fnResult]) return fnResult;
+        if (PIN_STATES.has(fnResult)) return fnResult;
     }
 
     const live = liveVenueFeatures?.[venue.id] || {};
@@ -238,120 +226,10 @@ const CONTROL_BUTTON =
 const CONTROL_BUTTON_IDLE = 'bg-transparent text-slate-800 active:bg-slate-900/10';
 const CONTROL_TOUCH_STYLE = { touchAction: 'auto', WebkitTapHighlightColor: 'transparent' };
 
-// ── Marker DOM helpers ──────────────────────────────────────────────────
-// Label pins: the venue's own icon + its sun score, coloured by sun tier
-// (see utils/sunPin). No infinite CSS animation and no backdrop blur, so a
-// map full of pins stays cheap for the iOS compositor.
-const PIN_TAIL_SVG = (fill, stroke) =>
-    `<svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true" style="display:block;margin-top:-1px"><path d="M1 0 L7 7 L13 0" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/></svg>`;
-
-// 96px clay pin icons (utils/clayVenuePins), hashed or inlined by Vite.
-const CLAY_PIN_URLS = clayPinUrls(import.meta.glob('../../assets/clay/pins/*.webp', { eager: true, import: 'default' }));
-const PIN_ICON_PX = 30;
+// ── Markers ─────────────────────────────────────────────────────────────
+// Drawn by ./mapPins.js; what each pin shows is decided in utils/sunPin.js.
 // Clusters hold through this zoom; individual pins appear one level above.
 const MAP_CLUSTER_MAX_ZOOM = 16;
-const MOMENT_BADGE_URLS = { coffee: coffeeBadgeUrl, dining: lunchBadgeUrl, cocktail: sunsetBadgeUrl };
-
-function paintMomentBadge(bubble, badge, topOffset = -18) {
-    const url = badge && MOMENT_BADGE_URLS[badge.icon];
-    let img = bubble.querySelector('.ss-pin-moment-badge');
-    if (!url) {
-        img?.remove();
-        bubble.style.removeProperty('position');
-        return;
-    }
-    // Absolute decoration inside the bubble leaves the marker's dimensions
-    // and Mapbox positioning untouched.
-    bubble.style.position = 'relative';
-    if (!img) {
-        img = document.createElement('img');
-        img.className = 'ss-pin-moment-badge';
-        img.width = 20;
-        img.height = 20;
-        img.alt = '';
-        img.setAttribute('aria-hidden', 'true');
-        img.decoding = 'async';
-        img.draggable = false;
-        img.style.cssText = 'position:absolute;top:-18px;right:-8px;width:20px;height:20px;object-fit:contain;box-sizing:content-box;border:2px solid #fff;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,0.2);pointer-events:none';
-        bubble.append(img);
-    }
-    img.style.top = `${topOffset}px`;
-    if (img.getAttribute('src') !== url) img.src = url;
-}
-
-// One <img> per pin, reused across repaints. A failed URL is remembered on the
-// element so later repaints keep the emoji instead of retrying it.
-function paintPinIcon(icon, view) {
-    const url = view.iconUrl && icon.dataset.failedSrc !== view.iconUrl ? view.iconUrl : null;
-    if (!url) {
-        if (icon.firstElementChild || icon.textContent !== view.icon) icon.textContent = view.icon;
-        return;
-    }
-    let img = icon.firstElementChild;
-    if (!img || img.tagName !== 'IMG') {
-        icon.textContent = '';
-        img = document.createElement('img');
-        img.width = PIN_ICON_PX;
-        img.height = PIN_ICON_PX;
-        img.alt = '';
-        img.decoding = 'async';
-        img.draggable = false;
-        img.style.cssText = `display:block;width:${PIN_ICON_PX}px;height:${PIN_ICON_PX}px;object-fit:contain;pointer-events:none`;
-        icon.append(img);
-    }
-    img.onerror = () => {
-        icon.dataset.failedSrc = url;
-        icon.textContent = view.icon;
-    };
-    if (img.getAttribute('src') !== url) img.src = url;
-}
-
-function paintMarkerEl(el, view) {
-    const bubble = el.querySelector('.ss-pin-bubble');
-    const icon = el.querySelector('.ss-pin-icon');
-    const score = el.querySelector('.ss-pin-score');
-    const tail = el.querySelector('.ss-pin-tail');
-    if (!bubble || !icon || !score || !tail) return;
-    bubble.style.background = view.bg;
-    bubble.style.borderColor = view.border;
-    bubble.style.color = view.text;
-    paintPinIcon(icon, view);
-    paintMomentBadge(bubble, view.momentBadge);
-    score.textContent = view.scoreText;
-    score.style.display = view.scoreText ? '' : 'none';
-    paintPinScoreRing(score, view);
-    tail.innerHTML = PIN_TAIL_SVG(view.bg, view.border);
-    // The venue first, so pins can be told apart ("Mr Tulk, After dark", not "After dark").
-    el.setAttribute('aria-label', pinAccessibleName(view));
-    el.dataset.sunTier = view.tier;
-    el.dataset.highlighted = view.raised ? 'true' : 'false';
-    el.style.zIndex = String(view.zIndex ?? 1);
-    bubble.style.outline = view.ring ? '2.5px solid #0f172a' : '';
-    bubble.style.outlineOffset = view.ring ? '2px' : '';
-    bubble.style.transform = view.raised ? 'scale(1.08)' : '';
-}
-
-// A numeric score sits in a mini ring meter, so "64" on a pin reads as a
-// score out of 100, not a temperature. Condition glyphs and the moon don't.
-const PIN_RING_PX = 28;
-function paintPinScoreRing(scoreEl, view) {
-    const ringed = /^\d+$/.test(view.scoreText ?? '');
-    const s = scoreEl.style;
-    if (!ringed) {
-        s.width = s.height = s.background = s.borderRadius = s.fontSize = s.justifyContent = s.color = '';
-        if (s.display !== 'none') s.display = '';
-        return;
-    }
-    const n = Number(view.scoreText);
-    s.display = 'inline-flex';
-    s.alignItems = 'center';
-    s.justifyContent = 'center';
-    s.width = s.height = `${PIN_RING_PX}px`;
-    s.borderRadius = '50%';
-    s.fontSize = '11.5px';
-    s.color = scoreRingTone(n).text;
-    s.background = scoreRingBackground(n, { size: PIN_RING_PX, stroke: 3, inner: view.bg });
-}
 
 /** Repaint an existing venue pin from its record after a selection or highlight change. */
 function repaintVenueMarker(record) {
@@ -359,75 +237,11 @@ function repaintVenueMarker(record) {
         ...sunPinView({
             pinKey: record.pinKey, score: record.score, emoji: record.emoji, iconUrl: record.iconUrl,
             selected: record.selected, highlighted: Boolean(record.highlighted), night: Boolean(record.night),
-            nightMode: Boolean(record.nightMode),
+            nightMode: Boolean(record.nightMode), features: record.features,
         }),
         momentBadge: record.momentBadge,
         venueName: record.venueName,
     });
-}
-
-function createMarkerEl(view) {
-    const el = document.createElement('div');
-    el.className = 'ss-sun-pin';
-    el.setAttribute('role', 'button');
-    el.style.cssText = 'display:flex;flex-direction:column;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;';
-
-    const bubble = document.createElement('div');
-    bubble.className = 'ss-pin-bubble';
-    bubble.style.cssText = [
-        'display:flex', 'align-items:center', 'gap:4px',
-        'min-height:30px', 'padding:4px 9px', 'border-radius:12px',
-        'border:1.5px solid', 'box-shadow:0 3px 8px rgba(15,23,42,0.16)',
-        'font:700 14px/1 "Plus Jakarta Sans",system-ui,sans-serif',
-        'white-space:nowrap', 'transition:transform 120ms ease',
-    ].join(';');
-    const icon = document.createElement('span');
-    icon.className = 'ss-pin-icon';
-    icon.style.cssText = 'font-size:22px;line-height:1';
-    const score = document.createElement('span');
-    score.className = 'ss-pin-score';
-    score.style.cssText = 'font-variant-numeric:tabular-nums';
-    bubble.append(icon, score);
-
-    const tail = document.createElement('div');
-    tail.className = 'ss-pin-tail';
-    el.append(bubble, tail);
-
-    el.addEventListener('mouseenter', () => { bubble.style.transform = 'scale(1.08)'; });
-    el.addEventListener('mouseleave', () => { bubble.style.transform = ''; });
-    paintMarkerEl(el, view);
-    return el;
-}
-
-function createClusterMarkerEl(count, momentView) {
-    const el = document.createElement('div');
-    // Bubble at the bottom of a hit box that stays 44 px on screen when tilted (pinHitHeight).
-    el.style.cssText = 'display:flex;align-items:flex-end;justify-content:center;min-width:44px;min-height:var(--ss-pin-hit-height,44px);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;';
-    const inner = document.createElement('div');
-    inner.className = 'ss-cluster-inner';
-    inner.style.cssText = [
-        'border-radius:50%', 'background:#ffffff', 'border:3px solid #fbbf24',
-        'display:flex', 'align-items:center', 'justify-content:center',
-        'font:800 15px/1 "Plus Jakarta Sans",system-ui,sans-serif', 'color:#0f172a',
-        'box-shadow:0 3px 10px rgba(15,23,42,0.22)', 'transition:transform 120ms ease',
-    ].join(';');
-    el.appendChild(inner);
-    el.addEventListener('mouseenter', () => { inner.style.transform = 'scale(1.08)'; });
-    el.addEventListener('mouseleave', () => { inner.style.transform = ''; });
-    updateClusterMarkerEl(el, count, momentView);
-    return el;
-}
-
-function updateClusterMarkerEl(el, count, { badge = null, matchCount = 0 } = {}) {
-    const inner = el.querySelector('.ss-cluster-inner');
-    if (!inner) return;
-    const size = clusterSize(count);
-    inner.style.width = `${size}px`;
-    inner.style.height = `${size}px`;
-    if (inner.firstChild?.nodeType === Node.TEXT_NODE) inner.firstChild.nodeValue = String(count);
-    else inner.prepend(document.createTextNode(String(count)));
-    paintMomentBadge(inner, badge, -20);
-    el.setAttribute('aria-label', badge ? `${count} venues, ${matchCount} with ${badge.label}` : `${count} venues`);
 }
 
 // HTML markers sit on the map plane so they do not parallax when the 3D
@@ -1269,11 +1083,13 @@ const VenueMap = forwardRef(({
                 map.current.dragRotate.disable();
                 map.current.touchZoomRotate.disableRotation();
                 // Pins and clusters tilt with the map, so their hit boxes grow
-                // with the pitch to stay 44 px tall on screen (two-finger drag
-                // can still change the pitch).
+                // with the pitch to stay 44 px tall on screen, and the pins are
+                // stretched to look upright (two-finger drag can still change the pitch).
                 const syncPinHitHeight = () => {
                     if (disposed || !map.current || !isCurrent()) return;
-                    mapContainer.current?.style.setProperty('--ss-pin-hit-height', `${pinHitHeight(map.current.getPitch())}px`);
+                    const pitch = map.current.getPitch();
+                    mapContainer.current?.style.setProperty('--ss-pin-hit-height', `${pinHitHeight(pitch)}px`);
+                    mapContainer.current?.style.setProperty('--ss-pin-stand', String(pinStand(pitch)));
                 };
                 syncPinHitHeight();
                 map.current.on('pitchend', syncPinHitHeight);
@@ -1796,6 +1612,11 @@ const VenueMap = forwardRef(({
                     && !specs.some((spec) => spec.id === `venue-${selectedId}`)) {
                     pushVenueSpec(selectedId);
                 }
+                // So does one with a fire, heaters, umbrellas or air con on now:
+                // clusters hold until street level, which would hide it.
+                livePinIds(live, clusterVenueIdsRef.current).forEach((id) => {
+                    if (!specs.some((spec) => spec.id === `venue-${id}`)) pushVenueSpec(id);
+                });
 
                 function pushVenueSpec(venueId) {
                     const venue = venuesMapRef.current.get(String(venueId));
@@ -1826,8 +1647,10 @@ const VenueMap = forwardRef(({
                     const venueName = String(venue.venueName || venue.name || venue.title || 'Venue');
                     const night = Boolean(isNightRef.current);
                     const afterDark = Boolean(nightModeRef.current);
+                    const features = pinFeatures({ inSun: pinInSun({ score, pinKey, night, nightMode: afterDark }), liveFeatures: live?.[venue.id] });
+                    const featureKey = pinFeatureKey(features);
                     const view = {
-                        ...sunPinView({ pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark }),
+                        ...sunPinView({ pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark, features }),
                         momentBadge, venueName,
                     };
                     specs.push({
@@ -1837,7 +1660,8 @@ const VenueMap = forwardRef(({
                                 || existing.emoji !== emoji || existing.iconUrl !== iconUrl
                                 || existing.momentBadge !== momentBadge || existing.venueName !== venueName
                                 || existing.selected !== selected || Boolean(existing.highlighted) !== highlighted
-                                || Boolean(existing.night) !== night || Boolean(existing.nightMode) !== afterDark) {
+                                || Boolean(existing.night) !== night || Boolean(existing.nightMode) !== afterDark
+                                || existing.featureKey !== featureKey) {
                                 paintMarkerEl(existing.el, view);
                                 existing.pinKey = pinKey;
                                 existing.score = score;
@@ -1849,6 +1673,8 @@ const VenueMap = forwardRef(({
                                 existing.venueName = venueName;
                                 existing.night = night;
                                 existing.nightMode = afterDark;
+                                existing.features = features;
+                                existing.featureKey = featureKey;
                             }
                         },
                         create() {
@@ -1873,7 +1699,7 @@ const VenueMap = forwardRef(({
                             const marker = new mapboxgl.Marker({ element: el, ...MAP_SURFACE_MARKER })
                                 .setLngLat([venueLng, venueLat])
                                 .addTo(instance);
-                            return { marker, el, pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark, momentBadge, venueName, venueId: String(venueId), isCluster: false, generation };
+                            return { marker, el, pinKey, score, emoji, iconUrl, selected, highlighted, night, nightMode: afterDark, features, featureKey, momentBadge, venueName, venueId: String(venueId), isCluster: false, generation };
                         },
                     });
                 }
