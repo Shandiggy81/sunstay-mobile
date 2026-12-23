@@ -24,6 +24,7 @@ import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
 import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
 import { clayScene, sceneInputs } from '../utils/clayScene.js';
+import { dayModelSun } from '../utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
 import { windTodayInputs } from '../utils/windToday.js';
@@ -661,12 +662,16 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     [dayWind, windNow?.kmh, feelsLike, venue],
   );
   const windSection = dayModel && windInputs ? {
-    model: dayModel, ...windInputs, showSun: !showStay, onSelectMinutes: selectOutsideMinutes, visitHours,
+    model: dayModel, ...windInputs, onSelectMinutes: selectOutsideMinutes, visitHours,
   } : null;
   const outside = showStay ? null : dayModel;
   const scene = useMemo(() => outside ? clayScene(outside, sceneInputs({
     venue, lat, lng, daily: outdoorDay, forecast, dayKey: todayKey, timeZone: venueTimeZone,
   })) : null, [outside, venue, lat, lng, outdoorDay, forecast, todayKey, venueTimeZone]);
+  // The same day as the shared sun graph, the forecast's cloud and rain included (utils/dayGraph.js).
+  const daySun = useMemo(() => (outside ? dayModelSun(outside, {
+    dayKey: todayKey, timeZone: venueTimeZone, windows: outdoorDay?.windows ?? null, forecast, now,
+  }) : null), [outside, todayKey, venueTimeZone, outdoorDay, forecast, now]);
   // The sticky header's words for the chosen hour: the scene title's state, so it can't disagree with the card.
   const headerCondition = showStay ? null
     : outside ? sunCondition(outside, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone })
@@ -809,7 +814,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
 
                     {outside ? (
                       <ForecastErrorBoundary>
-                        <OutsideToday model={outside} scene={scene} sentence={outsideSentence} onSelectMinutes={selectOutsideMinutes}>
+                        <OutsideToday model={outside} scene={scene} sun={daySun} sentence={outsideSentence} onSelectMinutes={selectOutsideMinutes}>
                           <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance}
                             at={outside.isNow ? null : outside.timeLabel} windPoint={outside.readout.windPoint} />
                         </OutsideToday>

@@ -7,6 +7,7 @@ import { venueHour } from '../utils/venueTime.js';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
 import { cardSunWindows, forecastForSunWindows } from '../utils/sunWindowsCard.js';
 import { layoutSunWindows } from '../utils/sunWindowsGraph.js';
+import { forecastSpans } from '../utils/dayGraph.js';
 import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
 import { bestForMoment } from '../utils/bestForMoment.js';
 import { venueSunCardTiles } from '../utils/cafeCardTiles.js';
@@ -90,11 +91,12 @@ export default function CafeSunSection({
     try { return layoutSunWindows(sun); } catch { return null; }
   }, [sun]);
   const sky = useMemo(() => forecastForSunWindows({ forecast, sun }), [forecast, sun]);
+  const weather = useMemo(() => forecastSpans(forecast, { dayKey: sun?.date, timeZone }), [forecast, sun, timeZone]);
   const source = sunSourceConfidence({ horizon, geometryConfidence, dataSource: venue?.data_source });
   if (!sun || !layout) return null;
 
   return <section aria-label="Outdoor Table Sun" data-cafe-sun className="ss-cafe-sun">
-    {showGraph && <SunWindowsGraph {...sun} now={now} sky={skyNow(forecast)} showSummary={false} className="ss-card-sun-graph" />}
+    {showGraph && <SunWindowsGraph {...sun} weather={weather} now={now} sky={skyNow(forecast)} showSummary={false} className="ss-card-sun-graph" />}
     <div className="ss-venue-sun-window">
       <ClayIcon name="sun" size={22} />
       <span>{layout.windowCount ? layout.windows.map(w => w.rangeLabel).join(' · ') : 'No direct sun today'}</span>

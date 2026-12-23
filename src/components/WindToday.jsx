@@ -1,36 +1,36 @@
 import React, { useId, useMemo } from 'react';
 import { ArrowUp } from 'lucide-react';
+import ClayIcon from './common/ClayIcon.jsx';
 import { DayChartSlider } from './DayChart.jsx';
+import { GraphLegend, WindDial, WindScale } from './graphs/GraphParts.jsx';
 import { goodTimes, windTodayChart, windTodayLine } from '../utils/windToday.js';
+import { windBand } from '../utils/venueConditionChips.js';
+import { WIND_BANDS } from '../utils/weatherScales.js';
 import './WindToday.css';
 
 const percent = fraction => `${fraction * 100}%`;
 const turn = degrees => `rotate(${degrees}deg)`;
+const windColour = kmh => WIND_BANDS[windBand(kmh)]?.day;
 
 function WindReadout({ readout }) {
     return (
         <div className="ss-wind-today__readout" data-wind-readout>
-            <p className="ss-wind-today__when" data-wind-when>{readout.when}</p>
-            <div className="ss-wind-today__reading">
+            <div className="ss-wind-today__words">
+                <p className="ss-wind-today__when" data-wind-when>{readout.when}</p>
                 <p className="ss-wind-today__speed" data-wind-speed>
                     {readout.kmh == null ? 'No wind forecast' : (
                         <><strong>{readout.kmh}</strong>{' '}<span>km/h</span></>
                     )}
                 </p>
-                {readout.towards != null && (
-                    <p className="ss-wind-today__direction">
-                        <span className="ss-wind-today__direction-icon" aria-hidden="true">
-                            <ArrowUp size={18} style={{ transform: turn(readout.towards) }} />
-                        </span>
-                        {readout.fromText}
-                    </p>
-                )}
+                {readout.fromText && <p className="ss-wind-today__direction">{readout.fromText}</p>}
+                {readout.detail && <p className="ss-wind-today__detail">{readout.detail}</p>}
             </div>
-            {readout.detail && <p className="ss-wind-today__detail">{readout.detail}</p>}
+            {readout.towards != null && <WindDial towards={readout.towards} />}
         </div>
     );
 }
 
+/** One bar an hour in the wind map's colours, gusts ghosted above, and a dashed line for the wind in the open. */
 function WindHourChart({ chart }) {
     return (
         <div className="ss-wind-today__chart" data-wind-chart aria-hidden="true">
@@ -41,7 +41,7 @@ function WindHourChart({ chart }) {
                         data-past={col.past || undefined} data-night={col.night || undefined}>
                         {col.towards != null && (
                             <span className="ss-wind-today__arrow" data-wind-arrow>
-                                <ArrowUp size={12} style={{ transform: turn(col.towards) }} />
+                                <ArrowUp size={16} strokeWidth={2.75} style={{ transform: turn(col.towards) }} />
                             </span>
                         )}
                         <div className="ss-wind-today__plot">
@@ -49,15 +49,12 @@ function WindHourChart({ chart }) {
                                 <i className="ss-wind-today__gust" data-wind-gust style={{ height: percent(col.gustLevel) }} />
                             )}
                             {col.kmh != null && (
-                                <i className="ss-wind-today__bar" data-wind-bar style={{ height: percent(col.level) }} />
+                                <i className="ss-wind-today__bar" data-wind-bar={col.band} style={{ height: percent(col.level), background: WIND_BANDS[col.band].day }} />
+                            )}
+                            {col.openKmh != null && (
+                                <i className="ss-wind-today__open" data-wind-open style={{ bottom: percent(col.openLevel) }} />
                             )}
                         </div>
-                        {col.sun && (
-                            <div className="ss-wind-today__sun" data-wind-sun>
-                                <i className="ss-wind-today__sun-clear" style={{ width: percent(col.sun.clear) }} />
-                                <i className="ss-wind-today__sun-forecast" style={{ width: percent(col.sun.forecast) }} />
-                            </div>
-                        )}
                     </div>
                 ))}
             </div>
@@ -77,9 +74,12 @@ function GoodTimes({ times, nowHour, onSelectMinutes }) {
             <h4 id={timesId}>Good times to sit outside</h4>
             {times.best ? (
                 <div className="ss-wind-today__best" data-wind-best>
-                    <p>Best today</p>
-                    <strong>{times.best.range}</strong>
-                    <p>{times.best.why}</p>
+                    <ClayIcon name="sun" size={52} />
+                    <div>
+                        <p>Best today</p>
+                        <strong>{times.best.range}</strong>
+                        <p>{times.best.why}</p>
+                    </div>
                 </div>
             ) : <p data-wind-times-empty>{times.empty}</p>}
             <ul className="ss-wind-today__pills" aria-labelledby={timesId}>
@@ -98,28 +98,40 @@ function GoodTimes({ times, nowHour, onSelectMinutes }) {
     );
 }
 
+/** The wind in the open beside the wind here, as two bars on one scale, so the shelter can be seen. */
 function WindShelter({ shelter }) {
+    const { openKmh, hereKmh } = shelter;
+    const known = Number.isFinite(openKmh) && Number.isFinite(hereKmh);
+    const longest = known ? Math.max(20, openKmh, hereKmh) : null;
+    const facts = [
+        `${shelter.sourceLabel}. Not measured on site.`,
+        shelter.note ? `${shelter.note}${shelter.note.endsWith('.') ? '' : '.'}` : null,
+    ].filter(Boolean);
     return (
         <div className="ss-wind-today__block ss-wind-today__shelter" data-wind-shelter
             data-illustrative={shelter.illustrative || undefined}>
-            <h4>How windy this spot gets</h4>
-            {Number.isFinite(shelter.openKmh) && Number.isFinite(shelter.hereKmh) && (
-                <dl className="ss-wind-today__shelter-tiles">
-                    <div><dt>In the open now</dt><dd>{shelter.openKmh} km/h</dd></div>
-                    <div><dt>Here now</dt><dd>{shelter.hereKmh} km/h</dd></div>
+            <div className="ss-wind-today__shelter-head">
+                <ClayIcon name={shelter.step <= 1 ? 'wind-sheltered' : 'windsock'} size={52} />
+                <div>
+                    <h4>{shelter.headline}</h4>
+                    <p>{shelter.share}.</p>
+                </div>
+            </div>
+            {known && (
+                <dl className="ss-wind-today__compare">
+                    {[['In the open now', openKmh], ['Here now', hereKmh]].map(([label, kmh]) => (
+                        <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>
+                                <i aria-hidden="true"><b style={{ width: percent(Math.max(0.03, kmh / longest)), background: windColour(kmh) }} /></i>
+                                <span>{kmh} km/h</span>
+                            </dd>
+                        </div>
+                    ))}
                 </dl>
             )}
-            <p>{shelter.share}.</p>
-            <div className="ss-wind-today__scale" role="img"
-                aria-label={`Wind exposure: ${shelter.headline}, on a scale from sheltered to funnels wind.`}
-                style={{ '--ss-wind-today-position': `${shelter.position}cqw` }}>
-                <strong className="ss-wind-today__scale-label">{shelter.headline}</strong>
-                <div className="ss-wind-today__track"><i className="ss-wind-today__dot" /></div>
-                <div className="ss-wind-today__scale-ends"><span>Sheltered</span><span>Funnels wind</span></div>
-            </div>
-            {shelter.note && <p className="ss-wind-today__note">{shelter.note}{shelter.note.endsWith('.') ? '' : '.'}</p>}
-            {shelter.tunnel && <p className="ss-wind-today__note">{shelter.tunnel}</p>}
-            <p className="ss-wind-today__note">{shelter.sourceLabel}</p>
+            {shelter.tunnel && <p className="ss-wind-today__tunnel">{shelter.tunnel}</p>}
+            <p className="ss-wind-today__note"><span className="ss-wind-today__stamp">Estimate</span>{' '}{facts.join(' ')}</p>
         </div>
     );
 }
@@ -130,9 +142,9 @@ function WindShelter({ shelter }) {
  * landmark, for the partner preview's Sun tab, where the guest card beside it
  * has its own "Wind here today".
  */
-export default function WindToday({ model, rows, now, shelter, warning, showSun = false, region = true, onSelectMinutes, visitHours = null }) {
+export default function WindToday({ model, rows, now, shelter, warning, region = true, onSelectMinutes, visitHours = null }) {
     const headingId = useId();
-    const chart = useMemo(() => windTodayChart(model, { rows, now, showSun }), [model, rows, now, showSun]);
+    const chart = useMemo(() => windTodayChart(model, { rows, now }), [model, rows, now]);
     const line = useMemo(() => windTodayLine(model, chart, warning), [model, chart, warning]);
     const times = useMemo(() => goodTimes(model, chart, visitHours), [model, chart, visitHours]);
     if (!model) return null;
@@ -140,19 +152,21 @@ export default function WindToday({ model, rows, now, shelter, warning, showSun 
 
     return (
         <Wrapper className="ss-wind-today" data-wind-today aria-labelledby={region ? headingId : undefined}>
-            <h3 id={headingId}>Wind here today</h3>
-            <p data-wind-today-line>{line}</p>
+            <div className="ss-wind-today__head">
+                <ClayIcon name="windsock" size={52} />
+                <div>
+                    <h3 id={headingId}>Wind here today</h3>
+                    <p data-wind-today-line>{line}</p>
+                </div>
+            </div>
             {chart && (
                 <>
                     <WindReadout readout={chart.readout} />
                     <WindHourChart chart={chart} />
                     <DayChartSlider model={model} label="Wind hour" valueText={chart.readout.sentence}
                         onSelectMinutes={onSelectMinutes} />
-                    <ul className="ss-wind-today__legend" data-wind-legend>
-                        {chart.legend.map(item => (
-                            <li key={item.key}><i data-wind-swatch={item.key} />{item.label}</li>
-                        ))}
-                    </ul>
+                    <WindScale kmh={chart.readout.kmh} />
+                    <GraphLegend items={chart.legend} data-wind-legend />
                     {chart.estimates.pattern && <p className="ss-wind-today__note">Faded hours follow the usual daily pattern because the forecast does not reach them.</p>}
                     {chart.estimates.shelter && <p className="ss-wind-today__note">Paler hours use estimated shelter for a different wind direction.</p>}
                 </>

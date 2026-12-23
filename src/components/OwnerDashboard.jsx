@@ -422,9 +422,9 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         </div></div>
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
                         {/* Plain blocks, not landmarks: the guest card beside this tab has the same two sections. */}
-                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} scene={day.scene} sentence={day.sentence} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
+                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} scene={day.scene} sun={day.sun} sentence={day.sentence} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
                             : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
-                        {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
+                        {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}
                             onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} onSeeGuest={() => showView('guest')} />

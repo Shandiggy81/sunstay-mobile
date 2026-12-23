@@ -18,14 +18,15 @@ export const RAIN_BANDS = Object.freeze([
 
 /**
  * Wind by speed in km/h, split where the header's own words change
- * (describeWind), so "Breezy" up top is the amber in the key and on the map.
+ * (describeWind), so "Breezy" up top is the gold in the key, on the map and in
+ * every wind graph. Neighbouring colours stay apart for colour-blind eyes.
  */
 export const WIND_BANDS = Object.freeze([
-    { key: 'calm', label: 'Calm', from: 0, to: 6, day: '#38bdf8', night: '#bae6fd' },
-    { key: 'light', label: 'Light', from: 6, to: 20, day: '#0369a1', night: '#38bdf8' },
-    { key: 'breezy', label: 'Breezy', from: 20, to: 30, day: '#d97706', night: '#fcd34d' },
-    { key: 'windy', label: 'Windy', from: 30, to: 40, day: '#ea4c0c', night: '#fb923c' },
-    { key: 'strong', label: 'Strong', from: 40, to: 61.2, day: '#b91c1c', night: '#f87171' },
+    { key: 'calm', label: 'Calm', from: 0, to: 6, day: '#38bdf8', night: '#a5d8ff' },
+    { key: 'light', label: 'Light', from: 6, to: 20, day: '#0369a1', night: '#3b9fe0' },
+    { key: 'breezy', label: 'Breezy', from: 20, to: 30, day: '#e0a800', night: '#f2c230' },
+    { key: 'windy', label: 'Windy', from: 30, to: 40, day: '#e0480b', night: '#f4772e' },
+    { key: 'strong', label: 'Strong', from: 40, to: 61.2, day: '#9f1239', night: '#e23d6d' },
 ]);
 
 // A band ends just short of where the next one starts, so its edge stays crisp.

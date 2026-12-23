@@ -17,9 +17,9 @@ import { FOOD_TYPE_FILTERS, isFoodTypeFilter, matchesFoodTypeFilters } from './u
 import { venueTypeLabel } from './utils/venueTypeLabel';
 import { filterChoiceKey } from './utils/filterRefit';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from './utils/balconySunEngine';
-import { miniStrip, outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
+import { outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
+import { dayModelSun, windRibbon } from './utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from './utils/todMinutes.js';
-import OutsideMiniStrip from './components/OutsideMiniStrip.jsx';
 import { activeSunMoments, createSunMomentsJob, isSunMomentFilter, sameSunMomentInputs, SUN_MOMENT_FILTERS, sunMomentEmptyState, sunMomentsByVenue, venueMatchesSunMoments } from './utils/sunMomentFilters';
 import { runWhenIdle } from './utils/idleJob';
 import { useSunHorizons } from './hooks/useSunHorizons';
@@ -213,13 +213,14 @@ const getMarkerWeatherColor = (weather, venue) => {
 };
 
 // ── VenueListCard ──────────────────────────────────────────────────────
-// The café row's unlabeled mini sun graph. Its own component so only café
-// rows re-render when the shared minute clock moves the Now marker.
-const CafeRowSunGraph = memo(function CafeRowSunGraph({ sun }) {
+// The row's small sun and wind graph: the venue card's own graph and day model.
+// Its own component so a row's Now marker moves with the shared minute clock
+// without re-rendering the row. Decoration: the row's button says the same in words.
+const RowDayGraph = memo(function RowDayGraph({ sun, ribbon }) {
     const now = useMinuteNow();
     return (
-        <div className="ss-vlc-sun-graph">
-            <SunWindowsGraph variant="mini" {...sun} {...rowSunAxis(sun)} now={now} />
+        <div className="ss-vlc-day-graph" data-row-outside aria-hidden="true">
+            <SunWindowsGraph variant="mini" {...sun} now={sun.now ?? now} ribbon={ribbon} />
         </div>
     );
 });
@@ -264,22 +265,29 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         timeZone: venue.timeZone ?? venue.timezone ?? undefined,
     });
     const cafeSun = Boolean(cafeHorizon) && rowSun !== ROW_SUN_FAILED;
-    // The venue card's "Today outside" strip in miniature: the day's sun over
-    // its wind, from the same model (utils/outsideToday.js). Cafés with a
-    // horizon keep their own sun graph, and stays have sides, not one answer.
+    // The venue card's day in miniature: the same sun graph over the same wind,
+    // from the same model (utils/dayGraph.js). Stays have sides, not one answer.
     const rowTimeZone = venue.timeZone ?? venue.timezone ?? DEFAULT_TIME_ZONE;
-    const rowWind = useMemo(() => {
-        if (cafeHorizon || isStayVenue(venue) || !liveWeather) return null;
+    const rowDay = useMemo(() => {
+        const cafeDay = cafeSun ? rowSun?.sun ?? null : null;
+        // A café still loading its building windows waits, rather than flash an open-sky day.
+        if (isStayVenue(venue) || (cafeSun && !cafeDay)) return null;
+        const fallback = cafeDay ? { sun: { ...cafeDay, ...rowSunAxis(cafeDay) }, ribbon: null } : null;
+        if (!liveWeather) return fallback;
         let dayKey = null;
-        try { dayKey = venueLocalDate(new Date(), rowTimeZone); } catch { return null; }
-        return venueDayWind({ weather: liveWeather, venue, microclimate: microEntry, dayKey, timeZone: rowTimeZone });
-    }, [cafeHorizon, venue, liveWeather, microEntry, rowTimeZone]);
-    const outsideStrip = useMemo(() => (rowWind ? miniStrip(outsideToday({
-        forecast: sunForecast,
-        shade: shadeByHour({ curve: microEntry?.sun_hour_fraction ?? null, timeZone: rowTimeZone }),
-        windRows: rowWind.rows,
-        selectedMinutes: todMinutes,
-    })) : null), [rowWind, sunForecast, microEntry, rowTimeZone, todMinutes]);
+        try { dayKey = venueLocalDate(new Date(), rowTimeZone); } catch { return fallback; }
+        const wind = venueDayWind({ weather: liveWeather, venue, microclimate: microEntry, dayKey, timeZone: rowTimeZone });
+        const windows = cafeDay?.windows ?? null;
+        const model = outsideToday({
+            forecast: sunForecast,
+            shade: shadeByHour({ windows, curve: microEntry?.sun_hour_fraction ?? null, timeZone: rowTimeZone }),
+            windRows: wind?.rows ?? [],
+            selectedMinutes: todMinutes,
+        });
+        const sun = dayModelSun(model, { dayKey, timeZone: rowTimeZone, windows, forecast: sunForecast });
+        // For now, the graph's own minute clock places the marker.
+        return sun ? { sun: { ...sun, now: model.isNow ? null : sun.now }, ribbon: windRibbon(model) } : fallback;
+    }, [venue, cafeSun, rowSun, liveWeather, microEntry, rowTimeZone, sunForecast, todMinutes]);
     // The hour's sun in words, from the card's own day model and inputs (utils/sunCondition.js):
     // guests never see the 0–100 reading. It follows the time control, and the Night
     // and Rain badges, which read the city forecast at that time.
@@ -406,14 +414,13 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                     ) : null}
                 </div>
             </div>
-            {!cafeSun && !stayRow ? <OutsideMiniStrip strip={outsideStrip} /> : null}
-            {cafeSun && (
-                <div className="ss-vlc-sun" data-row-sun={rowSun ? 'ready' : 'pending'} aria-hidden="true">
+            {!stayRow && (rowDay || cafeSun) ? (
+                <div className="ss-vlc-sun" data-row-sun={rowDay ? 'ready' : 'pending'} aria-hidden="true">
                     {/* Labelled potential, kept apart from the forecast line above; the button's name says it too. */}
-                    <p className="ss-vlc-clear-day">{clearDayLine ?? '\u00a0'}</p>
-                    {rowSun ? <CafeRowSunGraph sun={rowSun.sun} /> : <span className="ss-vlc-sun-graph ss-vlc-sun-graph--pending" />}
+                    {cafeSun && <p className="ss-vlc-clear-day">{clearDayLine ?? '\u00a0'}</p>}
+                    {rowDay ? <RowDayGraph {...rowDay} /> : <span className="ss-vlc-sun-graph--pending" />}
                 </div>
-            )}
+            ) : null}
             {/* The button's name already says the sun moment, so this line is for eyes only. */}
             {stayRow && <div className="ss-stay-badge-row" aria-hidden="true"><p className={`ss-stay-badge ${venue.minutes ? '' : 'ss-stay-badge--empty'}`} title={stayMomentBadge(venue, stayMoment)}>{stayMomentBadge(venue, stayMoment).replace(' · Estimated', '')}</p>{isEstimatedRoom(venue.bestRoom) && <span>Estimated</span>}</div>}
         </div>

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcSlice, clayScene, sceneInputs, sceneKey, sceneLabel, sceneLook, sceneSpot, sceneStretches, sceneTitle, sceneTrack, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
+import { arcSlice, clayScene, sceneInputs, sceneKey, sceneLabel, sceneLook, sceneSpot, sceneStretches, sceneTitle, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
 import { venueIconName } from './clayIcons.js';
 import { outsideToday, shadeByHour } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
@@ -155,40 +155,38 @@ describe('stretchLayers', () => {
 describe('sceneKey', () => {
     const rows = key => key.rows.map(row => `${row.key}: ${row.text}`);
     const daylight = 'daylight: Daylight · 6:02am – 8:05pm';
-    const sunny = { clear: [[12, 19]], gold: [[12, 19]], sunk: false };
-    const none = { clear: [], gold: [], sunk: false };
 
     it('a clear day with windows reads Direct sun with the moments total', () => {
-        const key = sceneKey(model(), { layers: sunny, totals: { totalMinutes: 445, clearSky: false, forecastMinutes: 445 } });
+        const key = sceneKey(model(), { totals: { totalMinutes: 445, clearSky: false, forecastMinutes: 445 } });
         assert.deepEqual([rows(key), key.note], [[daylight, 'direct: Direct sun · 7h 25m'], null]);
     });
 
     it('a cloudy day shows the clear-sky and forecast totals', () => {
-        assert.deepEqual(rows(sceneKey(model(), { layers: sunny, totals: { totalMinutes: 445, clearSky: true, forecastMinutes: 360 } })),
+        assert.deepEqual(rows(sceneKey(model(), { totals: { totalMinutes: 445, clearSky: true, forecastMinutes: 360 } })),
             [daylight, 'clear: Clear-sky sun · 7h 25m', 'forecast: Forecast sun · about 6h']);
     });
 
     it('rain all day reads Forecast sun · none', () => {
-        assert.equal(rows(sceneKey(model(), { layers: sunny, totals: { totalMinutes: 445, clearSky: true, forecastMinutes: 0 } })).at(-1), 'forecast: Forecast sun · none');
+        assert.equal(rows(sceneKey(model(), { totals: { totalMinutes: 445, clearSky: true, forecastMinutes: 0 } })).at(-1), 'forecast: Forecast sun · none');
     });
 
     it('shade all day reads Clear-sky sun · none, with no forecast row', () => {
-        assert.deepEqual(rows(sceneKey(model(), { layers: none, totals: { totalMinutes: 0, clearSky: false, forecastMinutes: null } })),
+        assert.deepEqual(rows(sceneKey(model(), { totals: { totalMinutes: 0, clearSky: false, forecastMinutes: null } })),
             [daylight, 'clear: Clear-sky sun · none']);
     });
 
-    it('the year-round curve gets swatches without numbers, and says so', () => {
-        const key = sceneKey(model({ shadeSource: 'curve' }), { layers: { ...sunny, sunk: true }, totals: null });
-        assert.deepEqual([rows(key), key.note], [[daylight, 'clear: Clear-sky sun', 'forecast: Forecast sun'], 'Building shade here is averaged over the year.']);
+    it('the year-round curve gives no totals, and says so', () => {
+        const key = sceneKey(model({ shadeSource: 'curve' }), { totals: null });
+        assert.deepEqual([rows(key), key.note], [[daylight], 'Building shade here is averaged over the year.']);
     });
 
     it('an unmapped venue keeps the not-mapped note', () => {
-        assert.equal(sceneKey(model({ shadeSource: null }), { layers: sunny, totals: null }).note,
+        assert.equal(sceneKey(model({ shadeSource: null }), { totals: null }).note,
             'The buildings around this venue are not mapped yet, so the picture shows the sky only.');
     });
 
     it('no sun times, no daylight row', () => {
-        assert.deepEqual(rows(sceneKey(model({ shadeSource: null, sunriseHour: null, sunsetHour: null }), { layers: none, totals: null })), []);
+        assert.deepEqual(rows(sceneKey(model({ shadeSource: null, sunriseHour: null, sunsetHour: null }), { totals: null })), []);
     });
 });
 
@@ -342,18 +340,6 @@ describe('sceneLabel', () => {
 
     it('an unmapped venue gives the daylight', () =>
         assert.equal(label({ now: 14 }, spot), 'This spot now: in the sun until 8:05pm. Daylight from 6:02am to 8:05pm today.'));
-});
-
-describe('sceneTrack', () => {
-    it('colours the day: night, daylight, sun and part sun', () => {
-        const tone = Object.fromEntries(sceneTrack(dayModel({ now: 14, windows: [{ start: at(12, 1), end: at(19, 26) }] })).map(t => [t.hour, t.tone]));
-        assert.deepEqual([tone[5], tone[10], tone[12], tone[19], tone[20]], ['night', 'day', 'sun', 'part', 'night']);
-    });
-
-    it("gives now the card's live reading", () => {
-        const day = dayModel({ now: 14, windows: [{ start: at(12, 1), end: at(14, 30) }], live: { sunKind: 'sun' } });
-        assert.equal(sceneTrack(day).find(t => t.hour === 14).tone, 'sun');
-    });
 });
 
 describe('sceneSpot', () => {

@@ -164,6 +164,7 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
 - Most component styling is hand-written `ss-` prefixed, BEM-style classes in `src/index.css`;
   Tailwind utilities and inline styles also appear. Follow the file you are editing.
 - The base reset is inside `@layer base` on purpose; keep it there.
+- Every sun and wind graph uses the shared parts and colours in [`docs/agents/graphs.md`](docs/agents/graphs.md); don't draw a new strip.
 - Mascot images are ES-module imports from `src/assets/mascots/` so they get hashed filenames;
   do not move them to `public/` (see AGENTS.md).
 

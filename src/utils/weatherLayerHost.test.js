@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWeatherLayerHost } from './weatherLayerHost.js';
-import { RAIN_STOPS } from './weatherScales.js';
+import { RAIN_STOPS, WIND_BANDS } from './weatherScales.js';
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, START = Date.UTC(2026, 11, 16, 5);
 const pause = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
@@ -424,7 +424,7 @@ test('After Dark and a new wind speed change a live layer without adding it agai
     await t.host.set(wind);
     const streaks = t.layer('wind-particles');
     await t.host.set({ ...wind, night: true });
-    assert.equal(streaks.paint['sample.colorscale.stops'][1], '#bae6fd');
+    assert.equal(streaks.paint['sample.colorscale.stops'][1], WIND_BANDS[0].night);
     await t.host.set({ ...wind, night: true, windKmh: 40 });
     assert.equal(streaks.paint['particle.speedFactor'], 2.25, 'with no wind data to read, the header sets the speed');
     assert.deepEqual(t.controller().adds, ['wind-particles']);

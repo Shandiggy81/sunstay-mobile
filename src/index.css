@@ -5618,8 +5618,10 @@ body,
 /* Café rows: stable-height, full-width strips, including the loading state, under their clear-day label. */
 .ss-vlc-sun { width: 100%; min-width: 0; }
 .ss-vlc-clear-day { margin: 0 0 2px; color: var(--color-slate-600); font-size: var(--text-caption); font-weight: 700; line-height: 1.4; }
-.ss-vlc-sun-graph { width: 100%; height: 40px; border-radius: var(--radius-control); }
-.ss-vlc-sun-graph--pending { display: block; background: var(--color-slate-100); }
+.ss-vlc-day-graph { width: 100%; min-width: 0; margin-top: 8px; }
+.ss-vlc-clear-day + .ss-vlc-day-graph { margin-top: 4px; }
+/* The graph's own height, so the row doesn't jump when the café's sun arrives. */
+.ss-vlc-sun-graph--pending { display: block; height: 76px; margin-top: 4px; border-radius: 12px; background: var(--color-slate-100); }
 .ss-venue-list-card.ss-venue-list-card--paired,
 .ss-venue-list-card.ss-venue-list-card--paired:hover { box-shadow: none; }
 .ss-venue-list-card :is(.ss-stay-badge,.ss-stay-badge-row > span,.ss-stay-compare-toggle) { font-size: var(--text-secondary); }

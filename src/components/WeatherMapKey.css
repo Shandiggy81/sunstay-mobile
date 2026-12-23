@@ -37,19 +37,6 @@
 .ss-weather-key-title + .ss-weather-key-stamp { margin-left: 4px; }
 .ss-weather-key-stamp[data-kind="forecast"] { border: 1px dashed #b45309; background: #fffbeb; color: #78350f; }
 
-.ss-weather-key-dial {
-  position: relative;
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 2px solid #f6d58b;
-  border-radius: var(--radius-round);
-  background: radial-gradient(circle at 50% 30%, #fff, #fef3c7);
-}
-.ss-weather-key-dial i { position: absolute; top: -7px; padding: 0 3px; border-radius: 6px; background: #fff; color: #78350f; font: 800 11px/13px var(--font-sans); }
-.ss-weather-key-dial svg { fill: #0369a1; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
 
 .ss-weather-key-scale { position: relative; display: none; grid-template-columns: repeat(var(--bands), 1fr); gap: 3px; margin-top: 10px; color: var(--color-ink); text-align: center; }
 .ss-weather-key-scale span { display: grid; min-width: 0; }

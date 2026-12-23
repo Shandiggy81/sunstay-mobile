@@ -34,7 +34,7 @@ describe('sunrise and sunset gaps', () => {
         assert.ok(widthsAddUp(result));
         for (const gap of result.gaps) {
             if (gap.kind === 'night') assert.doesNotMatch(gap.path, / C /, 'night is a flat band');
-            else assert.match(gap.path, /^M .* C .* C .* Z$/);
+            else assert.match(gap.path, /^M .* L .* Q .* Z$/, 'shade is drawn as rooflines');
         }
     });
 
@@ -42,7 +42,7 @@ describe('sunrise and sunset gaps', () => {
         const result = layout({ windows: [window('06:42', '11:15')], axisStart: at('05:00'), axisEnd: at('18:00'), ...SUN_TIMES });
         const sliver = result.gaps.find((gap) => gap.kind === 'shade' && gap.xEnd <= result.windows[0].xStart);
         assert.ok(sliver.xEnd - sliver.xStart < 12);
-        assert.doesNotMatch(sliver.path, / C /);
+        assert.doesNotMatch(sliver.path, / [CQ] /);
     });
 
     it('splits an empty day too, and leaves sunrise and sunset outside the axis alone', () => {
@@ -103,5 +103,52 @@ describe('hill shapes', () => {
         assert.ok(c1x - start <= 0.4 * half, 'the foot stays soft');
         assert.ok(short.sun.radius >= 9, `sun radius ${short.sun.radius}`);
         assert.doesNotMatch(short.path, /NaN|Infinity/);
+    });
+});
+
+describe('forecast cloud and rain on the hill', () => {
+    const DAY = { windows: [window('08:00', '18:00')], axisStart: at('06:00'), axisEnd: at('20:00'), ...SUN_TIMES };
+    const spans = (...list) => list.map(([start, end, kind]) => ({ ...window(start, end), kind }));
+
+    it('marks the part the forecast hides and leaves the windows, times and total alone', () => {
+        const clear = layout(DAY);
+        const showery = layout({ ...DAY, weather: spans(['15:00', '17:00', 'rain']) });
+        for (const key of ['totalMinutes', 'totalLabel', 'windowCount']) assert.equal(showery[key], clear[key], key);
+        assert.equal(showery.windows[0].path, clear.windows[0].path);
+        assert.equal(showery.windows[0].rangeLabel, clear.windows[0].rangeLabel);
+        const [part] = showery.windows[0].hidden;
+        assert.equal(part.kind, 'rain');
+        assert.ok(Math.abs((part.xEnd - part.xStart) - 2 / 14 * 360) < 1e-9);
+        assert.equal(showery.hiddenMinutes, 120);
+        assert.deepEqual(showery.windows[0].icons.map(icon => icon.name), ['sun', 'rain']);
+        assert.match(showery.accessibleSummary, /Rain is forecast for 2 hours of it\.$/);
+        assert.deepEqual(clear.windows[0].hidden, []);
+        assert.equal(clear.hiddenMinutes, 0);
+        assert.doesNotMatch(clear.accessibleSummary, /forecast/);
+    });
+
+    it('cuts overlapping, unreadable and outside spans, so nothing is counted twice', () => {
+        const result = layout({ ...DAY, weather: [...spans(['14:00', '16:00', 'cloud'], ['15:00', '17:00', 'rain'], ['18:30', '19:00', 'cloud']),
+            { start: 'x', end: at('12:00'), kind: 'rain' }, { ...window('09:00', '10:00'), kind: 'sun' }, null] });
+        assert.deepEqual(result.windows[0].hidden.map(part => [part.kind, (part.end - part.start) / 60_000]), [['cloud', 120], ['rain', 60]]);
+        assert.equal(result.hiddenMinutes, 180);
+    });
+
+    it('stands one mixed icon where two would not fit, and only the weather when no sun is left', () => {
+        const short = { ...DAY, windows: [window('09:00', '10:00')] };
+        assert.deepEqual(layout({ ...short, weather: spans(['09:30', '10:00', 'cloud']) }).windows[0].icons.map(icon => icon.name), ['sun-cloud']);
+        assert.deepEqual(layout({ ...short, weather: spans(['09:30', '10:00', 'rain']) }).windows[0].icons.map(icon => icon.name), ['sun-shower']);
+        const grey = layout({ ...DAY, weather: spans(['06:00', '20:00', 'cloud']) });
+        assert.deepEqual(grey.windows[0].icons.map(icon => icon.name), ['cloud']);
+        assert.match(grey.accessibleSummary, /Cloud is forecast for all of it\.$/);
+        assert.ok(!grey.legend.some(entry => entry.key === 'sun'));
+    });
+
+    it('lists only the colours it uses', () => {
+        const keys = options => layout(options).legend.map(entry => entry.key);
+        assert.deepEqual(keys({ windows: [window('06:30', '19:40')], axisStart: at('06:30'), axisEnd: at('19:40'), ...SUN_TIMES }), ['sun']);
+        assert.deepEqual(keys({ ...DAY, axisStart: at('05:00'), axisEnd: at('21:00'), weather: spans(['15:00', '17:00', 'rain']) }), ['sun', 'hidden', 'shade', 'night']);
+        assert.deepEqual(layout({ ...DAY, weather: spans(['12:00', '14:00', 'cloud'], ['15:00', '17:00', 'rain']) }).legend[1],
+            { key: 'hidden', label: 'Cloud or rain forecast' });
     });
 });

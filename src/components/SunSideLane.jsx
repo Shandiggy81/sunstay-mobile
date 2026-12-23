@@ -1,4 +1,5 @@
 import React from 'react';
+import './graphs/graphs.css';
 import './SunSideLane.css';
 
 const laneRange = ({ left, width }) => ({ left: `${left}%`, width: `${width}%` });

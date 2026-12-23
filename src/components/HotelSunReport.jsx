@@ -12,6 +12,7 @@ import { formatHours, yearSunChart } from '../utils/yearSunChart.js';
 import { useWeather } from '../context/WeatherContext.jsx';
 import { hasCentralMelbourneOutlook, MELBOURNE_CLIMATE_URL, stayDateWeather, stayForecastText, typicalMonthLabel } from '../utils/stayDateWeather.js';
 import { weatherClayIcon } from '../utils/weatherClayIcon.js';
+import './graphs/graphs.css';
 import '../styles/hotel-sun-report.css';
 
 const fullMonth = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' });
@@ -37,8 +38,8 @@ function YearSunChart({ monthly, year, sharedMax, showCurrentMonth }) {
         <svg viewBox={`0 0 ${chart.width} ${chart.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--color-amber-200)" />
-              <stop offset="1" stopColor="var(--color-accent)" />
+              <stop offset="0" stopColor="var(--ss-graph-sun-top)" />
+              <stop offset="1" stopColor="var(--ss-graph-sun-low)" />
             </linearGradient>
           </defs>
           {chart.ticks.map(tick => <line key={tick.hours} x1="0" x2={chart.width} y1={tick.y} y2={tick.y} className="ss-year-chart__grid" vectorEffect="non-scaling-stroke" />)}

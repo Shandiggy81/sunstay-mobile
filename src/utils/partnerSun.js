@@ -2,6 +2,7 @@ import { DEFAULT_TIME_ZONE, venueLocalDate } from './balconySunEngine.js';
 import { isCafeVenue } from './cafeCardTiles.js';
 import { forecastKindIconName } from './clayIcons.js';
 import { clayScene, sceneInputs } from './clayScene.js';
+import { dayModelSun } from './dayGraph.js';
 import { resolveSunFraction } from './microclimate.js';
 import { outdoorSunSummary } from './outdoorSunSummary.js';
 import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from './outsideToday.js';
@@ -87,8 +88,9 @@ export function partnerDayModel({ venue, weather = null, weatherUnavailable = fa
     const wind = windTodayInputs({ dayWind, windNow, feelsLike, venue });
     // The guest card's clay scene and the sentence under it, built the same way.
     const scene = model ? clayScene(model, sceneInputs({ venue, lat, lng, daily, forecast, dayKey, timeZone })) : null;
+    const sun = dayModelSun(model, { dayKey, timeZone, windows: daily?.windows ?? null, forecast, now });
     const sentence = model ? cardSunSentence(model, summary?.sentence ?? sunSentence(forecast), scene?.title) : null;
-    return { model, sky, summary, forecast, wind, scene, sentence };
+    return { model, sky, summary, forecast, wind, scene, sun, sentence };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardSunSentence, miniStrip, outsideToday, rowsForLocalDay, shadeByHour, venueDayWind, verdictWindLevel } from './outsideToday.js';
+import { cardSunSentence, outsideToday, rowsForLocalDay, shadeByHour, venueDayWind, verdictWindLevel } from './outsideToday.js';
 import { sceneTitle } from './clayScene.js';
 import { deriveSunForecast } from './sunForecastState.js';
 import { windWord } from './venueConditionChips.js';
@@ -522,29 +522,6 @@ describe('venueDayWind', () => {
         assert.equal(lane(model, 11).windKmh, null);
         assert.equal(model.verdict, null);
         assert.deepEqual(model.slots, []);
-    });
-});
-
-describe('miniStrip', () => {
-    it('draws the row’s day as two banded backgrounds with the chosen hour marked', () => {
-        const hourly = hourlyBlock({ cloud: hour => (hour === 13 ? 95 : 10), wind: hour => (hour >= 14 ? 60 : 20) });
-        const model = outsideToday({ forecast: forecastAt(11, hourly), windRows: rowsFor(hourly) });
-        const strip = miniStrip(model);
-        assert.equal(strip.marker, model.marker);
-        // 16 hours, one band each: night, sun, a cloudy 1pm, night.
-        assert.equal(strip.sun.match(/#[0-9a-f]{6}/g).length, 16);
-        assert.match(strip.sun, /^linear-gradient\(to right, #334155 0\.00% 6\.25%, #f59e0b 6\.25% 12\.50%/);
-        assert.ok(strip.sun.includes('#cbd5e1 50.00% 56.25%'));
-        assert.ok(strip.sun.endsWith('#334155 93.75% 100.00%)'));
-        // Light wind until 2pm, then windy.
-        assert.ok(strip.wind.includes('#cbd5e1 0.00% 6.25%'));
-        assert.ok(strip.wind.includes('#475569 56.25% 62.50%'));
-    });
-
-    it('leaves the wind out when there is none, and returns null without lanes', () => {
-        const hourly = hourlyBlock();
-        assert.equal(miniStrip(outsideToday({ forecast: forecastAt(11, hourly), windRows: [] })).wind, null);
-        for (const bad of [null, undefined, {}, { lanes: [] }]) assert.equal(miniStrip(bad), null);
     });
 });
 

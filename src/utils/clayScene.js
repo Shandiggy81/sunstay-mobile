@@ -204,14 +204,14 @@ export function stretchLayers(model, stretches) {
 /**
  * The key under the time control (stage-2 design §5). Numbers show only when
  * the shade is today's windows: they are the sun moments' own totals, passed
- * in, so they always match that panel. The year-round curve gets swatches
- * without numbers.
+ * in, so they always match that panel. What the colours mean is the sun
+ * graph's own legend, under the same slider.
  *
  * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
- * @param {{ layers?: ReturnType<typeof stretchLayers>|null, totals?: { totalMinutes: number, clearSky: boolean, forecastMinutes: number|null }|null }} [input]
+ * @param {{ totals?: { totalMinutes: number, clearSky: boolean, forecastMinutes: number|null }|null }} [input]
  * @returns {{ rows: Array<{ key: 'daylight'|'clear'|'forecast'|'direct', text: string }>, note: string|null }}
  */
-export function sceneKey(model, { layers = null, totals = null } = {}) {
+export function sceneKey(model, { totals = null } = {}) {
     if (!model) return { rows: [], note: null };
     const sunrise = finite(model.sunriseHour);
     const sunset = finite(model.sunsetHour);
@@ -228,9 +228,6 @@ export function sceneKey(model, { layers = null, totals = null } = {}) {
         } else {
             rows.push({ key: 'direct', text: `Direct sun · ${formatDuration(total)}` });
         }
-    } else if (layers?.clear?.length) {
-        if (layers.sunk) rows.push({ key: 'clear', text: 'Clear-sky sun' }, { key: 'forecast', text: 'Forecast sun' });
-        else rows.push({ key: 'direct', text: 'Direct sun' });
     }
     const note = model.shadeSource === 'curve' ? 'Building shade here is averaged over the year.'
         : model.shadeSource == null ? 'The buildings around this venue are not mapped yet, so the picture shows the sky only.'
@@ -369,26 +366,6 @@ export function sceneLabel(model, { spot = null, title = null, stretches = [] } 
     return `${name} ${when}: ${words}.${reach ? ` ${reach}` : ''}`;
 }
 
-/**
- * The time control's track, coloured by the day: slate for night, cream for
- * daylight, gold for sun and pale gold for part sun. It reads the hour states,
- * so now follows the card's live reading.
- *
- * @param {ReturnType<import('./outsideToday.js').outsideToday>} model
- * @returns {Array<{ hour: number, tone: 'night'|'day'|'sun'|'part' }>} one entry per lane
- */
-export function sceneTrack(model) {
-    const states = Array.isArray(model?.hourStates) ? model.hourStates : [];
-    return (Array.isArray(model?.lanes) ? model.lanes : []).map((lane) => {
-        const state = states[lane.hour] ?? null;
-        const tone = state === 'dark' || state === 'dawn' ? 'night'
-            : state === 'sun' || state === 'part' ? state
-                : state == null ? (lane.sky === 'night' ? 'night' : 'day')
-                    : 'day';
-        return { hour: lane.hour, tone };
-    });
-}
-
 // The clay icon on the ground, by the venue's outdoor space.
 const SPOTS = Object.freeze({
     rooftop: Object.freeze({ icon: 'rooftop-terrace', name: 'The rooftop' }),
@@ -439,7 +416,7 @@ export function sceneInputs({ venue = null, lat = null, lng = null, daily = null
  *   path: Array<{ x: number, y: number }>, clear: Array<Array<{ x: number, y: number }>>, gold: Array<Array<{ x: number, y: number }>>,
  *   ends: Array<{ x: number, y: number, text: string, edge: 'start'|'end' }>,
  *   title: { text: string, spoken: string }|null, label: string, key: ReturnType<typeof sceneKey>,
- *   track: ReturnType<typeof sceneTrack>, spot: { icon: string, name: string }, source: 'windows'|'curve'|null })}
+ *   spot: { icon: string, name: string }, source: 'windows'|'curve'|null })}
  *   null without a day model
  */
 export function clayScene(model, inputs = {}) {
@@ -462,8 +439,7 @@ export function clayScene(model, inputs = {}) {
         ends,
         title,
         label: sceneLabel(model, { spot, title, stretches }),
-        key: sceneKey(model, { layers, totals }),
-        track: sceneTrack(model),
+        key: sceneKey(model, { totals }),
         spot: { ...spot },
         source: model.shadeSource ?? null,
     };

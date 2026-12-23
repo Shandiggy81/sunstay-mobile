@@ -1,15 +1,6 @@
 import ClayIcon from './common/ClayIcon.jsx';
+import { WindDial } from './graphs/GraphParts.jsx';
 import './WeatherMapKey.css';
-
-/** Which way the wind is going, as a small compass. The words beside it say the same thing. */
-function WindDial({ arrow }) {
-    return (
-        <span className="ss-weather-key-dial" aria-hidden="true">
-            <i>N</i>
-            <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${arrow}deg)` }}><path d="M12 2 19 20 12 16 5 20Z" /></svg>
-        </span>
-    );
-}
 
 /** The key beside Ask Sunny while Rain or Wind is on. Its words come from src/utils/weatherLayerKey.js. */
 export default function WeatherMapKey({ view }) {
@@ -25,7 +16,7 @@ export default function WeatherMapKey({ view }) {
                             {view.detail && <>{' '}<span className="ss-weather-key-detail">{view.detail}</span></>}
                             {view.from && <>{' '}<span className="ss-weather-key-from">{view.from}</span></>}
                         </div>
-                        {view.arrow != null && <WindDial arrow={view.arrow} />}
+                        {view.arrow != null && <WindDial towards={view.arrow} className="ss-weather-key-dial" />}
                     </div>
                     {view.scale && (
                         <div className="ss-weather-key-scale" role="img" aria-label={view.scale.label} style={{ '--bands': view.scale.bands.length }}>
