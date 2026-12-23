@@ -25,7 +25,7 @@
 .ss-home-sheet-mode button[aria-pressed=true] { background: #ffe8a0; box-shadow: var(--shadow-e2); }
 .ss-home-sheet-mode button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .ss-home-sheet-mode.ss-home-sheet-mode--compact { margin: 0; gap: 0; padding: 4px; border: 0; background: #f6f1e6; }
-.ss-home-sheet-mode--compact button { position: relative; isolation: isolate; gap: 4px; padding: 0 8px; font-size: var(--text-body); font-weight: 700; white-space: nowrap; }
+.ss-home-sheet-mode--compact button { position: relative; isolation: isolate; flex: 1 0 auto; gap: 4px; padding: 0 8px; font-size: var(--text-body); font-weight: 700; white-space: nowrap; }
 .ss-home-sheet-mode--compact button[aria-pressed=true] { background: transparent; box-shadow: none; }
 .ss-home-sheet-mode--compact button[aria-pressed=true]::before { content: ''; position: absolute; inset: 2px 0; z-index: -1; border-radius: var(--radius-pill); background: white; box-shadow: var(--shadow-e2); }
 .ss-home-sheet-peek { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: white; box-shadow: var(--shadow-e2); border-top: 1px solid var(--color-warm-rule); }
@@ -58,11 +58,8 @@
 .ss-home-sunny-fab { flex-shrink: 0; pointer-events: auto; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
 .ss-map-first-home--preview .ss-home-sunny-row { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 246px); }
-/* Too little room between the header and the sheet: the key steps aside first, then Ask Sunny.
-   Beside Ask Sunny the key's words need 78px. Above it, on the narrowest phones, both need 142px.
-   With 268px or more the full key takes a line of its own (WeatherMapKey.css). */
-@container (max-height: 77px) { .ss-weather-key-slot { display: none; } }
-@container (max-width: 323px) and (max-height: 141px) { .ss-weather-key-slot { display: none; } }
+/* Too little room between the header and the sheet: the key steps aside first, then Ask Sunny. */
+@container (max-height: 59px) { .ss-weather-key-slot { display: none; } }
 @container (max-height: 55px) { .ss-home-sunny-fab { display: none; } }
 .ss-home-summary-copy:focus-visible, .ss-home-sunny-fab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-summary-row { flex-wrap: wrap; }
@@ -80,6 +77,21 @@
 @media (min-width: 480px) and (max-width: 1023px) and (max-height: 500px) { .ss-map-first-home .ss-map-search-area { top: 8px; right: 66px; left: calc(358px + 2 * var(--ss-gutter)); padding: 0; } }
 @media (max-width: 1023px) and (min-height: 701px) { .ss-map-first-home--after-dark .ss-mobile-sheet--after-dark { height: 64dvh; } }
 @media (max-width: 1023px) { .ss-map-first-home--list-open .ss-home-locate-layer, .ss-map-first-home--list-open .ss-map-layer-controls, .ss-map-first-home--list-open .mapboxgl-ctrl-top-right { visibility: hidden; } }
+/* Rain or Wind on (phones and tablets): the map gets the screen. The peek is one line (HomeSheetSummary's slim),
+   the header two tight rows (MapFirstTopBar.css) and Ask Sunny its face, beside the key's pill. */
+.ss-map-first-home--weather { --home-header-bottom: calc(env(safe-area-inset-top, 0px) + 114px); }
+.ss-map-first-home--weather .ss-home-sheet-peek .ss-mobile-sheet-handle { padding: 14px 16px calc(2px + env(safe-area-inset-bottom, 0px)); }
+.ss-map-first-home--weather .ss-home-sheet-peek { animation: ss-peek-drop .24s ease-out; }
+@keyframes ss-peek-drop { from { transform: translateY(-72px); } }
+@media (prefers-reduced-motion: reduce) { .ss-map-first-home--weather .ss-home-sheet-peek { animation: none; } }
+.ss-home-summary-row--slim .ss-home-summary-copy { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--ss-space-2); }
+.ss-home-summary-row--slim .ss-home-count { flex-shrink: 0; }
+.ss-map-first-home .ss-home-summary-row--slim .ss-home-sun-clause { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ss-home-summary-row--slim .ss-home-sun-clause img { display: inline-block; margin-right: 4px; vertical-align: -4px; }
+.ss-home-summary-row--slim .ss-home-summary-copy > svg { flex-shrink: 0; margin-left: auto; color: var(--color-slate-600); }
+.ss-app-root .ss-home-sheet-peek--after-dark .ss-home-summary-copy > svg { color: var(--ad-secondary); }
+.ss-map-first-home--weather .ss-home-sunny-fab { width: 56px; padding: 6px; }
+.ss-map-first-home--weather .ss-home-sunny-fab span { display: none; }
 /* On short phones, retain search while giving the existing date picker room. */
 @media (max-width: 1023px) and (max-height: 700px) {
  .ss-map-first-home--list-open { --home-header-bottom: calc(env(safe-area-inset-top, 0px) + 80px); }
@@ -108,6 +120,7 @@
 .ss-home-demo-links small { overflow: hidden; font-size: var(--text-caption); font-weight: 700; color: var(--color-gold-text); text-overflow: ellipsis; white-space: nowrap; }
 .ss-home-demo-links a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark,.ss-sidebar--after-dark) .ss-home-demo-links a { border-color: var(--ad-border); background: var(--ad-card); color: var(--ad-text); }
+.ss-app-root .ss-home-sheet-peek--after-dark .ss-home-demo-links strong { color: var(--ad-text); }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark,.ss-sidebar--after-dark) .ss-home-demo-links small { color: var(--ad-volt); }
 /* A venue card sits on the peek: drop the doors until it closes, so the card and Ask Sunny keep main's room. */
 .ss-map-first-home--preview .ss-home-sheet-peek .ss-home-demo-links { display: none; }

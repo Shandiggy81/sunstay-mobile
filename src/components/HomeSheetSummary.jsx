@@ -3,7 +3,7 @@ import ClayIcon from './common/ClayIcon.jsx';
 import HomeSheetMode from './HomeSheetMode.jsx';
 import HomePopover from './HomePopover.jsx';
 import DataBadge from './DataBadge.jsx';
-import { Info } from 'lucide-react';
+import { ChevronUp, Info } from 'lucide-react';
 import { homeSummaryLabel } from '../utils/mapHomeSummary.js';
 
 export function HomeDiscoveryInfo({ experienceContext, dataLabel, captionBadge, cozy }) {
@@ -17,7 +17,7 @@ export function HomeDiscoveryInfo({ experienceContext, dataLabel, captionBadge, 
     </div>;
 }
 
-export default function HomeSheetSummary({ mode, onModeChange, count, clause, clauseIcon = 'sun', onExpand }) {
+export default function HomeSheetSummary({ mode, onModeChange, count, clause, clauseIcon = 'sun', onExpand, slim = false }) {
     const row = useRef(null);
     const peek = Boolean(onExpand);
     useLayoutEffect(() => {
@@ -34,10 +34,10 @@ export default function HomeSheetSummary({ mode, onModeChange, count, clause, cl
     // The {' '} keeps the count and clause apart for the Label in Name check; flex layout doesn't draw it.
     const copy = <><span className="ss-home-count">{mode === 'after-dark' ? "Tonight's events" : count}</span>
         {mode === 'sun' && clause && <>{' '}<span className="ss-home-sun-clause"><ClayIcon name={clauseIcon} size={18} />{clause}</span></>}</>;
-    return <div ref={row} className="ss-home-summary-row">
+    return <div ref={row} className={`ss-home-summary-row${slim ? ' ss-home-summary-row--slim' : ''}`}>
         {onExpand ? <button type="button" className="ss-home-summary-copy" aria-label={homeSummaryLabel({ mode, count, clause })}
-            onClick={event => { event.stopPropagation(); onExpand(); }}>{copy}</button>
+            onClick={event => { event.stopPropagation(); onExpand(); }}>{copy}{slim && <ChevronUp size={20} aria-hidden="true" />}</button>
             : <div className="ss-home-summary-copy" role="heading" aria-level={2} aria-describedby={mode === 'sun' ? 'home-list-context' : undefined} id="mobile-discovery-results" tabIndex={-1}>{copy}</div>}
-        <HomeSheetMode mode={mode} onChange={onModeChange} size="compact" />
+        {!slim && <HomeSheetMode mode={mode} onChange={onModeChange} size="compact" />}
     </div>;
 }

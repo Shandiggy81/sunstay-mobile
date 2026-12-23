@@ -19,7 +19,8 @@ Open-Meteo responses. All other external HTTP requests and WebSockets are blocke
 before navigation. The app uses its unchanged demo venues and its normal
 missing-Mapbox-token fallback; the suite does not test map rendering or live AI.
 So the Rain and Wind switches can only report that the layer isn't available here
-(`wind-map.spec.js`); the layers themselves need a deploy preview.
+(`wind-map.spec.js`); the layers themselves need a deploy preview. Specs that need
+a loaded layer's key swap in a stand-in map with `fixtures/readyMap.js`.
 
 Assertions cover visible results and real taps without forced interaction.
 Venue counts are read from the UI, so virtualized rows and demo additions do not
