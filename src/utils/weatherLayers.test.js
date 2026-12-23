@@ -33,14 +33,20 @@ test('streaks are full to zoom 11.5 and gone by 13', () => {
 
 test('density evens out the streaks across a zoom step', () => {
     assert.equal(windDensity(10), 16);
-    assert.equal(windDensity(10.25), 20);
+    assert.equal(windDensity(10.49), 16);
+    assert.equal(windDensity(10.5), 32);
     assert.equal(windDensity(9.98), 32);
-    assert.equal(windDensity(11.23), 20);
     assert.equal(windDensity(12), 16);
-    const seen = new Set();
-    for (let z = 900; z <= 1300; z++) seen.add(windDensity(z / 100));
-    assert.deepEqual([...seen].sort((a, b) => a - b), [16, 20, 24, 28, 32]);
     assert.equal(windDensity(undefined), 32);
+});
+
+test('streaks only use grid sizes the library draws cleanly', () => {
+    // The library keeps them in a grid twice the density wide. When that isn't a power of two, some
+    // graphics chips read the wrong cells, which put dark red specks all over the map.
+    for (let z = 900; z <= 1300; z++) {
+        const width = 2 * windDensity(z / 100);
+        assert.ok(Number.isInteger(Math.log2(width)), `zoom ${z / 100} asks for a grid ${width} wide`);
+    }
 });
 
 test('speed holds once the fastest wind on screen passes 18 km/h', () => {

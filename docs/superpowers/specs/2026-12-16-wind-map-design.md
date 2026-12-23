@@ -104,7 +104,8 @@ Wind dots on venues, wind later today, and gusts (both are on the venue card). N
 The look Shannon approved is the same. Checked on the live app with 1.11.0 and the real key, 16 Dec 2026:
 
 - **Density follows the zoom,** between 16 and 32. A fixed 32 covered 4% of the map at one zoom and 19% at another. The
-  approved picture was about 5%.
+  approved picture was about 5%. Since 23 Dec 2026 it is only ever 16 or 32, because the values between them thinned the
+  wind and scattered dark red specks over the map.
 - **Speed allows for sharp screens.** The library runs streaks 1.5 times faster on an iPhone than on the screen the
   look was approved on, so the speed is scaled back to match.
 - **Layers wait for the map.** The library never starts if the map is still loading when it's created, so a layer
