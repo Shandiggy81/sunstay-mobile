@@ -32,7 +32,7 @@ const streaksSpent = new WeakSet();
  */
 export function createWeatherLayerHost({
     map, credentials, loadLibrary, onStatus = () => {}, onTime = () => {}, pixelRatio = 2, now = Date.now,
-    readyTimeoutMs = 15_000, loadTimeoutMs = 12_000, settleMs = 400,
+    readyTimeoutMs = 15_000, loadTimeoutMs = 30_000, settleMs = 400,
 }) {
     const layers = new Map(); // library id → { state, shown, retry, painted, parts, timer }
     let wanted = { layer: null };
@@ -237,6 +237,7 @@ export function createWeatherLayerHost({
             return;
         }
         // A refused or unreachable sign-in sends no event at all, so loading gets a time limit.
+        // It's a long one: on the live site, wind that was on its way has taken more than 14 seconds.
         if (layer.state === 'loading') {
             layer.timer ??= setTimeout(() => fail(layer, new Error(`${spec.id}: nothing arrived in time`)), loadTimeoutMs);
         }

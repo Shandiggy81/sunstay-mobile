@@ -231,4 +231,30 @@ test.describe('with Rain or Wind loaded', () => {
       }
     }
   });
+
+  test.describe('on a computer', () => {
+    test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+    // This build has no map, so these stand for what's on a real one: Mapbox's logo in the bottom left
+    // corner, and half the width of a pin, which lands in the middle of the map when it's picked.
+    const LOGO_HEIGHT = 30, HALF_PIN = 28;
+
+    test('the key sits on the map and covers nothing that matters', async ({ page }) => {
+      for (const [width, height] of [[1024, 768], [1280, 800], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        for (const [layer, control] of [['rain', rain], ['wind', wind]]) {
+          await control(page).click();
+          for (const open of [true, false]) {
+            const where = `${layer} key ${open ? 'open' : 'closed'} at ${width}x${height}`;
+            if (await toggle(page).getAttribute('aria-expanded') !== String(open)) await toggle(page).click();
+            const box = await key(page).boundingBox(), list = await page.locator('.ss-sidebar').boundingBox();
+            const middle = (list.x + list.width + width) / 2;
+            expect(overlap(box, list), `${where}: over the venue list`).toBe(false);
+            expect(overlap(box, await sunny(page).boundingBox()), `${where}: over Ask Sunny`).toBe(false);
+            expect(box.y + box.height, `${where}: over the map's logo`).toBeLessThan(height - LOGO_HEIGHT);
+            expect(box.x + box.width, `${where}: over a picked pin`).toBeLessThan(middle - HALF_PIN);
+          }
+        }
+      }
+    });
+  });
 });
