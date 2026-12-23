@@ -171,6 +171,23 @@ test.describe('with Rain or Wind loaded', () => {
     await expect(page.locator('.ss-map-first-home')).toHaveClass(/ss-map-first-home--list-open/);
   });
 
+  test('the slim venue line never cuts a word off', async ({ page }) => {
+    await rain(page).tap();
+    const count = page.locator('.ss-home-sheet-peek .ss-home-count');
+    const clause = page.locator('.ss-home-sheet-peek .ss-home-sun-clause');
+    await expect(clause).toBeVisible();
+    // The live count and the longest things the line can say, put in place of the test venues' own.
+    await count.evaluate(el => { el.textContent = '1,087 venues'; });
+    for (const width of [320, 360, 375, 390]) {
+      await page.setViewportSize({ width, height: 664 });
+      for (const words of ['1,087 cosy and dry', '1,087 with heating', '1,087 with some sun', 'little direct sun now']) {
+        const cut = await clause.evaluate((el, text) => { el.lastChild.textContent = text; return el.scrollWidth - el.clientWidth; }, words);
+        expect(cut, `"${words}" at ${width}px`).toBeLessThanOrEqual(0);
+      }
+      expect((await page.locator('.ss-home-sheet-peek').boundingBox()).height).toBeLessThanOrEqual(64);
+    }
+  });
+
   // A browser's own bars take height: Safari leaves an iPhone SE about 375 by 553 and a 13 mini 375 by 629.
   // The last two are phones on their side, where the header is a panel on the left.
   test('on short screens Ask Sunny and the key step aside rather than cover the header', async ({ page }) => {

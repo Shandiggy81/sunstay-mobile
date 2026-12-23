@@ -88,6 +88,10 @@
 .ss-home-summary-row--slim .ss-home-count { flex-shrink: 0; }
 .ss-map-first-home .ss-home-summary-row--slim .ss-home-sun-clause { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ss-home-summary-row--slim .ss-home-sun-clause img { display: inline-block; margin-right: 4px; vertical-align: -4px; }
+@media (max-width: 374px) {
+    .ss-map-first-home .ss-home-summary-row--slim .ss-home-count { font-size: var(--text-body); }
+    .ss-map-first-home .ss-home-summary-row--slim .ss-home-sun-clause { font-size: var(--text-secondary); }
+}
 .ss-home-summary-row--slim .ss-home-summary-copy > svg { flex-shrink: 0; margin-left: auto; color: var(--color-slate-600); }
 .ss-app-root .ss-home-sheet-peek--after-dark .ss-home-summary-copy > svg { color: var(--ad-secondary); }
 .ss-map-first-home--weather .ss-home-sunny-fab { width: 56px; padding: 6px; }

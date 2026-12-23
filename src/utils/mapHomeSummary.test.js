@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CONDITION_CLAUSE_ICONS, homeSheetClause, homeSummaryLabel, mapHomeSummary } from './mapHomeSummary.js';
+import { CONDITION_CLAUSE_ICONS, homeSheetClause, homeSummaryLabel, mapHomeSummary, slimClause } from './mapHomeSummary.js';
 import { nameContainsLabel } from './labelInName.js';
 
 test('home count uses the same rounded full-sun threshold as pins', () => {
@@ -70,4 +70,14 @@ test('homeSummaryLabel leaves the clause out where the sheet does, and keeps Aft
     const night = homeSummaryLabel({ mode: 'after-dark', count: '12 venues', clause: 'after dark' });
     assert.equal(night, "Show tonight's events");
     assert.equal(nameContainsLabel(night, "Tonight's events"), true);
+});
+
+test('the slim line drops the weather word its icon already shows, and keeps the rest', () => {
+    assert.equal(slimClause('raining · 36 cosy and dry'), '36 cosy and dry');
+    assert.equal(slimClause('rain likely · 1,200 cosy and dry'), '1,200 cosy and dry');
+    assert.equal(slimClause('chilly out · 5 with heating'), '5 with heating');
+    // Nothing after the weather word, or no weather word at all: say it as it is.
+    for (const whole of ['raining', '391 in full sun', 'little direct sun now', 'after dark']) assert.equal(slimClause(whole), whole);
+    assert.equal(slimClause(null), null);
+    assert.equal(slimClause(undefined), null);
 });
