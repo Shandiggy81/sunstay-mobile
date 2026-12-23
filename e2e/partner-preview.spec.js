@@ -32,7 +32,10 @@ async function openPartnerPreview(page, baseURL, { venue, name, now, forecast, r
     // Venue readings (venues_in_bbox rows) only when a test supplies them.
     if (rows && url.origin === FAKE_SUPABASE_URL && url.pathname.endsWith('/rpc/venues_in_bbox')) return route.fulfill({ json: rows });
     // Venue rows only when a test supplies them (the demo list plus a short-stay home).
-    if (venues && url.origin === FAKE_SUPABASE_URL && url.pathname.endsWith('/rest/v1/venues')) return route.fulfill({ json: venues });
+    if (venues && url.origin === FAKE_SUPABASE_URL && url.pathname.endsWith('/rest/v1/venues')) {
+      const id = url.searchParams.get('id');
+      return route.fulfill({ json: id ? venues.filter(v => id === 'eq.' + v.id) : venues });
+    }
     // Venues stay on the demo list; nothing else leaves the browser (no forecast when `forecast` is null).
     return route.abort('blockedbyclient');
   });

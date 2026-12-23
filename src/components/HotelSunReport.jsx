@@ -157,7 +157,7 @@ function ReportOutlook({ venue, date, today, onChange, labelId }) {
 }
 
 /** A shareable, printable view; the portal keeps app chrome outside the print document. */
-export default function HotelSunReport({ venue, date = null, onClose, onDateChange, loading = false }) {
+export default function HotelSunReport({ venue, date = null, onClose, onDateChange, loading = false, onRetry }) {
   const dialog = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -185,7 +185,7 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
     setPrepared(null);
     setShareStatus('');
     setCopyLink('');
-    if (!venue || loading) return undefined;
+    if (!venue || loading || onRetry) return undefined;
     let cancelled = false;
     let idle, timer;
     const calculate = () => {
@@ -208,7 +208,7 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
       if (idle !== undefined) window.cancelIdleCallback(idle);
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [venue, reportDate, loading]);
+  }, [venue, reportDate, loading, onRetry]);
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -243,7 +243,7 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
 
   const report = prepared?.venue === venue && prepared?.date === reportDate ? prepared.report : null;
   const failed = prepared?.venue === venue && prepared?.date === reportDate && prepared.error;
-  const busy = loading || Boolean(venue && !report && !failed);
+  const busy = loading || Boolean(venue && !report && !failed && !onRetry);
   const venueName = venue?.venueName || venue?.name || 'Hotel';
   const venueAddress = venue?.address || venue?.full_street_address;
   const firstOpenSide = defaultOpenSideId(report?.rooms);
@@ -310,6 +310,7 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
           today={today} onChange={onDateChange} labelId={`${titleId}-outlook`} />}
 
         {busy ? <div className="ss-sun-report__notice" role="status"><ClayIcon name="sun" size={40} /><p>{loading ? 'Finding your hotel…' : 'Calculating your sun report…'}</p></div>
+          : onRetry ? <p className="ss-sun-report__notice" role="alert">Hotel details unavailable. <button type="button" className="min-h-11 underline" onClick={onRetry}>Try again</button></p>
           : !venue ? <p className="ss-sun-report__notice">This hotel could not be found. Go back to explore stays and open a new sun report.</p>
           : failed ? <p className="ss-sun-report__notice" role="alert">We could not calculate this sun report. Go back and try opening it again.</p>
           : report && <>

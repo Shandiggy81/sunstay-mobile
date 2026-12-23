@@ -150,11 +150,11 @@ Longitude: 144.9631
 - Uses a GeoJSON source for clustering plus DOM marker elements for visible venue/cluster markers
 - Supports weather/cloud overlays when optional keys are configured
 
-### Venue API (New)
+### Venue loading
 
-- **`fetchVenuesBrief()`** — 4 fields only (id, lat, lon, sunshineScore) for map markers
-- **`fetchVenueDetails(id)`** — full venue data on selection
-- ~10x payload reduction for map rendering
+- `fetchVenuesBrief(client, signal)` pages through the list, map, filter and search fields on load and refresh. It selects a single facing value for the room chip, not the room profiles.
+- `createVenueLoader(client)` shares detail requests by venue ID across cards and reports. Stays and room filters batch just the missing profiles. A successful live refresh replaces the in-memory cache.
+- Run `node scripts/measureVenuePayload.js` for a reproducible fixture comparison. This measures the catalogue JSON, not the separate map readings, building horizons or app bundle.
 
 ### VenueCard
 

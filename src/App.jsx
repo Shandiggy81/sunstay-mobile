@@ -53,6 +53,7 @@ import {
     Wind, Cloud, Locate
 } from 'lucide-react';
 import { useVenues } from './hooks/useVenues';
+import { useStayRooms, useVenueDetails } from './hooks/useVenueDetails.js';
 import { findHotelSunReportVenue, hotelSunReportUrl, readHotelSunReportId, readHotelSunReportRoute } from './utils/hotelSunReportRoute.js';
 import { MAPBOX_TOKEN, MAX_BOUNDS } from './config/mapConfig';
 import { needsPlaceLookup, parsePlaceResponse, parseSearchQuery, placeCountLabel, placeLookupUrl, searchMatchMode, venueMatchesSearch, venuesNearPlace } from './utils/locationSearch';
@@ -603,14 +604,15 @@ const AppContent = () => {
     const [splashDone, setSplashDone] = useState(() => readHotelSunReportId(window.location.search) !== null || readVenueLinkId(window.location.search) !== null || hasSeenSplash());
     const { weather, loading: weatherLoading, unavailable: weatherUnavailable, error: weatherError,
         calculateSunScore, previewMinutes, dataKind, fetchedAt } = useWeather();
-    const { venues, refetch, isRefreshing, isLoading: venuesLoading, source: venueSource, error: venueError } = useVenues();
+    const { venues, loader, refetch, isRefreshing, isLoading: venuesLoading, source: venueSource, error: venueError } = useVenues();
     // Let useVenues start its live lookup before declaring a shared ID missing.
     const [venueLookupStarted, setVenueLookupStarted] = useState(false);
     const [linkVenueId, setLinkVenueId] = useState(() => readVenueLinkId(window.location.search));
     const sharedFallbackId = useRef(null);
     useEffect(() => { setVenueLookupStarted(true); }, []);
     const [{ id: reportId, date: reportDate }, setReportRoute] = useState(() => readHotelSunReportRoute(window.location.search));
-    const reportVenue = useMemo(() => findHotelSunReportVenue(venues, reportId), [venues, reportId]);
+    const reportBrief = useMemo(() => findHotelSunReportVenue(venues, reportId), [venues, reportId]);
+    const reportDetails = useVenueDetails(loader, reportBrief);
     useEffect(() => {
         const syncReport = () => setReportRoute(readHotelSunReportRoute(window.location.search));
         window.addEventListener('popstate', syncReport);
@@ -700,6 +702,8 @@ const AppContent = () => {
     // 'sunny-mode' replaces the old activeFilter === 'Sunny'
     // All other tag IDs (from FILTER_CATEGORIES) are also held here.
     const [activeFilters, setActiveFilters]           = useState([]);
+    const stayRooms = useStayRooms(loader, venues, activeFilters);
+    const cardDetails = useVenueDetails(loader, selectedVenue);
     const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
 
     // NOTE: The old `activeFilter` string state ('All' | 'Cozy' | 'Sunny') has
@@ -902,11 +906,11 @@ const AppContent = () => {
             f !== FILTER_SUNNY &&
             !isSunMomentFilter(f)
         );
-        return venues.filter(venue => {
+        return stayRooms.rows.filter(venue => {
             if (!matchesPropertyTypeFilters(venue, typeFilters)) return false;
             if (!matchesFoodTypeFilters(venue, foodFilters)) return false;
 
-            if (intentFilters.length > 0) {
+            if (intentFilters.length > 0 && !venue.roomStatus) {
                 const rooms = venue.roomTypes || [];
                 const hasRoomMatch = rooms.some(room => intentFilters.some(intentId => {
                     if (intentId === 'sun-morning')   return room.sunProfile?.useCase === 'Morning coffee' && (room.hasBalcony || room.hasOutdoorArea);
@@ -949,7 +953,7 @@ const AppContent = () => {
 
             return true;
         });
-    }, [venues, activeFilters, cozyFilterActive, sunnyFilterActive, liveVenueFeatures, parsedQuery, searchMatch.fuzzy, nearPlace, microById, listTodMinutes, sunnyForecastKind, wantedSunMoments, sunMomentsById]);
+    }, [stayRooms.rows, activeFilters, cozyFilterActive, sunnyFilterActive, liveVenueFeatures, parsedQuery, searchMatch.fuzzy, nearPlace, microById, listTodMinutes, sunnyForecastKind, wantedSunMoments, sunMomentsById]);
 
     // "Search this area" narrows only the list to the map area the user
     // searched. Pins, filter fitBounds and the microclimate fetch still use
@@ -985,7 +989,15 @@ const AppContent = () => {
         ? quickStayDate(stayDate, new Date(homeNow), selectedVenue.timeZone ?? selectedVenue.timezone ?? DEFAULT_TIME_ZONE)
         : null;
     const comparisonVenues = useMemo(() => rankedStays.filter(v => comparedIds.includes(v.id)), [rankedStays, comparedIds]);
-    const stayPicker = staysActive ? <StaySunPicker moment={stayMoment} date={stayDate} onMoment={setStayMoment} onDate={setStayDate} compareCount={comparisonVenues.length} onCompare={event => { compareTriggerRef.current = event.currentTarget; setCompareOpen(true); }} /> : null;
+    const stayPicker = <>
+        {staysActive && <StaySunPicker moment={stayMoment} date={stayDate} onMoment={setStayMoment} onDate={setStayDate} compareCount={comparisonVenues.length} onCompare={event => { compareTriggerRef.current = event.currentTarget; setCompareOpen(true); }} />}
+        {stayRooms.incomplete && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-3 text-caption">
+            <span>Some sun estimates are unavailable.</span>
+            <button type="button" className="min-h-11 shrink-0 underline" disabled={stayRooms.loading} onClick={stayRooms.retry}>
+                {stayRooms.loading ? 'Retrying…' : 'Retry estimates'}
+            </button>
+        </div>}
+    </>;
     // Wet, cold or windy right now: venues with declared warmth or shelter lead,
     // sun order within each tier. Fine weather, Stays and an explicit Sunny
     // filter keep the pure sun order.
@@ -1446,7 +1458,7 @@ const AppContent = () => {
             )}
 
             <NotificationCenter
-                venue={selectedVenue}
+                venue={cardDetails.venue}
                 weather={weather}
                 sunData={selectedVenueSunData}
                 score={selectedVenueScore}
@@ -1686,7 +1698,8 @@ const AppContent = () => {
                     {selectedVenue && !venueCardLowered && (
                         <VenueCard
                             key={selectedVenue.id}
-                            venue={selectedVenue}
+                            venue={cardDetails.venue}
+                            details={cardDetails}
                             stayMatch={staysActive ? rankedStays.find(v => v.id === selectedVenue.id) : null}
                             stayDate={selectedStayDate}
                             weather={weather}
@@ -1695,7 +1708,7 @@ const AppContent = () => {
                             onOpenSunReport={openSunReport}
                             onCenter={handleCenterOnMap}
                             cozyWeatherActive={cozyWeatherActive}
-                            setShowOwnerDashboard={setShowOwnerDashboard}
+                            setShowOwnerDashboard={cardDetails.loading || cardDetails.error ? null : setShowOwnerDashboard}
                             setSelectedVenue={setSelectedVenue}
                             onSheetGesture={setVenueSheetDragging}
                         />
@@ -1705,7 +1718,7 @@ const AppContent = () => {
                         {showOwnerDashboard && (
                             <Suspense fallback={null}>
                                 <OwnerDashboard
-                                    venue={selectedVenue}
+                                    venue={cardDetails.venue}
                                     liveVenueFeatures={liveVenueFeatures}
                                     setLiveVenueFeatures={updateLiveVenueFeature}
                                     onClose={handleOwnerDashboardClose}
@@ -1846,7 +1859,7 @@ const AppContent = () => {
                     onClose={closeChat}
                     returnFocusRef={sunnyTriggerRef}
                     weather={weather}
-                    selectedVenue={selectedVenue}
+                    selectedVenue={cardDetails.venue}
                     onSetFilters={handleSunnySetFilters}
                     venues={venues}
                     sunMomentsById={sunMomentsById}
@@ -1876,8 +1889,9 @@ const AppContent = () => {
             </div>
             {reportId !== null && (
                 <Suspense fallback={null}>
-                    <HotelSunReport key={reportId} venue={reportVenue} date={reportDate} onDateChange={changeSunReportDate}
-                        loading={!reportVenue && (!venueLookupStarted || venuesLoading)} onClose={closeSunReport} />
+                    <HotelSunReport key={reportId} venue={reportDetails.venue} date={reportDate} onDateChange={changeSunReportDate}
+                        loading={reportDetails.loading || (!reportBrief && (!venueLookupStarted || venuesLoading))}
+                        onRetry={reportDetails.error ? reportDetails.retry : null} onClose={closeSunReport} />
                 </Suspense>
             )}
         </MicroclimateReadingsProvider>

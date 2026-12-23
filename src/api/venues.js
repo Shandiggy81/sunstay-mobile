@@ -1,176 +1,110 @@
-/**
- * Venue API — Payload Optimization
- * ──────────────────────────────────
- * Provides two fetch tiers:
- *   - fetchVenuesBrief()  → lightweight payload for map markers
- *   - fetchVenueDetails() → full venue object on selection
- *
- * Currently backed by local demoVenues data.
- * Swap the implementation to real API calls when the backend is ready.
- *
- * @module api/venues
- */
+import { fetchAllRows } from '../utils/fetchAllRows.js';
+import { normalizeVenueRow } from '../hooks/interpretVenueResponse.js';
+import { VENUE_REFRESH_TIMEOUT_MS } from '../utils/venueRefreshRequest.js';
 
-import { fetchAllRows } from '../utils/fetchAllRows';
-import { demoVenues } from '../data/demoVenues';
-import { supabase } from '../lib/supabase';
+// Postcodes come from address, pin previews use both photo columns, and
+// outdoorChip / deriveVenueFacing need only the first side, not its profile.
+export const VENUE_BRIEF = [
+    'id', 'venueName', 'address', 'suburb', 'lat', 'lng', 'emoji', 'vibe',
+    'typeCategory', 'typeLabel', 'tags', 'heating', 'hasBalcony', 'hasFireplace',
+    'hasCozy', 'shielding', 'sunshineNow', 'obstacle_height', 'obstacle_distance',
+    'image', 'image_url', 'roomFacing:roomTypes->0->>orientation',
+].join(',');
 
-/**
- * Calculate a sunshine score (0–100) for a venue based on its tags.
- * In production this would come from the API; here we derive it locally.
- *
- * @param {object} venue
- * @returns {number}
- */
-const calculateSunshineScore = (venue) => {
-    let score = 50; // base
+const DETAILS = [
+    'id', 'venue_description', 'official_website_url', 'contact_phone', 'price',
+    'capacity', 'notes', 'proTip', 'companyName', 'balconyData', 'sunIntelligence',
+    'opening_hours', 'hours', 'hoursVerifiedAt', 'hoursSourceUrl',
+    'happyHour', 'happyHourVerifiedAt', 'happyHourSourceUrl',
+    'data_source', 'source_ref', 'outdoor_seats',
+    'access_step_free_entry', 'access_entry_steps', 'access_lift', 'access_lift_floors',
+    'access_stairs_only_areas', 'access_accessible_toilet', 'access_accessible_toilet_floor',
+    'access_toilet_level', 'access_toilet_distance_m', 'access_source', 'access_verified_at',
+].join(',');
 
-    const tags = venue.tags || [];
+// Return errors and empty responses unchanged: useVenues owns retries and fallback.
+export function fetchVenuesBrief(client, signal) {
+    return fetchAllRows((from, to) => client.from('venues').select(VENUE_BRIEF)
+        .order('id', { ascending: true }).range(from, to).abortSignal(signal));
+}
 
-    // Positive signals
-    if (tags.includes('Sunny')) score += 15;
-    if (tags.includes('Afternoon Sun')) score += 10;
-    if (tags.includes('Morning Sun')) score += 8;
-    if (tags.includes('Midday Sun')) score += 8;
-    if (tags.includes('Evening Sun')) score += 5;
-    if (tags.includes('Rooftop')) score += 10;
-    if (tags.includes('Views')) score += 5;
-    if (tags.includes('Beer Garden')) score += 5;
-    if (tags.includes('Garden')) score += 5;
+// One instance per successful live catalogue. Both settled and in-flight
+// reads are shared by cards, deep-linked reports and the Stays comparison.
+export function createVenueLoader(client) {
+    const details = new Map();
+    const rooms = new Map();
 
-    // Negative signals
-    if (tags.includes('Covered')) score -= 5;
-    if (tags.includes('Shaded')) score -= 8;
-    if (tags.includes('Indoor')) score -= 15;
-
-    // Room-level boost (hotel venues with sunScore on rooms)
-    if (venue.roomTypes && venue.roomTypes.length > 0) {
-        const avgRoomScore = venue.roomTypes.reduce(
-            (sum, r) => sum + (r.sunScore || 50), 0
-        ) / venue.roomTypes.length;
-        score = Math.round((score + avgRoomScore) / 2);
+    async function read(query) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), VENUE_REFRESH_TIMEOUT_MS);
+        try {
+            const { data, error } = await query.abortSignal(controller.signal);
+            if (error) throw error;
+            return data;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
-    return Math.max(0, Math.min(100, score));
-};
+    async function fetchDetails(key) {
+        // Only omit roomTypes if a concurrent room lookup actually succeeded.
+        // Otherwise the single-card request can recover the missing profile.
+        let cachedRooms = rooms.get(key);
+        let roomTypes;
+        if (cachedRooms) {
+            try { roomTypes = await cachedRooms; }
+            catch { cachedRooms = null; }
+        }
+        const query = client.from('venues').select(cachedRooms ? DETAILS : DETAILS + ',roomTypes')
+            .eq('id', key).maybeSingle();
+        const row = await read(query);
+        if (row?.id == null || String(row.id) !== key) throw new Error('Venue not found');
+        const normalized = normalizeVenueRow(row);
+        if (!cachedRooms) {
+            roomTypes = normalized.roomTypes;
+            rooms.set(key, Promise.resolve(roomTypes));
+        }
+        return { ...row, roomTypes, happyHour: normalized.happyHour };
+    }
 
-/**
- * @typedef {Object} VenueBrief
- * @property {string} id
- * @property {number} lat
- * @property {number} lng
- * @property {number} sunshineScore
- */
+    function loadDetails(id) {
+        const key = String(id);
+        if (!details.has(key)) {
+            const request = fetchDetails(key).catch(error => {
+                details.delete(key);
+                throw error;
+            });
+            details.set(key, request);
+        }
+        return details.get(key);
+    }
 
-/**
- * Fetch lightweight venue data for map markers.
- * Returns ONLY the fields needed for pin rendering: id, lat, lng, sunshineScore.
- *
- * @returns {Promise<VenueBrief[]>}
- */
-export const fetchVenuesBrief = async () => {
-    if (supabase) {
-        try {
-            const { data, error } = await fetchAllRows((from, to) => supabase
-                .from('venues')
-                .select('id, lat, lng, tags, roomTypes')
-                .order('id', { ascending: true })
-                .range(from, to));
-            if (!error && Array.isArray(data) && data.length > 0) {
-                return data.map(venue => ({
-                    id: venue.id,
-                    lat: Number(venue.lat),
-                    lng: Number(venue.lng),
-                    sunshineScore: calculateSunshineScore(venue),
+    async function loadRooms(ids) {
+        const keys = [...new Set(ids.map(String))];
+        const missing = keys.filter(key => !rooms.has(key) && !details.has(key));
+        // Bound URL length and avoid a request per hotel. No access or hours
+        // data is needed to rank or filter stays.
+        for (let i = 0; i < missing.length; i += 100) {
+            const batch = missing.slice(i, i + 100);
+            const result = read(client.from('venues').select('id,roomTypes').in('id', batch))
+                .then(rows => new Map(rows.map(row => [String(row.id), row])));
+            for (const key of batch) {
+                rooms.set(key, result.then(rows => {
+                    if (!rows.has(key)) throw new Error('Venue not found');
+                    return normalizeVenueRow(rows.get(key)).roomTypes;
+                }).catch(error => {
+                    rooms.delete(key);
+                    throw error;
                 }));
             }
-        } catch (e) {
-            console.warn('[api/venues] fetchVenuesBrief error, falling back:', e?.message);
         }
+        // A missing row or failed page must not discard other hotels' estimates.
+        // A fulfilled empty profile still belongs in the map; only failures retry.
+        const results = await Promise.allSettled(keys.map(async key => [
+            key, rooms.has(key) ? await rooms.get(key) : (await details.get(key)).roomTypes,
+        ]));
+        return new Map(results.filter(result => result.status === 'fulfilled').map(result => result.value));
     }
 
-    return demoVenues.map(venue => ({
-        id: venue.id,
-        lat: Number(venue.lat),
-        lng: Number(venue.lng),
-        sunshineScore: calculateSunshineScore(venue),
-    }));
-};
-
-/**
- * Fetch full venue details for a single venue.
- * Called only when a user taps/clicks a map marker.
- *
- * @param {string} id - venue id (e.g., 'dv-01')
- * @returns {Promise<object | null>} full venue object or null if not found
- */
-export const fetchVenueDetails = async (id) => {
-    if (supabase) {
-        try {
-            const { data, error } = await supabase
-                .from('venues')
-                .select('*')
-                .eq('id', id)
-                .maybeSingle();
-            if (!error && data) {
-                return {
-                    ...data,
-                    sunshineScore: calculateSunshineScore(data),
-                    _fetchedAt: new Date().toISOString(),
-                    _source: 'supabase',
-                };
-            }
-        } catch (e) {
-            console.warn('[api/venues] fetchVenueDetails error, falling back:', e?.message);
-        }
-    }
-
-    const venue = demoVenues.find(v => v.id === id);
-    if (!venue) return null;
-
-    return {
-        ...venue,
-        sunshineScore: calculateSunshineScore(venue),
-        _fetchedAt: new Date().toISOString(),
-        _source: 'local-demo',
-    };
-};
-
-/**
- * Batch fetch brief data for specific venue IDs.
- * Useful for re-rendering a subset of markers.
- *
- * @param {string[]} ids
- * @returns {Promise<VenueBrief[]>}
- */
-export const fetchVenuesBriefByIds = async (ids) => {
-    const all = await fetchVenuesBrief();
-    const idSet = new Set(ids);
-    return all.filter(v => idSet.has(v.id));
-};
-
-/**
- * Fetch venue data formatted as a GeoJSON FeatureCollection.
- * Used natively by Mapbox GL JS for clustering and optimized rendering.
- *
- * @returns {Promise<object>} GeoJSON FeatureCollection
- */
-export const fetchVenuesGeoJSON = async () => {
-    // Simulate network latency (remove when using real API)
-    await new Promise(resolve => setTimeout(resolve, 50));
-
-    return {
-        type: 'FeatureCollection',
-        features: demoVenues.map(venue => ({
-            type: 'Feature',
-            geometry: {
-                type: 'Point',
-                coordinates: [venue.lng, venue.lat],
-            },
-            properties: {
-                id: venue.id,
-                sunshineScore: calculateSunshineScore(venue),
-            },
-        })),
-    };
-};
+    return { loadDetails, loadRooms };
+}

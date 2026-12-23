@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import { demoVenues } from '../data/demoVenues';
 import { interpretVenueResponse } from './interpretVenueResponse';
-import { fetchAllRows } from '../utils/fetchAllRows';
+import { createVenueLoader, fetchVenuesBrief } from '../api/venues.js';
 import { venueRefreshBusy } from '../utils/pullRefreshStatus';
 import {
     VENUE_REFRESH_TIMEOUT_MS,
@@ -27,6 +27,7 @@ import {
  *
  * @returns {{
  *   venues: Array,
+ *   loader: object|null,
  *   setVenues: Function,
  *   isLoading: boolean,
  *   isRefreshing: boolean,
@@ -40,6 +41,9 @@ export function useVenues() {
     const [isLoading, setIsLoading] = useState(false);
     const [userRefresh, setUserRefresh] = useState(false);
     const [source, setSource] = useState('fallback');
+    // Only a committed live refresh replaces the cache. Demo and stress data
+    // are self-contained and should never trigger a live detail lookup.
+    const loader = useMemo(() => source === 'supabase' ? createVenueLoader(supabase) : null, [venues, source]);
     const [error, setError] = useState(null);
 
     const mountedRef = useRef(true);
@@ -94,10 +98,7 @@ export function useVenues() {
             if (!supabase) {
                 return { ok: true, skipped: true, empty: false, rows: null, error: null };
             }
-            // Paged with a stable order: one select returns at most 1,000 rows.
-            const response = await fetchAllRows((from, to) => supabase
-                .from('venues').select('*').order('id', { ascending: true })
-                .range(from, to).abortSignal(signal));
+            const response = await fetchVenuesBrief(supabase, signal);
             if (!mountedRef.current || !isCurrent()) {
                 return { ok: false, stale: true, ignored: true, rows: null, error: null };
             }
@@ -167,6 +168,7 @@ export function useVenues() {
 
     return {
         venues,
+        loader,
         setVenues,
         isLoading,
         isRefreshing: venueRefreshBusy({ userRefresh }),

@@ -53,6 +53,7 @@ export function quickStayDate(option, now = new Date(), timeZone = DEFAULT_TIME_
 export const UNAVAILABLE_STAY_SUN = 'Sun estimate unavailable';
 
 export function stayMomentBadge(venue, moment) {
+  if (venue.roomStatus === 'loading') return 'Loading sun estimate…';
   const label = moment === 'sunset' ? 'Sunset' : moment === 'coffee' ? 'Morning' : 'Sun';
   if (!venue.bestRoom) return venue.daily
     ? `No ${moment === 'sunset' ? 'sunset' : moment === 'coffee' ? 'morning' : 'direct'} sun this day`

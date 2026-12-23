@@ -82,7 +82,8 @@ export function deriveVenueFacing(venue) {
         ?? venue.outdoorAspect
         ?? venue.balcony_facing
         ?? venue.orientation
-        ?? venue.roomTypes?.[0]?.orientation;
+        ?? venue.roomTypes?.[0]?.orientation
+        ?? venue.roomFacing;
     if (explicit != null && String(explicit).trim() !== '' && String(explicit).toLowerCase() !== 'open') {
         return explicit;
     }

@@ -1,0 +1,74 @@
+import { test, expect } from '@playwright/test';
+import { NOW, weather } from './fixtures/weather.js';
+import { FAKE_SUPABASE_URL } from './fixtures/supabase.js';
+
+const brief = { id: 'test-stay', venueName: 'Test Hotel', lat: -37.81, lng: 144.96, typeCategory: 'Hotel' };
+const details = {
+    id: brief.id, venue_description: 'A sunny balcony above the gardens.',
+    access_step_free_entry: true, opening_hours: '9am to 5pm daily', hoursVerifiedAt: '2026-10-01',
+    hoursSourceUrl: 'https://hotel.example/hours',
+    roomTypes: [{ id: 'east', name: 'East room', orientation: 'E' }],
+};
+
+async function start(page, baseURL, url, { failFirst = false, row = brief, extra = details } = {}) {
+    const requests = [];
+    await page.clock.setFixedTime(NOW);
+    await page.context().routeWebSocket('**', socket => socket.close());
+    await page.route('**/*', route => {
+        const request = new URL(route.request().url());
+        if (request.origin === baseURL) return route.continue();
+        if (request.hostname === 'api.open-meteo.com') return route.fulfill({ json: weather });
+        if (request.origin === FAKE_SUPABASE_URL && request.pathname === '/rest/v1/venues') {
+            const id = request.searchParams.get('id');
+            requests.push({ id, fields: request.searchParams.get('select').split(',') });
+            if (!id) return route.fulfill({ json: [row] });
+            if (failFirst && requests.length === 2) return route.fulfill({ status: 503, json: { message: 'offline' } });
+            return route.fulfill({ json: id === 'eq.' + row.id ? [extra] : [] });
+        }
+        return route.abort('blockedbyclient');
+    });
+    await page.goto(url);
+    return requests;
+}
+
+test('a shared card retries independently and reuses details when reopened from the list', async ({ page, baseURL }) => {
+    const requests = await start(page, baseURL, '/?venue=test-stay', { failFirst: true });
+    const card = page.getByRole('article', { name: brief.venueName, exact: true });
+    await card.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(card.getByText(details.venue_description)).toBeVisible();
+    await expect(card.getByText('Step-free entry', { exact: true })).toBeAttached();
+    expect(requests[0].fields).not.toContain('*');
+    expect(requests[0].fields).not.toContain('roomTypes');
+    expect(requests[0].fields.some(field => /^(access_|hours|data_source)/.test(field))).toBe(false);
+    expect(requests[1].fields).toEqual(expect.arrayContaining(['roomTypes', 'access_step_free_entry', 'hoursSourceUrl']));
+    await card.getByRole('button', { name: 'Close venue details' }).click();
+    await expect(card).toHaveCount(0);
+    await page.getByRole('button', { name: /Show venue list$/ }).click();
+    await page.getByRole('button', { name: /^Venue: Test Hotel/ }).click();
+    await expect(card.getByText(details.venue_description)).toBeVisible();
+    expect(requests.map(r => r.id)).toEqual([null, 'eq.test-stay', 'eq.test-stay']);
+});
+
+test('a direct hotel report waits for the requested room profile without opening a card', async ({ page, baseURL }) => {
+    const requests = await start(page, baseURL, '/?report=test-stay');
+    const report = page.getByRole('dialog', { name: brief.venueName, exact: true });
+    await expect(report.locator('.ss-sun-report__sides')).toBeVisible();
+    expect(requests.map(r => r.id)).toEqual([null, 'eq.test-stay']);
+});
+
+test('local partner service hours override the cached read without another fetch', async ({ page, baseURL }) => {
+    const row = { ...brief, id: 'test-cafe', venueName: 'Local Cafe', typeCategory: 'Bar', typeLabel: 'Cafe' };
+    const requests = await start(page, baseURL, '/?venue=test-cafe', { row, extra: { id: row.id, hours: null } });
+    await page.getByRole('button', { name: /^Run Local Cafe\?/ }).click();
+    const panel = page.getByRole('dialog', { name: row.venueName, exact: true });
+    await panel.getByRole('button', { name: /^Add your service hours/ }).click();
+    const hours = panel.locator('[data-partner-sheet="hours"]');
+    await hours.getByRole('button', { name: 'Mon Closed' }).click();
+    await hours.getByLabel('Mon opening time').fill('08:00');
+    await hours.getByLabel('Mon closing time').fill('18:00');
+    await hours.getByRole('button', { name: 'Preview service hours' }).click();
+    await panel.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(panel.getByRole('heading', { name: 'Hours not set', exact: true })).toHaveCount(0);
+    await expect(panel.getByRole('tabpanel', { name: 'Today' })).toContainText('6pm');
+    expect(requests.map(r => r.id)).toEqual([null, 'eq.test-cafe']);
+});
