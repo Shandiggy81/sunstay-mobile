@@ -4,6 +4,7 @@ import {
     fastestWindKmh, layerIsOld, nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerSpec, weatherLayerStatus,
     windDensity, windOpacity, windSamplePoints, windSpeedFactor,
 } from './weatherLayers.js';
+import { RAIN_STOPS, WIND_STOPS } from './weatherScales.js';
 
 const MINUTE = 60_000;
 const wind = (more = {}) => weatherLayerSpec({ layer: 'wind', windKmh: 9, zoom: 10, pixelRatio: 2, ...more });
@@ -92,16 +93,17 @@ test('After Dark changes only the colours', () => {
     for (const still of [false, true]) {
         const day = wind({ still }), night = wind({ still, night: true });
         const stops = spec => spec.live['sample.colorscale.stops'];
-        assert.equal(stops(day)[1], '#0ea5e9');
-        assert.equal(stops(night)[1], '#bae6fd');
+        assert.deepEqual([stops(day), stops(night)], [WIND_STOPS.day, WIND_STOPS.night]);
         const blank = spec => JSON.stringify({ ...spec, live: { ...spec.live, 'sample.colorscale.stops': null } }).replaceAll(JSON.stringify(stops(spec)), 'null');
         assert.equal(blank(day), blank(night));
     }
 });
 
-test("rain is the library's own radar", () => {
-    assert.deepEqual(weatherLayerSpec({ layer: 'rain', night: true, still: true, windKmh: 9, zoom: 14, pixelRatio: 3 }),
-        { id: 'radar', options: undefined, live: {} });
+test("rain is the library's own radar with only its rain colours changed", () => {
+    const spec = weatherLayerSpec({ layer: 'rain', night: true, still: true, windKmh: 9, zoom: 14, pixelRatio: 3 });
+    // As options, the scale would replace snow's and mixed rain's too; checked against MapsGL 1.11.0.
+    assert.deepEqual([spec.id, spec.options], ['radar', undefined]);
+    assert.deepEqual(spec.live, { opacity: 0.8, 'sample.colorscale.masks[0].colorscale.stops': RAIN_STOPS });
 });
 
 test('rain is old after 10 minutes, wind after 30', () => {

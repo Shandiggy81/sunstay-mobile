@@ -1,6 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWeatherLayerHost } from './weatherLayerHost.js';
+import { RAIN_STOPS } from './weatherScales.js';
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, START = Date.UTC(2026, 11, 16, 5);
 const pause = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
@@ -64,7 +65,7 @@ afterEach(() => { for (const host of hosts.splice(0)) host.dispose(); });
 
 /** One map and its host. Pass `module` to give a second map the library a first one used. */
 function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id', secret: 'secret' }, module = { MapboxMapController, Account }, ...options } = {}) {
-    const controllers = [], statuses = [], errors = [], clock = { now: START };
+    const controllers = [], statuses = [], errors = [], times = [], clock = { now: START };
     const library = { ready, downloads: 0, fails: false, refusesLayers: false };
     const map = {
         ...emitter(), zoom, loaded, getZoom: () => map.zoom, isStyleLoaded: () => map.loaded, fake: { library, controllers },
@@ -73,6 +74,7 @@ function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id
     };
     const host = createWeatherLayerHost({
         map, credentials, pixelRatio: 2, now: () => clock.now, readyTimeoutMs: 10_000, loadTimeoutMs: 10_000, settleMs: 1,
+        onTime: time => times.push(time),
         loadLibrary: async () => {
             library.downloads += 1;
             await library.arrives;
@@ -85,7 +87,7 @@ function setup({ zoom = 10, loaded = true, ready = true, credentials = { id: 'id
     hosts.push(host);
     const controller = () => controllers.at(-1);
     return {
-        host, map, module, library, controllers, controller, statuses, errors, clock,
+        host, map, module, library, controllers, controller, statuses, errors, times, clock,
         layer: id => controller()?.layers.get(id),
         onMap: () => [...(controller()?.layers.values() ?? [])].filter(l => l.visible && !l.spoiled).map(l => l.id),
         zoomTo(z) { map.zoom = z; map.emit('zoom'); },
@@ -111,6 +113,39 @@ test('turning rain on adds the radar and reports loading, then ready on its firs
     t.layer('radar').emit('tile:load');
     await pause(40);
     assert.deepEqual(t.statuses, ['loading', 'ready'], 'and the time limit no longer applies');
+});
+
+test('the rain colours go on after the layer does, and again after an update', async () => {
+    const t = setup();
+    const painted = () => t.layer('radar').paint['sample.colorscale.masks[0].colorscale.stops'];
+    await t.host.set(rain);
+    assert.equal(t.layer('radar').options, undefined);
+    assert.equal(painted(), RAIN_STOPS);
+    t.layer('radar').emit('tile:load');
+    t.clock.now += 11 * MINUTE;
+    await t.host.refreshIfOld();
+    assert.deepEqual(t.controller().adds, ['radar', 'radar']);
+    assert.equal(painted(), RAIN_STOPS);
+});
+
+test("the time given is the layer's own newest one that isn't in the future", async () => {
+    const t = setup();
+    const at = minutes => new Date(START + minutes * MINUTE);
+    const gives = (id, ...minutes) => { t.layer(id).source.metadata = { getAllValidTimes: () => minutes.map(at) }; };
+    await t.host.set(rain);
+    assert.deepEqual(t.times, [], 'nothing until it shows');
+    gives('radar', -12, -2, -7, 8);
+    t.layer('radar').emit('tile:load');
+    t.layer('radar').emit('tile:load');
+    assert.deepEqual(t.times, [{ layer: 'rain', at: at(-2) }]);
+    await t.host.set(wind);
+    assert.deepEqual(t.times.at(-1), null, 'the rain time never stands in for the wind');
+    t.layer('wind-particles').emit('tile:load');
+    assert.deepEqual(t.times.length, 2, 'no times given, none made up');
+    await t.host.set(rain);
+    assert.deepEqual(t.times.at(-1), { layer: 'rain', at: at(-2) });
+    await t.host.set({ layer: null });
+    assert.deepEqual(t.times.at(-1), null);
 });
 
 test('one at a time', async () => {
@@ -366,7 +401,7 @@ test('rain ignores the zoom', async () => {
     await t.host.set(rain);
     await t.zoomSettles(15);
     assert.deepEqual(t.onMap(), ['radar']);
-    assert.deepEqual(t.layer('radar').paint, {});
+    assert.equal(t.layer('radar').changes, 2, 'its colours and fade, once');
 });
 
 test('density changes only when the zoom settles on a new value', async () => {

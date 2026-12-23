@@ -804,6 +804,7 @@ const AppContent = () => {
     // The weather layer on the map: 'rain', 'wind' or null. Shared by the header and the map's layers menu.
     const [weatherLayer, setWeatherLayer] = useState(null);
     const [weatherLayerStatus, setWeatherLayerStatus] = useState('loading');
+    const [weatherLayerTime, setWeatherLayerTime] = useState(null);
     const [homeModeChoice, setHomeModeChoice] = useState(() => {
         try { return sessionStorage.getItem('ss-home-sheet-mode'); } catch { return null; }
     });
@@ -1410,7 +1411,9 @@ const AppContent = () => {
     // not while a venue is merely selected on the map.
     const venueCardOpen = Boolean(selectedVenue) && !venueCardLowered;
     const sheetExpanded = mobileSheetState === 'expanded' && !venueCardOpen;
-    const weatherKey = weatherLayerKey({ layer: weatherLayer, status: weatherLayerStatus, weather, zoom: eventCamera?.zoom });
+    const weatherKey = weatherLayerKey({
+        layer: weatherLayer, status: weatherLayerStatus, time: weatherLayerTime, weather, zoom: eventCamera?.zoom, night: homeMode === 'after-dark', now: new Date(homeNow),
+    });
     useEffect(() => {
         if (!selectedVenue) setVenueSheetDragging(false);
     }, [selectedVenue]);
@@ -1623,6 +1626,7 @@ const AppContent = () => {
                                         weatherLayerCovered={homeMapCovered({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded,
                                             filtersOpen: mobileFilterOpen, reportOpen: reportId !== null, isMobile })}
                                         onWeatherLayerStatus={setWeatherLayerStatus}
+                                        onWeatherLayerTime={setWeatherLayerTime}
                                     />
                                 </Suspense>
                             </MapErrorBoundary>

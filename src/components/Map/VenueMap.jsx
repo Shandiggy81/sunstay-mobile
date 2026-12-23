@@ -651,6 +651,7 @@ const VenueMap = forwardRef(({
     weatherLayer      = null,   // 'rain' | 'wind' | null: the Xweather layer that's on. App owns it.
     onWeatherLayerChange = null, // (next: 'rain' | 'wind' | null) => void
     weatherLayerCovered = false, // something hides the map, so moving wind can stop
+    onWeatherLayerTime = null, // ({ layer, at: Date } | null) => void: the moment the layer shows, for the key
     onWeatherLayerStatus = null, // ('loading' | 'ready' | 'failed' | 'paused' | 'unavailable') => void, for the key
 }, ref) => {
     const mapContainer     = useRef(null);
@@ -1910,6 +1911,7 @@ const VenueMap = forwardRef(({
             credentials: XWEATHER_CREDENTIALS,
             loadLibrary: loadMapsGl,
             pixelRatio: window.devicePixelRatio,
+            onTime: time => onWeatherLayerTime?.(time),
             onStatus: (status, error) => {
                 if (error) console.warn('[VenueMap] weather layer failed:', error.message);
                 if (status === 'unavailable') console.warn('[VenueMap] Rain radar and wind map need VITE_XWEATHER_KEY as ID_SECRET');

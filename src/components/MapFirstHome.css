@@ -55,20 +55,14 @@
 .ss-home-list-chips .ss-explore-sort { background: #fffbeb; border-color: var(--color-gold-highlight); color: #78350f; }
 .ss-map-first-home .ss-home-list-chips button[aria-pressed=true] { background: #fef3c7; border-color: var(--color-gold-fill); }
 .ss-home-sunny-row { position: absolute; top: var(--home-header-bottom); right: var(--ss-gutter); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + var(--ss-space-4)); left: var(--ss-gutter); z-index: 40; container-type: size; display: flex; flex-flow: row-reverse wrap-reverse; align-content: flex-start; align-items: flex-start; gap: var(--ss-space-2); pointer-events: none; }
-.ss-weather-key-slot { flex: 1 1 0; min-width: 170px; }
-.ss-weather-key { width: fit-content; max-width: min(100%, calc(100cqw - 58px)); padding: var(--ss-space-2) var(--ss-space-3); border: 1px solid #ece6d9; border-radius: 16px; background: white; box-shadow: 0 6px 24px -8px rgb(15 23 42 / .35); color: var(--color-slate-600); font-size: var(--text-secondary); font-weight: 600; line-height: 1.35; }
-.ss-weather-key-title { display: flex; align-items: center; gap: 6px; color: #075985; font-weight: 800; }
-.ss-weather-key-title svg { flex-shrink: 0; fill: none; stroke: #0284c7; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.ss-weather-key-detail { display: block; font-size: var(--text-caption); }
-.ss-weather-key-scale { display: flex; align-items: center; gap: var(--ss-space-2); color: var(--color-ink); font-weight: 700; }
-.ss-weather-key-scale i { flex: 1; min-width: 60px; height: 8px; border-radius: var(--radius-pill); background: linear-gradient(90deg, #8CF482, #49eb3a 12%, #114c00 38%, #e4c700 50%, #da0000 72%, #7a0009); }
 .ss-home-sunny-fab { flex-shrink: 0; pointer-events: auto; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
 .ss-map-first-home--preview .ss-home-sunny-row { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 246px); }
 /* Too little room between the header and the sheet: the key steps aside first, then Ask Sunny.
-   Beside Ask Sunny the key needs 70px, its tallest. Above it, on the narrowest phones, both need 116px. */
-@container (max-height: 69px) { .ss-weather-key-slot { display: none; } }
-@container (max-width: 323px) and (max-height: 115px) { .ss-weather-key-slot { display: none; } }
+   Beside Ask Sunny the key's words need 78px. Above it, on the narrowest phones, both need 142px.
+   With 268px or more the full key takes a line of its own (WeatherMapKey.css). */
+@container (max-height: 77px) { .ss-weather-key-slot { display: none; } }
+@container (max-width: 323px) and (max-height: 141px) { .ss-weather-key-slot { display: none; } }
 @container (max-height: 55px) { .ss-home-sunny-fab { display: none; } }
 .ss-home-summary-copy:focus-visible, .ss-home-sunny-fab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-summary-row { flex-wrap: wrap; }

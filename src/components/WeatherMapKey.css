@@ -1,0 +1,73 @@
+/* The key for the Rain and Wind map layers. It sits in .ss-home-sunny-row
+   (MapFirstHome.css), a size container: with room to spare it takes its own line
+   above Ask Sunny, and on short screens it shrinks to its words, then steps aside. */
+.ss-weather-key-slot { flex: 1 1 0; min-width: 170px; }
+.ss-weather-key {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--ss-space-2) var(--ss-space-3);
+  border: 1px solid #f0e4cc;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fff, #fffaf0);
+  box-shadow: 0 6px 24px -8px rgb(15 23 42 / .35);
+  color: var(--color-slate-600);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ss-weather-key-head { display: flex; align-items: center; gap: var(--ss-space-2); }
+.ss-weather-key-art { flex-shrink: 0; }
+.ss-weather-key-words { flex: 1; min-width: 0; }
+.ss-weather-key-title { color: var(--color-ink); font-size: var(--text-body); font-weight: 800; line-height: 1.25; }
+.ss-weather-key-detail { display: block; color: var(--color-ink); font-weight: 700; }
+.ss-weather-key[data-layer="rain"] .ss-weather-key-detail { color: var(--color-slate-600); font-weight: 600; }
+.ss-weather-key-from { display: block; }
+
+/* Observed is solid, a forecast is dashed: two kinds of truth, told apart without colour. */
+.ss-weather-key-stamp {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #93c5fd;
+  border-radius: var(--radius-pill);
+  background: #eff6ff;
+  color: #1e40af;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ss-weather-key-title + .ss-weather-key-stamp { margin-left: 4px; }
+.ss-weather-key-stamp[data-kind="forecast"] { border: 1px dashed #b45309; background: #fffbeb; color: #78350f; }
+
+.ss-weather-key-dial {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid #f6d58b;
+  border-radius: var(--radius-round);
+  background: radial-gradient(circle at 50% 30%, #fff, #fef3c7);
+}
+.ss-weather-key-dial i { position: absolute; top: -7px; padding: 0 3px; border-radius: 6px; background: #fff; color: #78350f; font: 800 11px/13px var(--font-sans); }
+.ss-weather-key-dial svg { fill: #0369a1; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+
+.ss-weather-key-scale { position: relative; display: none; grid-template-columns: repeat(var(--bands), 1fr); gap: 3px; margin-top: 10px; color: var(--color-ink); text-align: center; }
+.ss-weather-key-scale span { display: grid; min-width: 0; }
+.ss-weather-key-scale i { height: 12px; margin-bottom: 3px; }
+.ss-weather-key-scale span:first-of-type i { border-radius: 6px 0 0 6px; }
+.ss-weather-key-scale span:last-of-type i { border-radius: 0 6px 6px 0; }
+.ss-weather-key-scale small { color: var(--color-slate-600); font-size: var(--text-caption); font-weight: 600; line-height: 1.1; }
+.ss-weather-key-marker { position: absolute; top: -4px; z-index: 1; width: 8px; height: 20px; border: 2px solid #fff; border-radius: 5px; background: var(--color-ink); box-shadow: 0 1px 4px rgb(15 23 42 / .4); transform: translateX(-50%); }
+.ss-weather-key-note { display: none; margin-top: 8px; text-wrap: pretty; }
+
+/* Ask Sunny is 56px and the full key about 190px. The map's round buttons need the right-hand 60px. */
+@container (min-height: 268px) {
+  .ss-weather-key-slot--full { flex: 1 0 100%; }
+  .ss-weather-key-slot--full .ss-weather-key { width: min(330px, calc(100% - 60px)); padding: 10px 12px; }
+  .ss-weather-key-slot--full .ss-weather-key-scale { display: grid; }
+  .ss-weather-key-slot--full .ss-weather-key-note { display: block; }
+}
+/* Beside Ask Sunny there's room for the words alone. */
+@container (max-height: 267px) {
+  .ss-weather-key-art, .ss-weather-key-dial, .ss-weather-key[data-layer="wind"] .ss-weather-key-stamp { display: none; }
+}

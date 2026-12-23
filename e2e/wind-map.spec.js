@@ -98,9 +98,14 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
 // The last two are phones on their side, where the header is a panel on the left.
 test('on short screens Ask Sunny and the key step aside rather than cover the header', async ({ page }) => {
   await wind(page).tap();
-  // This build's key has one line. A real one has two, so this puts real words in it.
+  // This build's key has one line. A real one has more, so this puts a working key's words and colours in it.
   await key(page).evaluate(el => {
-    el.innerHTML = '<strong class="ss-weather-key-title">Light breeze now</strong><span class="ss-weather-key-detail">18 km/h from the south-west</span>';
+    el.parentElement.classList.add('ss-weather-key-slot--full');
+    el.innerHTML = `<div class="ss-weather-key-head"><img class="ss-weather-key-art" width="40" height="40" alt=""><div class="ss-weather-key-words">
+      <strong class="ss-weather-key-title">Light breeze now</strong> <span class="ss-weather-key-stamp" data-kind="forecast">Forecast</span>
+      <span class="ss-weather-key-detail">18 km/h, gusts to 31</span> <span class="ss-weather-key-from">From the south-west</span></div></div>
+      <div class="ss-weather-key-scale" style="--bands:5">${['Calm', 'Light', 'Breezy', 'Windy', 'Strong'].map(word => `<span><i></i>${word}<small>0</small></span>`).join('')}</div>
+      <p class="ss-weather-key-note">City-wide wind at 2:40pm, not street by street.</p>`;
   });
   for (const { size: [width, height], card, shows } of [
     { size: [320, 454], card: false, shows: { sunny: true, key: false } },
@@ -109,6 +114,7 @@ test('on short screens Ask Sunny and the key step aside rather than cover the he
     { size: [375, 553], card: false, shows: { sunny: true, key: true } },
     { size: [375, 629], card: true, shows: { sunny: true, key: false } },
     { size: [390, 664], card: true, shows: { sunny: true, key: true } },
+    { size: [390, 844], card: false, shows: { sunny: true, key: true } },
     { size: [667, 375], card: false, shows: { sunny: true, key: true } },
     { size: [844, 390], card: false, shows: { sunny: true, key: true } },
   ]) {
@@ -120,6 +126,7 @@ test('on short screens Ask Sunny and the key step aside rather than cover the he
       await expect(control(page), `${name} at ${where}`).toBeVisible({ visible: shows[name] });
       if (!shows[name]) continue;
       const box = await control(page).boundingBox();
+      expect(await control(page).evaluate(el => el.scrollWidth - el.clientWidth), `${name} cut off at ${where}`).toBeLessThanOrEqual(0);
       for (const part of ['.ss-home-weather-card', '.ss-home-layers', '.ss-map-first-search-pill', '.ss-map-first-filters']) {
         expect(overlap(box, await page.locator(part).boundingBox()), `${name} over ${part} at ${where}`).toBe(false);
       }
