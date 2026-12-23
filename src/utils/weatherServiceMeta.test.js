@@ -124,6 +124,19 @@ describe('fetchOpenMeteoWeatherWithMeta', () => {
         assert.equal(calm.wind.speed, 0);
     });
 
+    it('does not invent probability or temperature, or report old slots as current', async ({ mock }) => {
+        mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-20T03:10:00Z') });
+        const payload = structuredClone(OPEN_METEO_RESPONSE);
+        Object.assign(payload.current, { precipitation: 2, apparent_temperature: null, wind_direction_10m: 900,
+            wind_gusts_10m: -5, cloud_cover: null, shortwave_radiation: null });
+        globalThis.fetch = async () => ({ ok: true, json: async () => payload });
+        const data = await fetchOpenMeteoWeather(LAT, LON);
+        assert.equal(data.precipitation, 2);
+        for (const value of [data.precipProbability, data.apparentTemp, data.main.feels_like, data.windDirection,
+            data.windGusts, data.cloudCoverRaw, data.shortwaveRadiation]) assert.equal(value, null);
+        assert.equal(getComfortLevel(data).label, 'Feels-like unavailable');
+    });
+
     it('keeps wind unavailable when the current reading is absent and only an older slot has wind', async ({ mock }) => {
         mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-20T03:10:00Z') });
         const payload = structuredClone(OPEN_METEO_RESPONSE);

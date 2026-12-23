@@ -12,8 +12,11 @@ const BOTTOM = 116;
 export const MIN_HILL_WIDTH = 40;
 const SHADE_HEIGHT = 8;
 // Shade slivers narrower than this (e.g. sunrise to the first window) are
-// drawn flat; a mound that thin reads as a spike.
-const MIN_SHADE_MOUND_WIDTH = 12;
+// drawn flat; one thin roof alone reads as a spike.
+const MIN_SHADE_WIDTH = 12;
+// The clay icons stand on the hill at this size, and need this much of it to stand on.
+const ICON_SIZE = 38;
+const MIN_ICON_ROOM = 26;
 const ZONED_ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})$/i;
 
 // A date-only or unzoned wall clock is not an unambiguous window endpoint.
@@ -108,6 +111,38 @@ function hillPath(start, end, height) {
   return `M ${n(start)} ${BASELINE} C ${n(start + foot)} ${BASELINE} ${n(mid - crown)} ${n(BASELINE - height)} ${n(mid)} ${n(BASELINE - height)} C ${n(mid + crown)} ${n(BASELINE - height)} ${n(end - foot)} ${BASELINE} ${n(end)} ${BASELINE} L ${n(end)} ${BOTTOM} L ${n(start)} ${BOTTOM} Z`;
 }
 
+/** How high the hill stands at `x`: the same curve hillPath draws. */
+function hillTopAt(x, start, end, height) {
+  const half = (end - start) / 2;
+  if (!(half > 0)) return BASELINE - height;
+  const across = Math.min(1, Math.max(0, x <= start + half ? (x - start) / half : (end - x) / half));
+  let low = 0, high = 1;
+  for (let i = 0; i < 18; i++) {
+    const t = (low + high) / 2;
+    // The foot and crown controls sit 35% along, so across = 3(1-t)t(0.35) + t³ with both controls equal.
+    const at = 3 * (1 - t) * (1 - t) * t * 0.35 + 3 * (1 - t) * t * t * 0.35 + t * t * t;
+    if (at < across) low = t; else high = t;
+  }
+  const t = (low + high) / 2;
+  return BASELINE - height * (3 * (1 - t) * t * t + t * t * t);
+}
+
+// Rooflines for daylight with no direct sun: buildings, not a grey bump. The
+// shapes are a picture, never the venue's real skyline.
+const ROOFS = [15, 24, 19, 31, 17, 26, 21, 13, 28, 18];
+function skylinePath(start, end) {
+  const n = coordinate;
+  const count = Math.max(1, Math.round((end - start) / 13));
+  const width = (end - start) / count;
+  let path = `M ${n(start)} ${BOTTOM}`;
+  for (let i = 0; i < count; i++) {
+    const left = start + i * width;
+    const top = BOTTOM - ROOFS[i % ROOFS.length];
+    path += ` L ${n(left)} ${top + 2} Q ${n(left)} ${top} ${n(left + 2)} ${top} L ${n(left + width - 2)} ${top} Q ${n(left + width)} ${top} ${n(left + width)} ${top + 2}`;
+  }
+  return `${path} L ${n(end)} ${BOTTOM} Z`;
+}
+
 function bandPath(start, end) {
   const n = coordinate;
   return `M ${n(start)} ${BASELINE} L ${n(end)} ${BASELINE} L ${n(end)} ${BOTTOM} L ${n(start)} ${BOTTOM} Z`;
@@ -115,7 +150,7 @@ function bandPath(start, end) {
 
 /**
  * Splits a gap at sunrise and sunset. Daylight parts are building shade
- * (a low mound, flat when very thin), the rest is night (a flat band). Without sun times the
+ * (rooflines, flat when very thin), the rest is night (a flat band). Without sun times the
  * gap stays one undifferentiated mound with `kind: null`.
  */
 function gapSegments(start, end, daylight) {
@@ -127,10 +162,75 @@ function gapSegments(start, end, daylight) {
     if (b <= a) continue;
     const middle = (a + b) / 2;
     const kind = middle >= daylight.start && middle <= daylight.end ? 'shade' : 'night';
-    const mound = kind === 'shade' && b - a >= MIN_SHADE_MOUND_WIDTH;
-    segments.push({ xStart: a, xEnd: b, kind, path: mound ? hillPath(a, b, SHADE_HEIGHT) : bandPath(a, b) });
+    const buildings = kind === 'shade' && b - a >= MIN_SHADE_WIDTH;
+    segments.push({ xStart: a, xEnd: b, kind, path: buildings ? skylinePath(a, b) : bandPath(a, b) });
   }
   return segments;
+}
+
+/** Forecast cloud and rain as instants on this axis, in order, with overlaps cut so nothing is counted twice. */
+function weatherSpans(weather, start, end) {
+  const spans = [];
+  for (const span of Array.isArray(weather) ? weather : []) {
+    const from = instant(span?.start), to = instant(span?.end);
+    if (from === null || to === null || (span.kind !== 'cloud' && span.kind !== 'rain')) continue;
+    spans.push({ start: Math.max(start, from), end: Math.min(end, to), kind: span.kind });
+  }
+  spans.sort((a, b) => a.start - b.start);
+  let cursor = start;
+  return spans.flatMap(span => {
+    const from = Math.max(cursor, span.start);
+    if (span.end <= from) return [];
+    cursor = span.end;
+    return [{ ...span, start: from }];
+  });
+}
+
+/**
+ * One window's hill split into the sun the forecast leaves and the parts it
+ * hides, with the clay icon each part stands on the hill: the longest clear
+ * part gets the sun and the longest hidden part its cloud or rain. When there
+ * isn't room for both, one mixed icon says both.
+ */
+function hillWeather(window, spans, x) {
+  const { start, end, hillStart, hillEnd, height } = window;
+  const edge = ms => (ms <= start ? hillStart : ms >= end ? hillEnd : x(ms));
+  const hidden = spans.filter(span => span.end > start && span.start < end)
+    .map(span => ({ kind: span.kind, start: Math.max(start, span.start), end: Math.min(end, span.end) }))
+    .map(span => ({ ...span, xStart: edge(span.start), xEnd: edge(span.end) }));
+  const clear = [];
+  let cursor = start;
+  for (const span of [...hidden, { start: end, end }]) {
+    if (span.start > cursor) clear.push({ xStart: edge(cursor), xEnd: edge(span.start) });
+    cursor = Math.max(cursor, span.end);
+  }
+  const longest = parts => parts.reduce((best, part) => (!best || part.xEnd - part.xStart > best.xEnd - best.xStart ? part : best), null);
+  const stand = (name, part) => {
+    const at = (part.xStart + part.xEnd) / 2;
+    return { name, x: at, y: hillTopAt(at, hillStart, hillEnd, height), size: ICON_SIZE };
+  };
+  const whole = { xStart: hillStart, xEnd: hillEnd };
+  const sunPart = longest(clear), hiddenPart = longest(hidden);
+  if (!hiddenPart) return { hidden, icons: [stand('sun', whole)] };
+  if (!sunPart) return { hidden, icons: [stand(hiddenPart.kind, whole)] };
+  const room = part => part.xEnd - part.xStart >= MIN_ICON_ROOM;
+  if (room(sunPart) && room(hiddenPart)) return { hidden, icons: [stand('sun', sunPart), stand(hiddenPart.kind, hiddenPart)] };
+  return { hidden, icons: [stand(hiddenPart.kind === 'rain' ? 'sun-shower' : 'sun-cloud', whole)] };
+}
+
+const hiddenBy = kinds => (kinds.size === 2 ? 'Cloud or rain' : kinds.has('rain') ? 'Rain' : 'Cloud');
+
+/** What the colours in this graph mean: only the ones it uses. */
+function graphLegend({ windows, gaps }) {
+  const kinds = new Set(windows.flatMap(window => window.hidden.map(part => part.kind)));
+  const allHidden = kinds.size > 0 && windows.every(window => window.icons.every(icon => icon.name === 'cloud' || icon.name === 'rain'));
+  const visible = kind => gaps.some(gap => gap.kind === kind && gap.xEnd - gap.xStart >= MIN_SHADE_WIDTH);
+  return [
+    windows.length && !allHidden ? { key: 'sun', label: kinds.size ? 'Sun expected' : 'Direct sun' } : null,
+    kinds.size ? { key: 'hidden', label: `${hiddenBy(kinds)} forecast` } : null,
+    visible('shade') ? { key: 'shade', label: 'Building shade' } : null,
+    visible('night') ? { key: 'night', label: 'After dark' } : null,
+  ].filter(Boolean);
 }
 
 /**
@@ -142,8 +242,11 @@ function gapSegments(start, end, daylight) {
  * and the rest as night; unreadable values are ignored rather than guessed.
  * Each window's `hillStart`/`hillEnd` are drawing extents only (at least
  * MIN_HILL_WIDTH where neighbours allow); `xStart`/`xEnd` stay exact.
+ * Optional `weather` spans ({ start, end, kind: 'cloud'|'rain' }) mark the parts
+ * of each hill the forecast hides (`hidden`). They never change a window, its
+ * times or the total, which stay the direct sun a clear day would give.
  */
-export function layoutSunWindows({ windows = [], date, timezone = DEFAULT_TIME_ZONE, now, axisStart, axisEnd, sunrise, sunset } = {}) {
+export function layoutSunWindows({ windows = [], date, timezone = DEFAULT_TIME_ZONE, now, axisStart, axisEnd, sunrise, sunset, weather } = {}) {
   if (!Array.isArray(windows)) throw new RangeError('Sun windows must be an array.');
   if (typeof timezone !== 'string' || !timezone) throw new RangeError('Invalid venue timezone.');
   const day = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : instant(date);
@@ -196,6 +299,7 @@ export function layoutSunWindows({ windows = [], date, timezone = DEFAULT_TIME_Z
     return clippedEnd > clippedStart ? [{ start: clippedStart, end: clippedEnd }] : [];
   });
   const positions = displayed.map(window => ({ xStart: x(window.start), xEnd: x(window.end) }));
+  const hiddenSpans = weatherSpans(weather, start, end);
   const laidOut = displayed.map((window, index) => {
     const milliseconds = window.end - window.start;
     const minutes = milliseconds / MINUTE;
@@ -218,7 +322,8 @@ export function layoutSunWindows({ windows = [], date, timezone = DEFAULT_TIME_Z
       durationLabel: duration(milliseconds), xStart, xEnd, hillStart, hillEnd, height,
       sun: { x: x((window.start + window.end) / 2), y: BASELINE - height,
         radius: Math.min(9 + Math.min(1, minutes / 240) * 6, Math.max(3, (hillEnd - hillStart) * 0.35)) },
-      path: hillPath(hillStart, hillEnd, height) };
+      path: hillPath(hillStart, hillEnd, height),
+      ...hillWeather({ ...window, hillStart, hillEnd, height }, hiddenSpans, x) };
   });
   const sunriseMs = sunrise == null ? null : instant(sunrise);
   const sunsetMs = sunset == null ? null : instant(sunset);
@@ -263,6 +368,12 @@ export function layoutSunWindows({ windows = [], date, timezone = DEFAULT_TIME_Z
     : invalidWindowCount ? 'Sun times unavailable for this date.'
       : clippedByAxis ? 'No direct sun in the shown hours' : 'No direct sun on this date';
   if (clippedByAxis && ranges.length) accessibleSummary += ' Shown hours only.';
+  const hiddenMilliseconds = laidOut.reduce((sum, window) => sum + window.hidden.reduce((part, span) => part + span.end - span.start, 0), 0);
+  const legend = graphLegend({ windows: laidOut, gaps });
+  if (hiddenMilliseconds > 0) {
+    const what = hiddenBy(new Set(laidOut.flatMap(window => window.hidden.map(part => part.kind))));
+    accessibleSummary += ` ${what} is forecast for ${hiddenMilliseconds >= totalMilliseconds ? 'all' : duration(hiddenMilliseconds, true)} of it.`;
+  }
   if (invalidWindowCount && ranges.length) accessibleSummary += ' Some invalid sun windows were omitted.';
   const nowMs = instant(now);
   const current = nowMs !== null && nowMs >= startOfDay && nowMs < endOfDay ? {
@@ -273,7 +384,7 @@ export function layoutSunWindows({ windows = [], date, timezone = DEFAULT_TIME_Z
   } : null;
   return { date: bounds.date, dateLabel: formatGuestDate(bounds.start, timezone), timezone,
     timezoneLabel: timezone === 'UTC' ? 'UTC' : `${timezone.split('/').at(-1).replaceAll('_', ' ')} time`,
-    axis: { start, end }, ticks, windows: laidOut, gaps, totalMinutes, totalMilliseconds,
+    axis: { start, end }, ticks, windows: laidOut, gaps, legend, hiddenMinutes: hiddenMilliseconds / MINUTE, totalMinutes, totalMilliseconds,
     totalLabel: duration(totalMilliseconds), windowCount: laidOut.length, accessibleSummary,
     now: current, invalidWindowCount, clippedByAxis };
 }

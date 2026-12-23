@@ -14,8 +14,8 @@ const MIN = 60000;
 describe('area update catalogue', () => {
     it('offers each kind of area only what it can have', () => {
         assert.deepEqual(updateKindsForArea('inside'), ['aircon', 'fireplace']);
-        assert.deepEqual(updateKindsForArea('covered'), ['heaters', 'blinds']);
-        assert.deepEqual(updateKindsForArea('open'), ['heaters', 'umbrellas', 'firepit']);
+        assert.deepEqual(updateKindsForArea('covered'), ['heaters', 'blinds', 'sunshine', 'shelter']);
+        assert.deepEqual(updateKindsForArea('open'), ['heaters', 'umbrellas', 'firepit', 'sunshine', 'shelter']);
         assert.deepEqual(updateKindsForArea('roof'), []);
         assert.equal(UPDATE_KINDS.aircon.label, 'Air con on');
     });

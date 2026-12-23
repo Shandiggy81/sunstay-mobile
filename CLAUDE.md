@@ -140,6 +140,8 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
 - `VITE_XWEATHER_KEY` — Xweather rain radar and wind map via `@xweather/mapsgl`, loaded with dynamic `import()` in VenueMap.
   Holds `CLIENTID_CLIENTSECRET` (or `ID:SECRET`); `VITE_XWEATHER_ID` + `VITE_XWEATHER_SECRET` may be set
   instead. Parsed by `src/utils/xweatherKey.js`; both layers are skipped when no id/secret pair is found.
+  Both layers' colours and the key's bands are in `src/utils/weatherScales.js`; change them only there, so the map and its key
+  still match. Rain colours are set by path after the layer is added: passed as options they drop the snow colours.
 - `VITE_TOMORROW_API_KEY` — optional detail-card rain arrival (`useTomorrowRain`)
 - Keyless: Open-Meteo forecast and air quality.
 - Netlify Edge Function `netlify/edge-functions/venue-preview.js` (logic and tests in
@@ -162,6 +164,7 @@ Every `VITE_*` value is compiled into the browser bundle. See `.env.example`.
 - Most component styling is hand-written `ss-` prefixed, BEM-style classes in `src/index.css`;
   Tailwind utilities and inline styles also appear. Follow the file you are editing.
 - The base reset is inside `@layer base` on purpose; keep it there.
+- Every sun and wind graph uses the shared parts and colours in [`docs/agents/graphs.md`](docs/agents/graphs.md); don't draw a new strip.
 - Mascot images are ES-module imports from `src/assets/mascots/` so they get hashed filenames;
   do not move them to `public/` (see AGENTS.md).
 

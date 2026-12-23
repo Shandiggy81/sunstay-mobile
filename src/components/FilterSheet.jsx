@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { clayIconFor, clayIconUrls } from '../utils/clayFilterIcons';
 import { SHOW_CUSTOM_FILTERS } from '../utils/demoDeadEnds';
+import { liveFilters } from '../utils/venueFeaturePin.js';
 import { quickPicks, filterSheetGroups, groupSelectedCount } from '../utils/filterSheetGroups.js';
 
 // Hashed /assets/<name>-<hash>.webp URLs, so new artwork is never cached stale.
@@ -20,6 +21,7 @@ const FilterSheet = ({
     activeFilters = [],
     onToggleFilter = () => {},
     onClearAll = () => {},
+    canClear = false, autoWeather, onAutoWeather, showReports, published,
     customFilters = [],
     newCustomFilter = '',
     setNewCustomFilter = () => {},
@@ -63,7 +65,7 @@ const FilterSheet = ({
 
     const renderFilter = (filter, quick = false) => {
         const isActive = safeActiveFilters.includes(filter.id);
-        const clayIcon = clayIconFor(filter.id, CLAY_ICON_URLS);
+        const clayIcon = CLAY_ICON_URLS[filter.clay] ?? clayIconFor(filter.id, CLAY_ICON_URLS);
         return <button key={filter.id} type="button" onClick={() => onToggleFilter(filter.id)}
             className={`ss-filter-chip ss-chip ss-chip--selectable${quick ? '' : ' ss-filter-chip--row'}${isActive ? ' ss-filter-chip--active' : ''}`}
             aria-pressed={isActive}>
@@ -114,6 +116,22 @@ const FilterSheet = ({
                                 <div className="ss-filter-quick-picks" role="group" aria-labelledby="ss-filter-quick-heading">
                                     {QUICK_PICKS.map(filter => renderFilter(filter, true))}
                                 </div>
+                            </section>
+                            {showReports && <section className="ss-filter-more">
+                                <h4>Right now</h4>
+                                <p>{published ? 'Reported by venue staff.' : 'From the partner preview on this device.'} Venues must match every one you pick.</p>
+                                <div className="ss-filter-quick-picks" role="group" aria-label="Right now: match all active updates">
+                                    {liveFilters.map(filter => renderFilter(filter, true))}
+                                </div>
+                            </section>}
+                            <section className="ss-filter-more">
+                                <button className="ss-partner-toggle" type="button" role="switch"
+                                    aria-checked={autoWeather} onClick={() => onAutoWeather(!autoWeather)}>
+                                    <img src={CLAY_ICON_URLS['sun-cloud']} alt="" width={40} height={40} draggable={false} />
+                                    <span className="ss-partner-toggle-label">Automatic weather order{' '}
+                                        <small>Dry, warm or sheltered places first when it’s wet, cold or windy. Hides nothing.</small></span>
+                                    <span className="ss-partner-switch" aria-hidden="true"><span /></span>
+                                </button>
                             </section>
                             <section className="ss-filter-all" aria-labelledby="ss-filter-all-heading">
                                 <h4 id="ss-filter-all-heading">All filters</h4>
@@ -167,7 +185,7 @@ const FilterSheet = ({
 
                         {/* The footer stays outside the scrolling filter inventory. */}
                         <div className="ss-filter-sheet-footer">
-                            <button type="button" onClick={onClearAll} disabled={safeActiveFilters.length === 0} className="ss-filter-sheet-clear ss-action ss-action--tertiary">Clear all</button>
+                            <button type="button" onClick={onClearAll} disabled={!canClear} className="ss-filter-sheet-clear ss-action ss-action--tertiary">Clear all</button>
                             <button
                                 className="ss-filter-sheet-apply ss-action ss-action--primary"
                                 onClick={onClose}

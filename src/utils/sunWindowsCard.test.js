@@ -7,6 +7,12 @@ import { outdoorSunDay } from './sunMoments.js';
 
 const TIMEZONE = 'Australia/Melbourne';
 const MINUTE = 60_000;
+
+it('rejects invalid zones, backwards windows and windows for a different local date', () => {
+    assert.equal(cardSunWindows({ ...ENGINE_DAY, timeZone: 'Missing/Zone' }), null);
+    assert.equal(cardSunWindows({ ...ENGINE_DAY, date: '2026-10-15' }), null);
+    assert.equal(cardSunWindows({ ...ENGINE_DAY, windows: [{ start: at('11:00:00'), end: at('10:00:00') }] }), null);
+});
 const at = (time) => new Date(`2026-10-14T${time}+11:00`);
 
 // Engine output for a CBD test horizon on 14 Oct 2026: edges to the

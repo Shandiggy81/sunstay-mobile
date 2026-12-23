@@ -1,0 +1,22 @@
+.ss-feature {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--ss-feature-size);
+  height: var(--ss-feature-size);
+  border: 2px solid #f1e6d0;
+  border-radius: var(--radius-round);
+  background: radial-gradient(circle at 50% 28%, #ffffff 0 28%, #fbf1dd 100%);
+}
+.ss-feature[data-on] {
+  border: 3px solid var(--pin-rim);
+  background: radial-gradient(circle at 50% 28%, var(--pin-light) 0 28%, var(--pin-foot) 100%);
+  box-shadow: 0 0 0 2px #fff, 0 0 14px 5px var(--pin-glow);
+}
+/* The map pin's striped canopy edge. */
+.ss-feature[data-on][data-feature="umbrellas"] {
+  border: 5px solid transparent;
+  background:
+    radial-gradient(circle at 50% 28%, var(--pin-light) 0 28%, var(--pin-foot) 100%) padding-box,
+    repeating-conic-gradient(var(--pin-rim) 0 22.5deg, #fff6e9 22.5deg 45deg) border-box;
+}

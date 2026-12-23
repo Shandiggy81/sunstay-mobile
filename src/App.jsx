@@ -9,7 +9,8 @@ import { lookupMicroclimateEntry, markerScoreFromMicroclimate, readMicroclimate,
 import { forecastKindAt, isVenueInDirectSun, matchesTagFilters, rainAt } from './utils/venueFilters';
 import { scoreDisplayState } from './utils/scoreDisplay.js';
 import { rainBadge } from './utils/skyNow.js';
-import { liveWarmth, liveWarmthNote } from './utils/venueFeaturePin.js';
+import { liveWarmth, liveAreaNote, isLiveFilter, matchesLiveFilters } from './utils/venueFeaturePin.js';
+import { liveRowFeatures } from './utils/venueGlance.js';
 import { readVenueLinkId, resolveVenueLink, venueLinkUrl, venueUrlChange } from './utils/venueLink.js';
 import { isPropertyVenue, isStayVenue, matchesPropertyTypeFilters, PROPERTY_FILTERS } from './utils/propertyTypes';
 import { homesEmptyState, includeNonStayResults } from './utils/propertyResults.js';
@@ -17,9 +18,9 @@ import { FOOD_TYPE_FILTERS, isFoodTypeFilter, matchesFoodTypeFilters } from './u
 import { venueTypeLabel } from './utils/venueTypeLabel';
 import { filterChoiceKey } from './utils/filterRefit';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from './utils/balconySunEngine';
-import { miniStrip, outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
+import { outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
+import { dayModelSun, windRibbon } from './utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from './utils/todMinutes.js';
-import OutsideMiniStrip from './components/OutsideMiniStrip.jsx';
 import { activeSunMoments, createSunMomentsJob, isSunMomentFilter, sameSunMomentInputs, SUN_MOMENT_FILTERS, sunMomentEmptyState, sunMomentsByVenue, venueMatchesSunMoments } from './utils/sunMomentFilters';
 import { runWhenIdle } from './utils/idleJob';
 import { useSunHorizons } from './hooks/useSunHorizons';
@@ -80,6 +81,7 @@ import { keyAmenities, venueMatchesAmenityFilter } from './utils/venueAmenities'
 import { venueIcon } from './utils/clayIcons';
 import { clayIconName } from './utils/clayFilterIcons';
 import ClayIcon from './components/common/ClayIcon';
+import FeatureMedallion from './components/common/FeatureMedallion.jsx';
 import VenueIcon from './components/common/VenueIcon';
 import { SEARCH_DEBOUNCE_MS } from './utils/debounce';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
@@ -190,7 +192,7 @@ const markSplashSeen = () => {
 };
 
 const getWeatherBadge = (weather, venue) => {
-    if (!weather) return { emoji: '🌤️', label: 'Fair', color: '#94a3b8' };
+    if (!weather || weather.unavailable || weather.source === 'demo') return { emoji: '', label: 'Forecast unavailable', color: '#94a3b8' };
     const condition = (weather.weather?.[0]?.main || '').toLowerCase();
     const windWarning = getWindWarning(weather.wind?.speed, venue);
     if (windWarning.level === 'red' || windWarning.level === 'orange') return { emoji: '💨', label: 'Windy', color: '#3b82f6' };
@@ -203,28 +205,30 @@ const getWeatherBadge = (weather, venue) => {
 // Soft fallback only: VenueMap prefers cached RPC effective_sun / effective_wind
 // when a microclimate profile exists, and only calls this for venues without one.
 const getMarkerWeatherColor = (weather, venue) => {
-    if (!weather) return 'sunny';
+    if (!weather) return 'default';
     const condition = (weather.weather?.[0]?.main || '').toLowerCase();
     const windWarning = getWindWarning(weather.wind?.speed, venue);
     if (windWarning.level === 'red' || windWarning.level === 'orange') return 'windy';
-    if (condition.includes('rain') || condition.includes('drizzle')) return 'cloudy';
+    if (condition.includes('rain') || condition.includes('drizzle')) return 'rain';
     if (condition.includes('cloud')) return 'cloudy';
-    return 'sunny';
+    return condition === 'clear' ? 'sunny' : 'default';
 };
 
 // ── VenueListCard ──────────────────────────────────────────────────────
-// The café row's unlabeled mini sun graph. Its own component so only café
-// rows re-render when the shared minute clock moves the Now marker.
-const CafeRowSunGraph = memo(function CafeRowSunGraph({ sun }) {
+// The row's small sun and wind graph: the venue card's own graph and day model.
+// Its own component so a row's Now marker moves with the shared minute clock
+// without re-rendering the row. Decoration: the row's button says the same in words.
+const RowDayGraph = memo(function RowDayGraph({ sun, ribbon }) {
     const now = useMinuteNow();
     return (
-        <div className="ss-vlc-sun-graph">
-            <SunWindowsGraph variant="mini" {...sun} {...rowSunAxis(sun)} now={now} />
+        <div className="ss-vlc-day-graph" data-row-outside aria-hidden="true">
+            <SunWindowsGraph variant="mini" {...sun} now={sun.now ?? now} ribbon={ribbon} />
         </div>
     );
 });
 
-const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMoment, compared, onCompare, compareFull, activeFilters, momentKeys, isHighlighted = false, onVenueHover, horizon = null, isNight = false, isRain = false, rainKind = null, liveNote = null, comfort = null }) => {
+const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMoment, compared, onCompare, compareFull, activeFilters, momentKeys, isHighlighted = false, onVenueHover, horizon = null, isNight = false, isRain = false, rainKind = null, live = null, comfort = null }) => {
+    const liveNote = liveAreaNote(live);
     // Read from context: the list never passed this prop, so venues without a
     // microclimate profile showed no badge.
     const { calculateSunScore, unavailable: weatherUnavailableFlag, error: weatherError } = useWeather();
@@ -264,22 +268,29 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
         timeZone: venue.timeZone ?? venue.timezone ?? undefined,
     });
     const cafeSun = Boolean(cafeHorizon) && rowSun !== ROW_SUN_FAILED;
-    // The venue card's "Today outside" strip in miniature: the day's sun over
-    // its wind, from the same model (utils/outsideToday.js). Cafés with a
-    // horizon keep their own sun graph, and stays have sides, not one answer.
+    // The venue card's day in miniature: the same sun graph over the same wind,
+    // from the same model (utils/dayGraph.js). Stays have sides, not one answer.
     const rowTimeZone = venue.timeZone ?? venue.timezone ?? DEFAULT_TIME_ZONE;
-    const rowWind = useMemo(() => {
-        if (cafeHorizon || isStayVenue(venue) || !liveWeather) return null;
+    const rowDay = useMemo(() => {
+        const cafeDay = cafeSun ? rowSun?.sun ?? null : null;
+        // A café still loading its building windows waits, rather than flash an open-sky day.
+        if (isStayVenue(venue) || (cafeSun && !cafeDay)) return null;
+        const fallback = cafeDay ? { sun: { ...cafeDay, ...rowSunAxis(cafeDay) }, ribbon: null } : null;
+        if (!liveWeather) return fallback;
         let dayKey = null;
-        try { dayKey = venueLocalDate(new Date(), rowTimeZone); } catch { return null; }
-        return venueDayWind({ weather: liveWeather, venue, microclimate: microEntry, dayKey, timeZone: rowTimeZone });
-    }, [cafeHorizon, venue, liveWeather, microEntry, rowTimeZone]);
-    const outsideStrip = useMemo(() => (rowWind ? miniStrip(outsideToday({
-        forecast: sunForecast,
-        shade: shadeByHour({ curve: microEntry?.sun_hour_fraction ?? null, timeZone: rowTimeZone }),
-        windRows: rowWind.rows,
-        selectedMinutes: todMinutes,
-    })) : null), [rowWind, sunForecast, microEntry, rowTimeZone, todMinutes]);
+        try { dayKey = venueLocalDate(new Date(), rowTimeZone); } catch { return fallback; }
+        const wind = venueDayWind({ weather: liveWeather, venue, microclimate: microEntry, dayKey, timeZone: rowTimeZone });
+        const windows = cafeDay?.windows ?? null;
+        const model = outsideToday({
+            forecast: sunForecast,
+            shade: shadeByHour({ windows, curve: microEntry?.sun_hour_fraction ?? null, timeZone: rowTimeZone }),
+            windRows: wind?.rows ?? [],
+            selectedMinutes: todMinutes,
+        });
+        const sun = dayModelSun(model, { dayKey, timeZone: rowTimeZone, windows, forecast: sunForecast });
+        // For now, the graph's own minute clock places the marker.
+        return sun ? { sun: { ...sun, now: model.isNow ? null : sun.now }, ribbon: windRibbon(model) } : fallback;
+    }, [venue, cafeSun, rowSun, liveWeather, microEntry, rowTimeZone, sunForecast, todMinutes]);
     // The hour's sun in words, from the card's own day model and inputs (utils/sunCondition.js):
     // guests never see the 0–100 reading. It follows the time control, and the Night
     // and Rain badges, which read the city forecast at that time.
@@ -382,10 +393,12 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                         <span className="ss-vlc-name">{venue.venueName}</span>
                         {subtitle ? <>{' '}<span className="ss-vlc-sub">{subtitle}</span></> : null}
                         {!stayRow && sunLine && <>{' '}<span className="ss-vlc-sun-line" title={sunLine}>{sunLine}</span></>}
-                        {liveNote && <>{' '}<span className="ss-vlc-moment"><ClayIcon name="fireplace" size={18} /><span>{liveNote}</span></span></>}
+                        {liveNote && <>{' '}<span className="ss-vlc-moment ss-vlc-moment--live">
+                            <span className="ss-vlc-moment-art">{liveRowFeatures(live).map(item => <FeatureMedallion key={item.feature} on feature={item.feature} icon={item.icon} size={46} />)}</span>
+                            <span>{liveNote}</span></span></>}
                         {/* Wet, cold or windy: the declared fact that put this venue near the top. */}
-                        {comfort && <>{' '}<span className="ss-vlc-moment"><ClayIcon name={comfort.icon} size={18} /><span>{comfort.text}</span></span></>}
-                        {momentMatch && <>{' '}<span className="ss-vlc-moment"><ClayIcon name={momentMatch.icon} size={18} /><span>{momentMatch.text}</span></span></>}
+                        {comfort && <>{' '}<span className="ss-vlc-moment"><FeatureMedallion icon={comfort.icon} size={40} /><span>{comfort.text}</span></span></>}
+                        {momentMatch && <>{' '}<span className="ss-vlc-moment"><FeatureMedallion icon={momentMatch.icon} size={40} /><span>{momentMatch.text}</span></span></>}
                     </span>
                 </button>
                 {/* The badge repeats what the button's name says, so it is hidden from
@@ -406,14 +419,13 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                     ) : null}
                 </div>
             </div>
-            {!cafeSun && !stayRow ? <OutsideMiniStrip strip={outsideStrip} /> : null}
-            {cafeSun && (
-                <div className="ss-vlc-sun" data-row-sun={rowSun ? 'ready' : 'pending'} aria-hidden="true">
+            {!stayRow && (rowDay || cafeSun) ? (
+                <div className="ss-vlc-sun" data-row-sun={rowDay ? 'ready' : 'pending'} aria-hidden="true">
                     {/* Labelled potential, kept apart from the forecast line above; the button's name says it too. */}
-                    <p className="ss-vlc-clear-day">{clearDayLine ?? '\u00a0'}</p>
-                    {rowSun ? <CafeRowSunGraph sun={rowSun.sun} /> : <span className="ss-vlc-sun-graph ss-vlc-sun-graph--pending" />}
+                    {cafeSun && <p className="ss-vlc-clear-day">{clearDayLine ?? '\u00a0'}</p>}
+                    {rowDay ? <RowDayGraph {...rowDay} /> : <span className="ss-vlc-sun-graph--pending" />}
                 </div>
-            )}
+            ) : null}
             {/* The button's name already says the sun moment, so this line is for eyes only. */}
             {stayRow && <div className="ss-stay-badge-row" aria-hidden="true"><p className={`ss-stay-badge ${venue.minutes ? '' : 'ss-stay-badge--empty'}`} title={stayMomentBadge(venue, stayMoment)}>{stayMomentBadge(venue, stayMoment).replace(' · Estimated', '')}</p>{isEstimatedRoom(venue.bestRoom) && <span>Estimated</span>}</div>}
         </div>
@@ -507,7 +519,7 @@ const LiveVenueList = memo(function LiveVenueList({
                         isNight={isNight}
                         isRain={isRain}
                         rainKind={rainKind}
-                        liveNote={liveWarmthNote(liveVenueFeatures?.[venue.id])}
+                        live={liveVenueFeatures?.[venue.id] ?? null}
                         comfort={rowComfortReason(venue, comfortKind, liveWarmth(liveVenueFeatures?.[venue.id]))}
                     />
                 )}
@@ -653,7 +665,7 @@ const AppContent = () => {
             return { ok: false, error };
         }
     }, [refetch]);
-    const { liveVenueFeatures, updateLiveVenueFeature } = useVenueFeatures();
+    const { liveVenueFeatures, updateLiveVenueFeature, published, refreshReports } = useVenueFeatures();
     const { setFallbackBbox } = useMicroclimateActions();
 
     // Seed the microclimate fetch with the whole map area, so the list has
@@ -702,6 +714,7 @@ const AppContent = () => {
     // 'sunny-mode' replaces the old activeFilter === 'Sunny'
     // All other tag IDs (from FILTER_CATEGORIES) are also held here.
     const [activeFilters, setActiveFilters]           = useState([]);
+    const [autoWeather, setAutoWeather] = useState(true);
     const stayRooms = useStayRooms(loader, venues, activeFilters);
     const cardDetails = useVenueDetails(loader, selectedVenue);
     const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
@@ -789,8 +802,7 @@ const AppContent = () => {
         const minTemp = weather.daily?.temperature_2m_min?.[0];
         const precipitation = weather.precipitation;
         if (minTemp == null || precipitation == null) return false;
-        const windSpeedKmh = (weather.wind?.speed ?? 0) * 3.6;
-        return minTemp < 8 || precipitation > 0.5 || windSpeedKmh > 15;
+        return minTemp < 8 || precipitation > 0.5 || weather.windKmh > 15;
     }, [weather]);
 
     // Derived booleans from the unified array — used by VenueMap & filteredVenues
@@ -804,6 +816,7 @@ const AppContent = () => {
     // The weather layer on the map: 'rain', 'wind' or null. Shared by the header and the map's layers menu.
     const [weatherLayer, setWeatherLayer] = useState(null);
     const [weatherLayerStatus, setWeatherLayerStatus] = useState('loading');
+    const [weatherLayerTime, setWeatherLayerTime] = useState(null);
     const [homeModeChoice, setHomeModeChoice] = useState(() => {
         try { return sessionStorage.getItem('ss-home-sheet-mode'); } catch { return null; }
     });
@@ -831,23 +844,17 @@ const AppContent = () => {
     };
     // The list's time for the sky. The slider stops at 8 pm, so on Now this is the real clock.
     const listSkyMinutes = skyMinutes(listTodMinutes, melbourneMinutesNow(new Date(homeNow)));
-    const sunnyForecastKind = useMemo(() => {
-        if (!sunnyFilterActive) return null;
-        // The same CBD forecast as the list's rain badges, current reading included.
-        return forecastKindAt(venueSunForecast({ venue: MELBOURNE_CBD, weather }), listSkyMinutes);
-    }, [sunnyFilterActive, weather, listSkyMinutes]);
+    const liveWeather = weatherUnavailable || weatherError || weather?.unavailable || weather?.source === 'demo'
+        ? null : weather;
+    const listForecast = useMemo(() => venueSunForecast({ venue: MELBOURNE_CBD, weather: liveWeather }),
+        [liveWeather, homeNow]);
+    const sunnyForecastKind = forecastKindAt(listForecast, listSkyMinutes);
     // Sun down at the list's time (Melbourne CBD sunrise and sunset), shared by
     // the sheet line, list badges and map pins so they always agree. Sunrise and
     // sunset come from the sun's position, so this works without live weather.
-    const cityNight = useMemo(() => isNightAt(
-        venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }),
-        listSkyMinutes,
-    ), [weather, listSkyMinutes]);
+    const cityNight = isNightAt(listForecast, listSkyMinutes);
     // Rain at the list's time, in the sky-now verdict's words ('raining' | 'likely' | null).
-    const cityRainAt = useMemo(() => {
-        if (!weather || weather.source === 'demo' || weather.unavailable || weather.error) return null;
-        return rainAt(venueSunForecast({ venue: { lat: -37.8136, lng: 144.9631, timeZone: DEFAULT_TIME_ZONE }, weather }), listSkyMinutes);
-    }, [weather, listSkyMinutes]);
+    const cityRainAt = liveWeather ? rainAt(listForecast, listSkyMinutes) : null;
     const cityRain = cityRainAt != null;
 
     // Sun-moment chips (and Sunny's chat): which venues get sun today in
@@ -856,8 +863,6 @@ const AppContent = () => {
     const sunHorizons = useSunHorizons(venues);
     const serverSkyline = useServerSkylinePilot();
     const venuesById = useMemo(() => Object.fromEntries(venues.map(venue => [venue.id, venue])), [venues]);
-    const liveWeather = weatherUnavailable || weatherError || weather?.unavailable || weather?.source === 'demo'
-        ? null : weather;
     const microById = useMemo(() => withServerSkylinePilot(rawMicroById, serverSkyline, new Date(homeNow),
         { weather: liveWeather, venuesById }), [rawMicroById, serverSkyline, homeNow, liveWeather, venuesById]);
     const wantedSunMoments = useMemo(() => activeSunMoments(activeFilters), [activeFilters]);
@@ -899,7 +904,9 @@ const AppContent = () => {
         const typeFilters = filters.filter(f => f.startsWith('all-') && !isFoodTypeFilter(f));
         const foodFilters = filters.filter(isFoodTypeFilter);
         const intentFilters = filters.filter(f => f.startsWith('sun-'));
+        const liveFilters = filters.filter(isLiveFilter);
         const tagFilters = filters.filter(f =>
+            !isLiveFilter(f) &&
             !f.startsWith('all-') &&
             !f.startsWith('sun-') &&
             f !== FILTER_COZY &&
@@ -909,6 +916,7 @@ const AppContent = () => {
         return stayRooms.rows.filter(venue => {
             if (!matchesPropertyTypeFilters(venue, typeFilters)) return false;
             if (!matchesFoodTypeFilters(venue, foodFilters)) return false;
+            if (!matchesLiveFilters(liveVenueFeatures[venue.id], liveFilters)) return false;
 
             if (intentFilters.length > 0 && !venue.roomStatus) {
                 const rooms = venue.roomTypes || [];
@@ -927,7 +935,7 @@ const AppContent = () => {
 
             if (cozyFilterActive) {
                 const liveState = liveVenueFeatures[venue.id] || EMPTY_LIVE_FEATURES;
-                const hasLiveCozy = liveState.fireplaceOn || liveState.heatersOn || liveState.roofClosed;
+                const hasLiveCozy = liveState.fireplaceOn || liveState.heatersOn || liveState.activeKinds?.includes('shelter');
                 const hasStaticCozy =
                     (venue.shielding?.rainCover ?? 0) > 80 ||
                     venue.tags?.some(t => ['cozy', 'covered', 'indoor'].includes(String(t).toLowerCase())) ||
@@ -1002,17 +1010,17 @@ const AppContent = () => {
     // sun order within each tier. Fine weather, Stays and an explicit Sunny
     // filter keep the pure sun order.
     // The sky now (skyNow.js): the same rain verdict the header, list rows and cards word.
-    const citySky = useMemo(() => citySkyNow(weather, { now: new Date(homeNow) }), [weather, homeNow]);
-    const homeCondition = useMemo(() => homeConditions(weather, { sky: citySky }), [weather, citySky]);
-    const listCondition = staysActive || sunnyFilterActive ? null : homeCondition;
+    const citySky = useMemo(() => citySkyNow(liveWeather, { now: new Date(homeNow) }), [liveWeather, homeNow]);
+    const homeCondition = useMemo(() => homeConditions(liveWeather, { sky: citySky }), [liveWeather, citySky]);
+    const listCondition = !autoWeather || staysActive || sunnyFilterActive ? null : homeCondition;
     const sortedVenues = useMemo(
         () => staysActive ? includeNonStayResults(listVenues, rankedStays) : rankForConditions(sortVenuesBySunstayScore(listVenues, (venue) => venueDisplayScore(venue, {
             byId: microById,
             todMinutes: listTodMinutes,
             calculateSunScore,
             now: new Date(scoreNow),
-        })), listCondition),
-        [staysActive, rankedStays, listVenues, calculateSunScore, previewMinutes, microById, listTodMinutes, listCondition, scoreNow]
+        })), listCondition, liveVenueFeatures),
+        [staysActive, rankedStays, listVenues, calculateSunScore, previewMinutes, microById, listTodMinutes, listCondition, scoreNow, liveVenueFeatures]
     );
     const resultIdentity = useMemo(() => venueResultIdentity(sortedVenues), [sortedVenues]);
     const [visibleVenueCount, setVisibleVenueCount] = useState(INITIAL_VISIBLE_VENUES);
@@ -1031,8 +1039,8 @@ const AppContent = () => {
     }, []);
 
     const filteredVenueIds = useMemo(
-        () => filteredVenues.map(venue => venue.id),
-        [filteredVenues]
+        () => listVenues.map(venue => venue.id),
+        [listVenues]
     );
 
     // --- DEV DIAGNOSTICS ---
@@ -1078,8 +1086,9 @@ const AppContent = () => {
     // A wet, cold or windy day says so (with the count of declared comfy
     // venues) instead of "0 in full sun". The clause and its icon are picked
     // together, so rain or night never sits beside a sun.
-    const comfortSort = useMemo(() => comfortSortLabel(listVenues, listCondition), [listVenues, listCondition]);
-    const homeClause = useMemo(() => homeSheetClause({ venues: listVenues, condition: listCondition, summary: homeSummary, night: cityNight, rain: citySky?.rain ?? null }), [listVenues, listCondition, homeSummary, cityNight, citySky]);
+    const comfortSort = useMemo(() => comfortSortLabel(listVenues, listCondition, liveVenueFeatures), [listVenues, listCondition, liveVenueFeatures]);
+    const canClear = activeFilters.length > 0 || Boolean(searchQuery.trim() || areaBounds || comfortSort);
+    const homeClause = useMemo(() => homeSheetClause({ venues: listVenues, condition: listCondition, summary: homeSummary, night: cityNight, rain: citySky?.rain ?? null, features: liveVenueFeatures }), [listVenues, listCondition, homeSummary, cityNight, citySky, liveVenueFeatures]);
     const peekDragged = useRef(false);
     const showAllChip = (className) => (
         <button
@@ -1242,10 +1251,12 @@ const AppContent = () => {
     }, []);
 
     const handleClearFilters = useCallback(() => {
+        // A manual filter can mask the automatic sort. Don't revive it on clear.
+        if (['wet', 'windy', 'cold', 'grey'].includes(homeCondition)) setAutoWeather(false);
         setActiveFilters([]);
         setSearchQuery('');
         setAreaBounds(null);
-    }, []);
+    }, [homeCondition]);
 
     const handleExperienceSelect = (id) => {
         const next = selectExperience(activeFilters, id);
@@ -1410,7 +1421,9 @@ const AppContent = () => {
     // not while a venue is merely selected on the map.
     const venueCardOpen = Boolean(selectedVenue) && !venueCardLowered;
     const sheetExpanded = mobileSheetState === 'expanded' && !venueCardOpen;
-    const weatherKey = weatherLayerKey({ layer: weatherLayer, status: weatherLayerStatus, weather, zoom: eventCamera?.zoom });
+    const weatherKey = weatherLayerKey({
+        layer: weatherLayer, status: weatherLayerStatus, time: weatherLayerTime, weather, zoom: eventCamera?.zoom, night: homeMode === 'after-dark', now: new Date(homeNow),
+    });
     useEffect(() => {
         if (!selectedVenue) setVenueSheetDragging(false);
     }, [selectedVenue]);
@@ -1540,7 +1553,7 @@ const AppContent = () => {
                                 {!isRefreshing && refreshFailureVisible(refreshStatus) ? (
                                     <span className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</span>
                                 ) : null}
-                                {(activeFilters.length > 0 || searchQuery.trim()) && (
+                                {canClear && (
                                     <button onClick={handleClearFilters} className="ss-sidebar-clear">Clear all</button>
                                 )}
                             </span>
@@ -1610,6 +1623,8 @@ const AppContent = () => {
                                         filterKey={mapFilterKey}
                                         liveVenueFeatures={liveVenueFeatures}
                                         weatherColorFn={getMarkerWeatherColor}
+                                        skyKind={sunnyForecastKind}
+                                        rainKind={cityRainAt}
                                         cozyWeatherActive={cozyWeatherActive}
                                         cozyFilterActive={cozyFilterActive}
                                         isNight={cityNight}
@@ -1623,6 +1638,7 @@ const AppContent = () => {
                                         weatherLayerCovered={homeMapCovered({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded,
                                             filtersOpen: mobileFilterOpen, reportOpen: reportId !== null, isMobile })}
                                         onWeatherLayerStatus={setWeatherLayerStatus}
+                                        onWeatherLayerTime={setWeatherLayerTime}
                                     />
                                 </Suspense>
                             </MapErrorBoundary>
@@ -1721,6 +1737,8 @@ const AppContent = () => {
                                     venue={cardDetails.venue}
                                     liveVenueFeatures={liveVenueFeatures}
                                     setLiveVenueFeatures={updateLiveVenueFeature}
+                                    published={published}
+                                    refreshReports={refreshReports}
                                     onClose={handleOwnerDashboardClose}
                                     onVenueUpdate={handleSelectedVenueUpdate}
                                 />
@@ -1735,11 +1753,16 @@ const AppContent = () => {
                             activeFilters={activeFilters}
                             onToggleFilter={handleFilterToggle}
                             onClearAll={handleClearFilters}
+                            canClear={canClear}
+                            autoWeather={autoWeather}
+                            onAutoWeather={setAutoWeather}
+                            showReports={Object.keys(liveVenueFeatures).length > 0 || activeFilters.some(isLiveFilter)}
+                            published={published}
                             customFilters={customFilters}
                             newCustomFilter={newFilter}
                             setNewCustomFilter={setNewFilter}
                             onAddCustomFilter={addCustomFilter}
-                            resultCount={filteredVenues.length}
+                            resultCount={matchingCount}
                         />
                     </Suspense>
                 </main>
@@ -1809,7 +1832,7 @@ const AppContent = () => {
                                     {!staysActive && <span className="ss-explore-sort">{comfortSort ? <><ClayIcon name="indoor-warmth" size={22} />{comfortSort}</> : <><ClayIcon name="sun" size={22} />Sunniest first</>}</span>}
                                     {experienceFinder}
                                     <QuickFilterChips activeFilters={activeFilters} onToggle={handleFilterToggle} onClear={handleClearFilters}
-                                        showClear={activeFilters.length > 0 || Boolean(searchQuery.trim())} />
+                                        showClear={canClear} />
                                 </div>
                                 {stayPicker}
                                     <MascotPullRefresh

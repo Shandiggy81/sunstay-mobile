@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, Printer, Share2, ChevronDown } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
 import BuildingSunPlan from './BuildingSunPlan.jsx';
+import { FacingDial, SunRatingPill } from './OutdoorSun.jsx';
 import { DEFAULT_TIME_ZONE, formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
 import { buildStaySunReport } from '../utils/stayRoomTypes.js';
 import { reportBuildingSunDay } from '../utils/buildingSunPlan.js';
@@ -11,7 +12,9 @@ import { bestSideRows, sideRows, sidesSubtitle, defaultOpenSideId, sunniestMonth
 import { formatHours, yearSunChart } from '../utils/yearSunChart.js';
 import { useWeather } from '../context/WeatherContext.jsx';
 import { hasCentralMelbourneOutlook, MELBOURNE_CLIMATE_URL, stayDateWeather, stayForecastText, typicalMonthLabel } from '../utils/stayDateWeather.js';
+import { SUN_RATING_MEANING } from '../utils/outdoorSun.js';
 import { weatherClayIcon } from '../utils/weatherClayIcon.js';
+import './graphs/graphs.css';
 import '../styles/hotel-sun-report.css';
 
 const fullMonth = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' });
@@ -37,8 +40,8 @@ function YearSunChart({ monthly, year, sharedMax, showCurrentMonth }) {
         <svg viewBox={`0 0 ${chart.width} ${chart.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--color-amber-200)" />
-              <stop offset="1" stopColor="var(--color-accent)" />
+              <stop offset="0" stopColor="var(--ss-graph-sun-top)" />
+              <stop offset="1" stopColor="var(--ss-graph-sun-low)" />
             </linearGradient>
           </defs>
           {chart.ticks.map(tick => <line key={tick.hours} x1="0" x2={chart.width} y1={tick.y} y2={tick.y} className="ss-year-chart__grid" vectorEffect="non-scaling-stroke" />)}
@@ -76,13 +79,14 @@ function RoomReport({ room, side, selected, year, sharedMax, initiallyOpen, show
     <article className="ss-sun-report__side" aria-labelledby={titleId}>
       <button id={titleId} type="button" className="ss-sun-report__side-toggle" data-lit={selected?.lit || undefined}
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+        {Number.isFinite(room.bearing) ? <FacingDial facing={room.bearing} size={48} /> : <span />}
         <span className="ss-sun-report__side-label">
           <span id={`${titleId}-name`}>{side.name}</span>
           {side.times && <>{' '}<span className="ss-sun-report__side-times">{side.times}</span></>}
           {showEvidence && room.display && <>{' '}<span className="ss-sun-report__side-evidence">{room.display.chip ?? room.display.evidenceLabel}</span></>}
           {selected?.status && <>{' '}<span className="ss-building-sun__status">{selected.status}</span></>}
         </span>{' '}
-        <span className="ss-sun-report__side-duration">{side.durationText}</span>
+        <span className="ss-sun-report__side-duration">{side.durationText}{' '}<SunRatingPill minutes={room.totalMinutes} /></span>
         <ChevronDown size={18} aria-hidden="true" />
       </button>
       <div id={panelId} className="ss-sun-report__side-panel" hidden={!open}>
@@ -334,6 +338,7 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
                   room={report.rooms[index]} year={report.year} sharedMax={sharedMax} initiallyOpen={side.id === firstOpenSide}
                   showEvidence={evidence === null} showCurrentMonth={isToday} />)}
               </BuildingSunPlan>
+              <p className="ss-building-sun__note">{SUN_RATING_MEANING}</p>
             </section> : <p className="ss-sun-report__notice">Sun by side of the building is not available for this hotel yet.</p>}
             <footer className="ss-sun-report__footer">Estimates from the sun&apos;s path and nearby buildings, not a weather forecast. Cloud, curtains and unrecorded obstructions can change the sun you get. &ldquo;Only&rdquo; and &ldquo;Some sun&rdquo; mean direct sun for less than half of that time of day. The year uses the 15th of each month in {report.year}; summer and winter use 15 January and 15 July in the hotel&apos;s local time.</footer>
           </>}

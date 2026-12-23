@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { PIN_TOUCH_PX, SUN_PIN_TIERS, clusterSize, pinAccessibleName, pinHitHeight, sunPinView, sunTier } from './sunPin.js';
+import { PIN_TOUCH_PX, SUN_PIN_TIERS, clusterSize, pinAccessibleName, pinHitHeight, pinInSun, pinStand, sunPinView, sunTier } from './sunPin.js';
+
+const SUN = { key: 'sun', icon: 'sun', label: null };
+const UMBRELLAS = { key: 'umbrellas', icon: 'umbrella', label: 'Umbrellas up' };
+const FIRE = { key: 'fireplace', icon: 'fireplace', label: 'Fireplace lit' };
 
 describe('sunTier', () => {
     it('buckets the sun score', () => {
@@ -15,13 +19,14 @@ describe('sunPinView', () => {
             for (const pinKey of ['default', 'heater', 'cozy', 'rain', 'cold', 'windy']) {
                 for (const selected of [false, true]) {
                     const view = sunPinView({ score, pinKey, selected, highlighted: true, nightMode: true });
-                    assert.doesNotMatch(view.scoreText, /\d/);
+                    assert.doesNotMatch(JSON.stringify([view.marker, view.label, view.live]), /\d/);
                     assert.equal(view.label, 'After dark');
                 }
             }
         }
-        assert.equal(sunPinView({ score: 50, nightMode: true }).scoreText, '🌙');
-        assert.equal(sunPinView({ score: 50, pinKey: 'heater', nightMode: true }).scoreText, '🔥');
+        assert.equal(sunPinView({ score: 50, nightMode: true }).marker, 'night');
+        const lit = sunPinView({ score: 50, pinKey: 'heater', nightMode: true, features: [FIRE] });
+        assert.deepEqual([lit.features[0].key, lit.marker], ['fireplace', null], 'a lit fire leads the pin at night, with no moon over it');
     });
 
     it('explicit Sun mode is identical to existing behavior, including natural night and selection', () => {
@@ -35,7 +40,7 @@ describe('sunPinView', () => {
         const v = sunPinView({ score: 91.6, emoji: '🍺' });
         assert.equal(v.tier, 'full');
         assert.equal(v.icon, '🍺');
-        assert.equal(v.scoreText, '');
+        assert.equal(v.marker, null);
         assert.equal(v.bg, SUN_PIN_TIERS.full.bg);
         assert.equal(v.label, 'In the sun');
     });
@@ -44,31 +49,57 @@ describe('sunPinView', () => {
         const words = { full: 'In the sun', part: 'Part sun', low: 'Little direct sun' };
         for (const score of [0, 12, 49, 50, 64, 74, 75, 88, 100]) {
             const view = sunPinView({ score, emoji: '🍷' });
-            assert.equal(view.scoreText, '');
+            assert.equal(view.marker, null);
             assert.equal(view.label, words[sunTier(score)]);
             assert.doesNotMatch(view.label, /\d|score/i);
         }
     });
 
-    it('shows a condition marker instead of the number for both idle and selected pins', () => {
-        for (const [pinKey, glyph] of [['heater', '🔥'], ['cozy', '🛋️'], ['rain', '🌧'], ['cold', '🥶'], ['windy', '💨']]) {
+    it('shows the weather as a small clay marker on plain pins, idle and selected', () => {
+        for (const [pinKey, marker] of [['cozy', 'indoor-warmth'], ['rain', 'rain'], ['cold', 'cold-face'], ['windy', 'windsock'], ['heater', null]]) {
             for (const selected of [false, true]) {
-                const view = sunPinView({ pinKey, score: 88, selected });
-                assert.equal(view.scoreText, glyph);
-                assert.equal(view.label, 'In the sun');
-                assert.equal(view.tier, selected ? 'selected' : 'full');
+                const view = sunPinView({ pinKey, score: 38, selected });
+                assert.equal(view.marker, marker);
+                assert.equal(view.label, 'Little direct sun');
+                assert.equal(view.tier, selected ? 'selected' : 'low');
             }
         }
     });
 
-    it('keeps the selected pin white with no number across score tiers', () => {
+    it('leads with the reasons to go: two side by side, the rest counted', () => {
+        const both = sunPinView({ score: 90, features: [SUN, UMBRELLAS] });
+        assert.deepEqual([both.features.map(f => f.key), both.more, both.marker], [['sun', 'umbrellas'], 0, null]);
+        assert.equal(both.label, 'In the sun');
+        const three = sunPinView({ score: 90, features: [FIRE, SUN, UMBRELLAS] });
+        assert.deepEqual([three.features.map(f => f.key), three.more], [['fireplace', 'sun'], 1]);
+    });
+
+    it('never goes gold or says sun under rain or cloud, selected or not', () => {
+        for (const [sky, label] of [[{ rainKind: 'raining' }, 'Raining'], [{ skyKind: 'rain', rainKind: 'likely' }, 'Rain likely'], [{ skyKind: 'cloud' }, 'Cloudy']]) {
+            for (const selected of [false, true]) {
+                const view = sunPinView({ score: 90, selected, ...sky });
+                assert.equal(view.label, label);
+                assert.notEqual(view.bg, SUN_PIN_TIERS.full.bg);
+            }
+            assert.equal(pinInSun({ score: 90, ...sky }), false, label);
+        }
+        assert.equal(sunPinView({ score: 90, skyKind: 'sun' }).label, 'In the sun');
+    });
+
+    it('a selected pin keeps saying why to go, and adds a ring', () => {
+        const view = sunPinView({ score: 90, selected: true, features: [SUN] });
+        assert.deepEqual([view.features.length, view.ring, view.bg], [1, true, SUN_PIN_TIERS.full.bg]);
+        assert.equal(view.tier, 'selected');
+    });
+
+    it('keeps a selected plain pin white with no number across score tiers', () => {
         const v = sunPinView({ score: 88, emoji: '☕', selected: true });
         assert.equal(v.tier, 'selected');
         assert.equal(v.bg, '#ffffff');
         assert.equal(v.text, '#0f172a');
-        assert.equal(v.scoreText, '');
+        assert.equal(v.marker, null);
         assert.equal(v.label, 'In the sun');
-        assert.equal(sunPinView({ score: 30, selected: true }).scoreText, '');
+        assert.equal(sunPinView({ score: 30, selected: true }).marker, null);
         assert.equal(sunPinView({ score: 30, selected: true }).label, 'Little direct sun', 'the label keeps the sun level when selected');
     });
 
@@ -97,13 +128,13 @@ describe('sunPinView', () => {
     it('falls back to a pin icon and no number when data is missing', () => {
         const v = sunPinView({ score: null, emoji: '  ' });
         assert.equal(v.icon, '📍');
-        assert.equal(v.scoreText, '');
+        assert.equal(v.marker, null);
         assert.equal(v.tier, 'unknown');
         assert.equal(v.label, 'Forecast unavailable');
         for (const score of [undefined, null, NaN, Infinity]) {
             for (const selected of [false, true]) {
                 const unknown = sunPinView({ pinKey: 'windy', score, selected });
-                assert.equal(unknown.scoreText, '');
+                assert.equal(unknown.marker, null, 'no reading, no claim');
                 assert.equal(unknown.label, 'Forecast unavailable');
             }
         }
@@ -126,7 +157,7 @@ describe('clusterSize', () => {
     });
 
     it('rings selected and highlighted pins and stacks highlighted above selected', () => {
-        const idle = sunPinView({ score: 88 });
+        const idle = sunPinView({ score: 88, features: [SUN] });
         const selected = sunPinView({ score: 88, selected: true });
         const highlighted = sunPinView({ score: 30, highlighted: true });
         const both = sunPinView({ score: 88, selected: true, highlighted: true });
@@ -139,12 +170,30 @@ describe('clusterSize', () => {
 
     it('shows a moon after dark, says After dark without a number, and keeps conditions on top', () => {
         const night = sunPinView({ score: 0, night: true });
-        assert.equal(night.scoreText, '🌙');
+        assert.equal(night.marker, 'night');
         assert.equal(night.label, 'After dark');
         assert.equal(sunPinView({ score: null, night: true }).label, 'Forecast unavailable', 'no score, no claim');
-        assert.equal(sunPinView({ score: 0 }).scoreText, '', 'daytime shows the icon alone');
-        assert.equal(sunPinView({ pinKey: 'heater', score: 0, night: true }).scoreText, '🔥', 'heaters still show at night');
-        assert.equal(sunPinView({ score: null, night: true }).scoreText, '', 'no score, no claim');
+        assert.equal(sunPinView({ score: 0 }).marker, null, 'daytime shows the icon alone');
+        assert.equal(sunPinView({ score: null, night: true }).marker, null, 'no score, no claim');
+    });
+});
+
+describe('pinInSun', () => {
+    it('needs a full-sun reading by day, and never while it rains', () => {
+        assert.equal(pinInSun({ score: 80 }), true);
+        assert.equal(pinInSun({ score: 80, pinKey: 'sunshine' }), true);
+        for (const input of [{ score: 74 }, { score: null }, { score: 90, night: true }, { score: 90, nightMode: true }, { score: 90, pinKey: 'rain' }, {}]) {
+            assert.equal(pinInSun(input), false, JSON.stringify(input));
+        }
+    });
+});
+
+describe('pinStand', () => {
+    it('undoes the flattening of a tilted map, up to a limit', () => {
+        assert.equal(pinStand(0), 1);
+        for (const pitch of [20, 45, 55]) assert.ok(Math.abs(pinStand(pitch) * Math.cos(pitch * Math.PI / 180) - 1) < 0.002, `${pitch}°`);
+        assert.equal(pinStand(80), 1.8);
+        for (const bad of [undefined, NaN, -10]) assert.equal(pinStand(bad), 1);
     });
 });
 
@@ -176,6 +225,12 @@ describe('pinAccessibleName', () => {
     it('keeps the sun-moment badge between the venue and the label, as before', () => {
         assert.equal(pinAccessibleName({ venueName: 'Arbory Afloat', momentBadge: { label: 'Sunset sun' }, label: 'In the sun' }),
             'Arbory Afloat, Sunset sun, In the sun');
+    });
+
+    it('names what is switched on last', () => {
+        const view = sunPinView({ score: 90, features: [SUN, UMBRELLAS] });
+        assert.equal(pinAccessibleName({ venueName: 'Wonderland Bar', ...view, liveNote: 'Umbrellas up · Courtyard · preview' }),
+            'Wonderland Bar, In the sun, Umbrellas up · Courtyard · preview');
     });
 
     it('falls back to the sun label when the venue has no name', () => {

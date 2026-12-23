@@ -32,9 +32,6 @@
 .ss-book-preview__card-action small { display: block; }
 .ss-book-preview__primary { background: #111827; color: #fff; border-color: #111827; }
 .ss-book-preview__booking { scroll-margin-top: 12px; padding: 16px; margin-bottom: 18px; border: 1px solid #c28a29; border-radius: var(--radius-card); background: #fff9e9; }
-.ss-book-preview__booking dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
-.ss-book-preview__booking dt { font-weight: 800; }
-.ss-book-preview__booking dd { margin: 0; }
 .ss-book-preview__booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 @media(max-width:620px) { .ss-book-preview__grid { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:365px) { .ss-book-preview__tabs button { flex-direction: column; } }
@@ -50,15 +47,9 @@
 .ss-book-preview__inputs strong { color: var(--color-ink); }
 .ss-book-preview__inputs ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
 .ss-book-preview__seats { margin: 8px 0 0; padding: 0; list-style: none; }
-.ss-book-preview__seats > li { padding: 10px 0; border-top: 1px solid var(--color-warm-rule); }
-.ss-book-preview__seat-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
-.ss-book-preview__seat-head span { color: #475569; font-size: 13px; }
-.ss-book-preview__seat-graph { height: 40px; margin-top: 6px; overflow: hidden; border-radius: var(--radius-control); }
-.ss-book-preview__seat-axis { display: flex; justify-content: space-between; margin: 2px 0 4px; color: #475569; font-size: 12px; font-weight: 700; }
+.ss-book-preview__seats > li { padding: 14px 0; border-top: 1px solid var(--color-warm-rule); }
 .ss-book-preview__seat-sun { margin-top: 2px; font-size: 14px; }
-.ss-book-preview__exposure { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 13px; }
-.ss-book-preview__exposure > img { flex: none; margin-top: 1px; }
-.ss-book-preview__exposure small, .ss-book-preview__booking dd small { color: #475569; font-size: 12px; }
+.ss-book-preview__booking dd small { color: #475569; font-size: 12px; }
 .ss-book-preview__booking dd small { display: block; }
 @media(max-width:620px) { .ss-book-preview__compare { grid-template-columns: minmax(0,1fr); } }
 
@@ -68,7 +59,7 @@
 .ss-book-preview__weather dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px 14px; margin: 8px 0 0; }
 .ss-book-preview__weather dt { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
 .ss-book-preview__weather dt > img { flex: none; }
-.ss-book-preview__weather dd { margin: 2px 0 0 36px; font-size: 14px; }
+.ss-book-preview__weather dd { margin: 2px 0 0 48px; font-size: 14px; }
 .ss-book-preview__weather dd small { display: block; color: #475569; font-size: 12px; }
 .ss-book-preview__weather a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-gold-text); font-weight: 700; text-decoration: underline; }
 @media(max-width:720px) { .ss-book-preview__weather dl { grid-template-columns: minmax(0,1fr); } }
@@ -87,6 +78,36 @@
 .ss-book-preview__outlook { display: flex; align-items: flex-start; gap: 10px; margin: -8px 0 20px; padding: 12px 14px; border: 1px solid #e9d7af; border-radius: var(--radius-card); background: #fff8e4; }
 .ss-book-preview__outlook > img { flex: none; }
 .ss-book-preview__outlook > div { flex: 1; min-width: 0; }
+.ss-book-preview__outlook label + label { margin-top: 12px; }
 .ss-book-preview__outlook label { display: grid; gap: 4px; font-size: 14px; font-weight: 800; }
 .ss-book-preview__outlook select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid #aaa293; border-radius: var(--radius-control); background: white; color: var(--color-ink); font: inherit; }
 .ss-book-preview .ss-book-preview__outlook p { margin-top: 6px; font-size: 12px; color: #475569; }
+
+/* The rating word, on the comparison and each seat area: always beside its hours. */
+.ss-book-preview__effect { display: block; margin-top: 2px; color: var(--color-gold-text); font-size: 14px; font-weight: 700; }
+
+/* One seat area at a property. */
+.ss-book-preview__seat-head { display: flex; align-items: center; gap: 12px; }
+.ss-book-preview__seat-head > div { min-width: 0; }
+.ss-book-preview__seat-head p { color: #475569; font-size: 14px; font-weight: 600; }
+.ss-book-preview__seat-head p:first-child strong { color: var(--color-ink); font-size: 16px; font-weight: 800; }
+.ss-book-preview__seat-graph { margin-top: 10px; }
+.ss-book-preview .ss-book-preview__exposure { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.ss-book-preview__exposure li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 14px; background: #eef5fb; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.ss-book-preview__exposure img { flex: none; }
+.ss-book-preview__exposure small { color: #475569; font-size: 12px; font-weight: 600; }
+.ss-book-preview__exposure small:last-child:not(:only-child) { display: block; }
+
+/* The review: the trip as tiles, then the same sun panel the card showed. */
+.ss-book-preview__booking h3 { margin: 16px 0 10px; }
+.ss-book-preview__booking dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+.ss-book-preview__booking dl > div { min-width: 0; padding: 10px 12px; border-radius: 14px; background: #ffffff; }
+.ss-book-preview__booking dl > div[data-wide] { grid-column: 1 / -1; }
+.ss-book-preview__booking dt { display: flex; align-items: center; gap: 8px; color: #475569; font-size: 13px; font-weight: 700; }
+.ss-book-preview__booking dt > img { flex: none; }
+.ss-book-preview__booking dd { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.ss-book-preview__booking dl > div:has(> dt > img), .ss-book-preview__weather dl > div { position: relative; min-height: 60px; padding-left: 62px; }
+.ss-book-preview__booking dt > img { position: absolute; top: 10px; left: 10px; }
+.ss-book-preview__weather dt > img { position: absolute; top: 2px; left: 4px; }
+.ss-book-preview .ss-book-preview__weather dd { margin-left: 0; }
+.ss-book-preview__booking dd > strong:first-child { display: block; font-size: 18px; font-weight: 800; }

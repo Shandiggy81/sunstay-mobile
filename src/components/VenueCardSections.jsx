@@ -1,15 +1,13 @@
 import './VenueCard.css';
 import React, { useEffect, useId, useState } from 'react';
 import { PARTNER_PREVIEW_NOTE } from '../utils/partnerTools.js';
-import { AREA_UPDATE_SOURCE, UPDATE_KINDS, areaUpdateLine, areaUpdateTimes } from '../utils/areaUpdates.js';
-import { formatHappyHourRange } from '../utils/happyHour.js';
-import { X, Share2, Heart, ChevronRight, Armchair, Accessibility, Clock, CalendarDays, Camera, Store, MapPin, Utensils } from 'lucide-react';
+import { X, Share2, Heart, ChevronRight, Camera, Store } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
 import VenueIcon from './common/VenueIcon';
 import LiveSunTimeline from './LiveSunTimeline';
 import { OFFERINGS_PREVIEW } from '../utils/venueOfferings';
-import { accessSourceLine } from '../utils/venueAccess.js';
-import { PUBLIC_TOILET_CREDIT, publicToiletHours, publicToiletLine } from '../utils/publicToilets.js';
+import { accessSourceLine, venueAccessibleToilet } from '../utils/venueAccess.js';
+import { PUBLIC_TOILET_CREDIT, publicToiletHours, publicToiletKind, publicToiletLine } from '../utils/publicToilets.js';
 import { PHOTO_COMING_SOON_MESSAGE } from '../utils/demoDeadEnds';
 
 const PHOTO_NOTICE_MS = 4500;
@@ -118,25 +116,6 @@ export function TodaysSun({ forecast, sentence }) {
   );
 }
 
-// Today's evening forecast uses the card's real clock, independently of map preview time.
-export function TonightFeelSection({ view }) {
-  const headingId = useId();
-  if (!view) return null;
-  return (
-    <section aria-labelledby={headingId} data-tonight-feel className="ss-venue-summary-row">
-      <ClayIcon name="night" size={32} />
-      <div className="min-w-0">
-        <h3 id={headingId}>Tonight: {view.verdict}</h3>
-        <p>{view.detail}</p>
-        {view.warmth.length > 0 ? <p className="flex flex-wrap gap-x-3">
-          {view.warmth.map(item => <span key={item.icon} className="inline-flex items-center gap-1"><ClayIcon name={item.icon} size={22} />{item.text}</span>)}
-        </p> : null}
-        <span className="sr-only">Open-Meteo hourly forecast · Melbourne evening</span>
-      </div>
-    </section>
-  );
-}
-
 export function HourByHour({ items, forecastLabel }) {
   const headingId = useId();
   if (!items?.length) return null;
@@ -172,10 +151,10 @@ export function VenueOfferingsList({ offerings, amenities = [] }) {
   if (!offerings.length && !extra.length) return null;
   return (
     <div>
-      <ul>
+      <ul className="ss-venue-offers">
         {[...visible, ...extra].map(row => (
           <li key={row.key} className="ss-venue-fact">
-            <ClayIcon name={row.icon} size={32} />
+            <ClayIcon name={row.icon} size={44} />
             <span>{row.label}</span>
           </li>
         ))}
@@ -188,26 +167,60 @@ export function VenueOfferingsList({ offerings, amenities = [] }) {
   );
 }
 
-// Getting in and around: only stated facts; unknown says so plainly.
+const TOILET_LEAD = {
+  no: 'This venue doesn’t have an accessible toilet. The nearest listed public one:',
+  unknown: 'The nearest listed public one:',
+  yes: 'Outside the venue, if you need one:',
+};
+
+// Getting in and around: only stated facts; unknown says so plainly. The venue's
+// own toilets and public ones nearby are separate cards with their own art, and
+// only the National Public Toilet Map's accessible listings are called accessible.
 export function AccessSection({ access, publicToilet = null }) {
+  const headingId = useId();
   if (!access) return null;
   return (
-    <section aria-label="Getting in and around">
-      <h4 className="sr-only">Getting in and around</h4>
-      {access.facts.length ? <>
-        <ul>{access.facts.map(fact => <li key={fact.key} className="ss-venue-fact">
-          <Accessibility size={22} aria-hidden="true" /><span>{fact.tone === 'heads-up' ? <span className="sr-only">Heads-up: </span> : null}{fact.text}</span>
-        </li>)}</ul>
-        <p className="ss-venue-fact-source">{accessSourceLine(access)}</p>
-      </> : <div className="ss-venue-fact"><Accessibility size={22} aria-hidden="true" /><p>Steps, lifts and toilets aren't confirmed for this venue yet. Worth a quick call before you go.</p></div>}
-      {publicToilet ? <>
-        <div className="ss-venue-fact"><MapPin size={22} aria-hidden="true" /><div>
-          <p>{publicToiletLine(publicToilet)}</p>
-          {publicToiletHours(publicToilet.hours) ? <p className="ss-venue-fact-detail">{publicToiletHours(publicToilet.hours)}</p> : null}
-          <a href={publicToilet.url} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">{publicToilet.name} on the Toilet Map</a>
-        </div></div>
-        <p className="ss-venue-fact-source">{PUBLIC_TOILET_CREDIT}</p>
-      </> : null}
+    <section aria-labelledby={headingId} className="ss-access">
+      <h3 id={headingId} className={SECTION_TITLE}>Getting in and around</h3>
+      <div className="ss-access-card">
+        <h4>Inside the venue</h4>
+        {access.facts.length ? <>
+          <ul>{access.facts.map(fact => <li key={fact.key} data-tone={fact.tone}>
+            <ClayIcon name={fact.icon} size={44} /><span>{fact.tone === 'heads-up' ? <span className="sr-only">Heads-up: </span> : null}{fact.text}</span>
+          </li>)}</ul>
+          {venueAccessibleToilet(access) === 'unknown' ? <p>On-site wheelchair-accessible toilet not confirmed.</p> : null}
+          <p className="ss-venue-fact-source">{accessSourceLine(access)}</p>
+        </> : <div className="ss-access-unknown"><ClayIcon name="toilet" size={44} /><p>Steps, lifts and toilets aren't confirmed for this venue yet. Worth a quick call before you go.</p></div>}
+      </div>
+      <div className="ss-access-card ss-access-card--public">
+        <h4>Public toilets nearby</h4>
+        {publicToilet ? <div data-public-toilet={publicToilet.accessible === true ? 'accessible' : 'unverified'}>
+          <p className="ss-access-lead">{TOILET_LEAD[venueAccessibleToilet(access)]}</p>
+          <div className="ss-access-toilet">
+            <ClayIcon name={publicToilet.accessible === true ? 'public-toilet-accessible' : 'public-toilet'} size={76} />
+            <div>
+              <h5>{publicToiletKind(publicToilet)}</h5>
+              <p><strong>{publicToilet.name}</strong></p>
+              <p>{publicToiletLine(publicToilet)}</p>
+              {publicToiletHours(publicToilet.hours) ? <p>{publicToiletHours(publicToilet.hours)}</p> : null}
+            </div>
+          </div>
+          <div className="ss-access-actions">
+            <a href={publicToilet.directions} target="_blank" rel="noopener noreferrer" aria-label={`Walk there: directions to ${publicToilet.name}`} className="ss-access-go">Walk there</a>
+            <a href={publicToilet.url} target="_blank" rel="noopener noreferrer" aria-label={`Details: ${publicToilet.name} on the Toilet Map`} className="ss-access-more">Details</a>
+          </div>
+          <p className="ss-venue-fact-source">Straight-line distance. We haven’t checked the walk for steps or kerbs.</p>
+        </div> : null}
+        <div className="ss-access-toilet ss-access-toilet--all" data-public-toilet="any">
+          <ClayIcon name="public-toilet" size={56} />
+          <div>
+            <h5>All public toilets</h5>
+            <p>Not every one is wheelchair accessible.</p>
+            <a href="https://toiletmap.gov.au/" target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">Open the Toilet Map</a>
+          </div>
+        </div>
+        {publicToilet ? <p className="ss-venue-fact-source">{PUBLIC_TOILET_CREDIT}</p> : null}
+      </div>
     </section>
   );
 }
@@ -215,7 +228,7 @@ export function AccessSection({ access, publicToilet = null }) {
 export function AboutAndHours({ description, hours, websiteUrl }) {
   return <>
     {description ? <p className="ss-venue-description">{description}</p> : null}
-    <div className="ss-venue-fact"><Clock size={22} aria-hidden="true" />
+    <div className="ss-venue-fact"><ClayIcon name="clock" size={40} />
       <span>{hours.verified ? hours.text : hours.note}</span>
       {websiteUrl ? <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary" aria-label="Check today’s hours on their website">Website</a> : null}
     </div>
@@ -230,49 +243,17 @@ export function VenueSourceNote({ note }) {
   </p>;
 }
 
-export function HappyHourSection({ happyHour, fromPartnerPreview = false }) {
-  const headingId = useId();
-  if (!happyHour) return null;
-  return <section aria-labelledby={headingId} data-venue-section="specials" className="ss-venue-fact">
-    <Clock size={22} aria-hidden="true" /><div>
-      <h4 id={headingId}>{happyHour.start ? 'Happy hour' : 'Specials'}</h4>
-      {happyHour.deal ? <p>{happyHour.deal}</p> : null}
-      {happyHour.start && happyHour.end ? <p className="ss-venue-fact-detail">
-        {Array.isArray(happyHour.days) && happyHour.days.length ? `${happyHour.days.join(', ')} · ` : ''}
-        {formatHappyHourRange(happyHour.start, happyHour.end)}
-      </p> : null}
-      {fromPartnerPreview ? <p className="ss-venue-fact-source">{PARTNER_PREVIEW_NOTE}</p> : null}
-    </div>
-  </section>;
-}
-
 export function PartnerExtrasSection({ events = [], outdoor = [] }) {
   const headingId = useId();
   if (!events.length && !outdoor.length) return null;
   return <section aria-labelledby={headingId}>
     <h4 id={headingId} className="sr-only">{events.length ? 'On here' : 'Outdoor setup'}</h4>
     {events.length ? <ul>{events.map(event => <li key={event.id} className="ss-venue-fact">
-      <CalendarDays size={22} aria-hidden="true" /><div><p>{event.title}</p><p className="ss-venue-fact-detail">{event.when} · {event.kindLabel}</p></div>
+      <ClayIcon name="live-music" size={40} /><div><p>{event.title}</p><p className="ss-venue-fact-detail">{event.when} · {event.kindLabel}</p></div>
     </li>)}</ul> : null}
-    {outdoor.length ? <ul aria-label="Outdoor setup">{outdoor.map(chip => <li key={chip.key} className="ss-venue-fact"><Armchair size={22} aria-hidden="true" />{chip.label}</li>)}</ul> : null}
+    {outdoor.length ? <ul aria-label="Outdoor setup">{outdoor.map(chip => <li key={chip.key} className="ss-venue-fact"><ClayIcon name="garden-table" size={40} />{chip.label}</li>)}</ul> : null}
     <p className="ss-venue-fact-source">{PARTNER_PREVIEW_NOTE}</p>
   </section>;
-}
-
-/**
- * Right-now updates for this venue's areas, each with when it was set and when
- * it ends. Until publishing exists they come only from this device's partner
- * preview, and say so.
- */
-export function LiveAreaUpdates({ updates = [], timeZone }) {
-  if (!updates.length) return null;
-  return <div role="status" className="ss-venue-live-note">
-    <ul>{updates.map(update => <li key={`${update.areaId}:${update.kind}`}>
-      <ClayIcon name={UPDATE_KINDS[update.kind].icon} size={28} />
-      <span>{areaUpdateLine(update)}<small>{areaUpdateTimes(update, timeZone)}</small></span>
-    </li>)}</ul>
-    <p className="ss-venue-live-note-source">{AREA_UPDATE_SOURCE}</p>
-  </div>;
 }
 
 /** Each area's own rules ("Covered terrace: Dogs welcome · Room for prams"). */
@@ -281,7 +262,7 @@ export function AreaRulesSection({ areas = [] }) {
   if (!areas.length) return null;
   return <section aria-labelledby={headingId}>
     <h4 id={headingId} className="sr-only">Areas and their rules</h4>
-    <ul>{areas.map(area => <li key={area.id} className="ss-venue-fact"><Armchair size={22} aria-hidden="true" />
+    <ul>{areas.map(area => <li key={area.id} className="ss-venue-fact"><ClayIcon name="garden-table" size={40} />
       <div><p>{area.name}</p><p className="ss-venue-fact-detail">{area.rules.join(' · ')}</p></div>
     </li>)}</ul>
     <p className="ss-venue-fact-source">{PARTNER_PREVIEW_NOTE}</p>
@@ -293,7 +274,7 @@ export function MenuSection({ menu }) {
   const headingId = useId();
   if (!menu) return null;
   return <section aria-labelledby={headingId} className="ss-venue-fact">
-    <Utensils size={22} aria-hidden="true" /><div>
+    <ClayIcon name="dining" size={40} /><div>
       <h4 id={headingId}>Menu and allergies</h4>
       {menu.options.length ? <p>{menu.options.join(' · ')}</p> : null}
       {menu.allergens ? <p className="ss-venue-fact-detail">Allergies: {menu.allergens}</p> : null}
@@ -324,7 +305,8 @@ export function VibeSection({ onManage, venueName }) {
     </label>
     <p role="status" aria-live="polite" className={photoNotice ? 'ss-venue-fact-source' : 'sr-only'}>{photoNotice ? PHOTO_COMING_SOON_MESSAGE : ''}</p>
     {onManage ? <button type="button" onClick={onManage} className="ss-venue-list-action">
-      <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>Partner preview · changes stay on this device</span></span><ChevronRight size={20} aria-hidden="true" />
+      <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>{import.meta.env.VITE_VENUE_REPORTS === '1'
+        ? 'Manager sign-in for public updates' : 'Partner preview · changes stay on this device'}</span></span><ChevronRight size={20} aria-hidden="true" />
     </button> : null}
   </div>;
 }

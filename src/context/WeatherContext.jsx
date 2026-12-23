@@ -140,13 +140,13 @@ export const WeatherProvider = ({ children }) => {
     const getWeatherSummary = useCallback(() => {
         if (!weather) return null;
         const condition = weather.weather?.[0]?.main ?? 'Unknown';
-        const temp = Math.round(weather.main?.temp ?? 0);
-        const feelsLike = Math.round(weather.main?.feels_like ?? 0);
-        const humidity = weather.main?.humidity ?? 0;
+        const temp = Number.isFinite(weather.main?.temp) ? Math.round(weather.main.temp) : null;
+        const feelsLike = Number.isFinite(weather.main?.feels_like) ? Math.round(weather.main.feels_like) : null;
+        const humidity = weather.main?.humidity ?? null;
         const windKmh = toWindKmh(weather.wind?.speed, { from: 'ms' });
         const windSpeed = windKmh == null ? null : Math.round(windKmh);
-        const uvi = weather.uvi ?? 0;
-        const precipProbability = weather.precipProbability ?? 0;
+        const uvi = weather.uvi ?? null;
+        const precipProbability = weather.precipProbability ?? null;
         return { condition, temp, feelsLike, humidity, windSpeed, uvi, precipProbability, theme: weather.theme ?? 'sunny' };
     }, [weather]);
 

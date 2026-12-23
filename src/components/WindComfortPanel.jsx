@@ -20,6 +20,7 @@ import {
     generateHourlyForecast,
     readWindSpeed,
 } from '../data/windIntelligence';
+import './ConditionCards.css';
 import './WindComfortPanel.css';
 
 const kmh = ms => (Number.isFinite(ms) ? Math.round(ms * 3.6) : null);
@@ -40,7 +41,7 @@ const WindComfortUnavailable = () => (
 
 /** A wind direction arrow that points the way the wind is blowing. */
 const WindArrow = ({ direction }) => (
-    <ArrowUp size={13} aria-hidden="true" className="shrink-0" style={{ transform: `rotate(${direction + 180}deg)` }} />
+    <ArrowUp size={13} aria-hidden="true" className="mr-1 inline-block align-[-2px]" style={{ transform: `rotate(${direction + 180}deg)` }} />
 );
 
 /**
@@ -105,50 +106,50 @@ const WindComfortPanel = ({ venue, microclimate = null, windSectionShown = false
 
     return (
         <section className="ss-wind" aria-labelledby={titleId}>
-            <div className="ss-wind__head">
-                <ClayIcon name={data.warning.level === 'green' ? 'wind-sheltered' : 'windsock'} size={40} />
-                <div className="min-w-0">
-                    <h3 id={titleId} className="ss-wind__title">Wind &amp; comfort</h3>
-                    {!windSectionShown && (
-                        <p className="ss-wind__verdict">{data.hereKmh === null
-                            ? <strong>Wind forecast unavailable here now.</strong>
-                            : <><strong>{windWord(data.hereKmh)} here now.</strong> {data.warning.advice}</>}</p>
-                    )}
-                </div>
-            </div>
+            <h3 id={titleId} className="ss-wind__title">Wind &amp; comfort</h3>
 
-            <dl className="ss-wind__stats">
-                <div>
-                    <dt>Feels like</dt>
-                    <dd className="ss-wind__value">{data.feelsLike === null ? '–' : `${data.feelsLike}°C`}</dd>
-                    <dd className="ss-wind__stat-note">Air {data.temp}°C{data.humidity === null ? '' : ` · ${data.humidity}% humidity`}</dd>
-                </div>
-                {!windSectionShown && (
+            <div className="ss-condition" data-condition-card="feels">
+                <div className="ss-condition__head">
+                    <ClayIcon name={data.feelsLike !== null && data.feelsLike < 12 ? 'cold-face' : 'thermometer'} size={52} />
                     <div>
-                        <dt>Wind here</dt>
-                        <dd className="ss-wind__value">{data.hereKmh === null ? <span>Unavailable</span> : <>{data.hereKmh}<span> km/h</span></>}</dd>
-                        <dd className="ss-wind__stat-note">
-                            {from ? <><WindArrow direction={data.direction} />From {from}</> : 'Direction unknown'}
-                            {data.gustKmh !== null ? <span>· gusts {data.gustKmh}</span> : null}
-                        </dd>
+                        <p className="ss-condition__label">Feels like now</p>
+                        <p className="ss-condition__value"><strong>{data.feelsLike === null ? '–' : `${data.feelsLike}°C`}</strong>{' '}<span>{data.comfort.label}</span></p>
+                        <p className="ss-condition__source">Air {data.temp}°C{data.humidity === null ? '' : ` · ${data.humidity}% humidity`}</p>
                     </div>
-                )}
-            </dl>
-
-            <div>
-                <div
-                    className="ss-wind__scale"
-                    role="img"
-                    aria-label={data.feelsLike === null ? 'Comfort scale unavailable' : `Comfort scale from cold to hot. Feels like ${data.feelsLike}°C: ${data.comfort.label.toLowerCase()}.`}
-                >
-                    {scale.segments.map(segment => (
-                        <span key={segment.level} data-level={segment.level} style={{ left: `${segment.start}%`, width: `${segment.end - segment.start}%` }} />
-                    ))}
-                    {scale.position === null ? null : <i style={{ left: `${scale.position}%` }} />}
                 </div>
-                <div className="ss-wind__scale-ends" aria-hidden="true"><span>Cold</span><span>Comfortable</span><span>Hot</span></div>
-                <p className="ss-wind__text"><strong>{data.comfort.label}.</strong> {data.comfort.advice}{gap ? `. ${gap}.` : '.'}</p>
+                <div>
+                    <div
+                        className="ss-wind__scale"
+                        role="img"
+                        aria-label={data.feelsLike === null ? 'Comfort scale unavailable' : `Comfort scale from cold to hot. Feels like ${data.feelsLike}°C: ${data.comfort.label.toLowerCase()}.`}
+                    >
+                        {scale.segments.map(segment => (
+                            <span key={segment.level} data-level={segment.level} style={{ left: `${segment.start}%`, width: `${segment.end - segment.start}%` }} />
+                        ))}
+                        {scale.position === null ? null : <i style={{ left: `${scale.position}%` }} />}
+                    </div>
+                    <div className="ss-wind__scale-ends" aria-hidden="true"><span>Cold</span><span>Comfortable</span><span>Hot</span></div>
+                </div>
+                <p className="ss-condition__note">{data.comfort.advice}{gap ? `. ${gap}.` : '.'}</p>
             </div>
+
+            {!windSectionShown && (
+                <div className="ss-condition" data-condition-card="wind">
+                    <div className="ss-condition__head">
+                        <ClayIcon name={data.warning.level === 'green' ? 'wind-sheltered' : 'windsock'} size={52} />
+                        <div>
+                            <p className="ss-condition__label">Wind here now</p>
+                            <p className="ss-condition__value">{data.hereKmh === null ? <span>Wind forecast unavailable</span>
+                                : <><strong>{data.hereKmh}</strong>{' '}<small>km/h</small>{' '}<span>{windWord(data.hereKmh)}</span></>}</p>
+                            <p className="ss-condition__source">
+                                {from ? <><WindArrow direction={data.direction} />From {from}</> : 'Direction unknown'}
+                                {data.gustKmh !== null ? <> · gusts {data.gustKmh} km/h</> : null}
+                            </p>
+                        </div>
+                    </div>
+                    {data.hereKmh === null ? null : <p className="ss-condition__note">{data.warning.advice}</p>}
+                </div>
+            )}
 
             {data.factor && !windSectionShown ? (
                 <div className="ss-wind__block">

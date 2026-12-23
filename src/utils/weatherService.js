@@ -3,7 +3,7 @@ import { firstFinite } from './finiteOrNull.js';
 import { codeForClearness, currentSkyClearness, effectiveCloudCover, hourlySkyClearness } from './skyClearness.js';
 import { parseVenueDateTime } from './venueTime.js';
 import { fetchOpenMeteoResponse } from './openMeteoClient.js';
-import { MS_TO_KMH, toWindKmh } from './windUnits.js';
+import { MS_TO_KMH, toWindKmh, windDegrees } from './windUnits.js';
 
 export const toUnixTimestamp = (isoDateTime, timeZone) => {
     const instant = parseVenueDateTime(isoDateTime, timeZone);
@@ -94,8 +94,9 @@ export function getCurrentHourlyIndex(hourly, utcOffsetSeconds = MELBOURNE_OFFSE
 
 export const OPEN_METEO_CACHE_TTL_MS = 30 * 60 * 1000;
 export const OPEN_METEO_FETCH_TIMEOUT_MS = 9000;
-// v3 keeps missing wind unknown. Prior entries can carry invented zeroes.
-export const OPEN_METEO_CACHE_PREFIX = 'sunstay_om_v3_';
+// Earlier entries can contain synthetic temperatures and precipitation probabilities.
+export const OPEN_METEO_CACHE_PREFIX = 'sunstay_om_v4_';
+const percentage = value => Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 
 const openMeteoMemoryCache = new Map();
 
@@ -279,14 +280,11 @@ export const fetchOpenMeteoWeatherLive = async (lat, lon, signal, { supabaseUrl,
     if (temperature == null || readingCode == null) throw new Error('Open-Meteo current weather is incomplete');
 
     const windKmh = toWindKmh(current.wind_speed_10m) ?? toWindKmh(hourly.wind_speed_10m?.[currentHour]);
-    const windDirection = firstFinite(current.wind_direction_10m, hourly.wind_direction_10m?.[currentHour]);
+    const windDirection = windDegrees(current.wind_direction_10m) ?? windDegrees(hourly.wind_direction_10m?.[currentHour]);
     const windGusts = toWindKmh(current.wind_gusts_10m) ?? toWindKmh(hourly.wind_gusts_10m?.[currentHour]);
-    const precipFromHour = hourly.precipitation_probability?.[hourlyIndex];
-    const rainingNow = (current.precipitation ?? 0) > 0;
-    const precipProbability = Number.isFinite(precipFromHour)
-        ? precipFromHour
-        : rainingNow ? 70 : 0;
-    const uvIndex = current.uv_index ?? hourly.uv_index?.[hourlyIndex] ?? 0;
+    const precipProbability = percentage(hourly.precipitation_probability?.[currentHour]);
+    const apparentTemp = firstFinite(current.apparent_temperature, hourly.apparent_temperature?.[currentHour]);
+    const uvIndex = firstFinite(current.uv_index, hourly.uv_index?.[currentHour]);
 
     // Thin high cloud counts towards cloud_cover but barely dims the sun, so
     // judge the cloud codes by how much sunlight is forecast to reach the
@@ -297,9 +295,9 @@ export const fetchOpenMeteoWeatherLive = async (lat, lon, signal, { supabaseUrl,
         ? rawHourlyCodes.map((code, i) => codeForClearness(code, skyClearness[i]))
         : rawHourlyCodes;
     const currentClearness = currentSkyClearness(current.shortwave_radiation, lat, lon)
-        ?? skyClearness[hourlyIndex] ?? null;
+        ?? skyClearness[currentHour] ?? null;
     const wmoCode = codeForClearness(readingCode, currentClearness) ?? readingCode;
-    const rawCloudCover = current.cloud_cover ?? hourly.cloud_cover?.[hourlyIndex] ?? 0;
+    const rawCloudCover = percentage(current.cloud_cover) ?? percentage(hourly.cloud_cover?.[currentHour]);
     const cloudCover = effectiveCloudCover(rawCloudCover, currentClearness) ?? rawCloudCover;
     const rawHourlyCloud = Array.isArray(hourly.cloud_cover) ? hourly.cloud_cover : null;
     const hourlyCloud = rawHourlyCloud
@@ -314,8 +312,8 @@ export const fetchOpenMeteoWeatherLive = async (lat, lon, signal, { supabaseUrl,
     return {
         main: {
             temp: temperature,
-            feels_like: current.apparent_temperature ?? 20,
-            humidity: current.relative_humidity_2m ?? 50,
+            feels_like: apparentTemp,
+            humidity: percentage(current.relative_humidity_2m),
         },
         weather: [weatherDesc],
         wind: { speed: windKmh == null ? null : windKmh / MS_TO_KMH, deg: windDirection },
@@ -329,14 +327,14 @@ export const fetchOpenMeteoWeatherLive = async (lat, lon, signal, { supabaseUrl,
         source: 'open-meteo',
         theme: getThemeFromCondition(weatherDesc.description),
         isDay: current.is_day === 1,
-        shortwaveRadiation: current.shortwave_radiation ?? hourly.shortwave_radiation?.[hourlyIndex] ?? 0,
+        shortwaveRadiation: firstFinite(current.shortwave_radiation, hourly.shortwave_radiation?.[currentHour]),
         windGusts,
         windDirection,
         windKmh,
-        precipitation: current.precipitation ?? 0,
+        precipitation: firstFinite(current.precipitation),
         precipProbability,
         cloudCoverPct: cloudCover,
-        apparentTemp: current.apparent_temperature ?? current.temperature_2m ?? 20,
+        apparentTemp,
         utcOffsetSeconds,
         skyClearness: currentClearness,
         cloudCoverRaw: rawCloudCover,
@@ -347,7 +345,9 @@ export const fetchOpenMeteoWeatherLive = async (lat, lon, signal, { supabaseUrl,
             sky_clearness: skyClearness,
             cloud_cover: hourlyCloud,
             cloud_cover_raw: rawHourlyCloud,
-            wind_direction_10m: Array.isArray(hourly.time) ? hourly.time.map((_, i) => firstFinite(hourly.wind_direction_10m?.[i])) : [],
+            precipitation_probability: hourly.precipitation_probability?.map(percentage),
+            wind_speed_10m: hourly.wind_speed_10m?.map(speed => toWindKmh(speed)),
+            wind_direction_10m: Array.isArray(hourly.time) ? hourly.time.map((_, i) => windDegrees(hourly.wind_direction_10m?.[i])) : [],
             wind_gusts_10m: Array.isArray(hourly.time) ? hourly.time.map((_, i) => toWindKmh(hourly.wind_gusts_10m?.[i])) : [],
             _tzOffsetSeconds: utcOffsetSeconds,
             _currentIndex: hourlyIndex,
@@ -388,7 +388,8 @@ export function mapWeatherCode(wmoCode) {
 }
 
 export function getComfortLevel({ apparentTemp, precipProbability, windKmh }) {
-  if (precipProbability > 60) return { label: 'Wet', icon: '\uD83C\uDF27\uFE0F', cozy: true };
+  if (precipProbability > 60) return { label: 'Rain likely', icon: '\uD83C\uDF27\uFE0F', cozy: true };
+  if (!Number.isFinite(apparentTemp)) return { label: 'Feels-like unavailable', cozy: false };
   if (apparentTemp < 12) return { label: 'Cold', icon: '\uD83E\uDDE5', cozy: true };
   // Windy only for sustained wind_speed_10m >= 20 km/h (same baseline as WIND_SOFT_KMH).
   // Light breeze (~6 km/h) falls through to Comfortable/Mild — do not label it Windy.

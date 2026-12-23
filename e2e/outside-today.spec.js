@@ -163,7 +163,10 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   const wind = card.locator('[data-wind-today]');
   await expect(wind.locator('[data-wind-today-line]')).toHaveText(new RegExp(`^${windWord} here now\\.`));
   expect(await wind.locator('[data-wind-col]').count()).toBeGreaterThan(10);
-  expect(await wind.locator('[data-wind-sun]').count()).toBeGreaterThan(0);
+  // The sun graph and the wind bars share one set of colours, hours and one time.
+  await expect(card.locator('[data-outside-today] svg[data-sun-graph="full"]')).toBeVisible();
+  await expect(card.locator('[data-sun-legend]')).toContainText('sun');
+  await expect(wind.locator('[data-wind-bar]').first()).toBeVisible();
   await expectPhoneReady(page, card);
   await attachSceneScreenshot(page, card, testInfo, 'clear');
 
@@ -196,12 +199,16 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('the first screen shows the name, the verdict and the scene at 390×844', async ({ page, baseURL }) => {
+test('the first screen shows the name, the verdict and today at a glance at 390×844', async ({ page, baseURL }) => {
   const { errors } = await boot(page, baseURL, melbourne(11));
   const card = await openVenue(page);
   await expect(page.getByRole('heading', { level: 2, name: VENUE, exact: true })).toBeInViewport();
   await expect(card.locator('[data-outside-verdict]')).toBeInViewport();
-  await expect(card.locator('[data-clay-scene]')).toBeInViewport({ ratio: 1 });
+  await expect(card.locator('[data-venue-glance]')).toBeInViewport({ ratio: 1 });
+  await expect(card.locator('[data-glance="sun"]')).toContainText(/Sun now\s*Until 7:\d{2}pm/);
+  await expect(card.locator('[data-glance="best"]')).toContainText('Best weather outside');
+  await expect(card.locator('[data-tonight-feel]')).toBeInViewport({ ratio: 1 });
+  await expect(card.locator('[data-clay-scene]')).toBeInViewport();
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
@@ -503,8 +510,8 @@ test.describe('stay plan at 320×568', () => {
     await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
     const wind = card.locator('[data-wind-today]');
     await expect(wind).toBeVisible();
-    // No sun strip on a stay: its rooms' sun is on the overhead plan.
-    await expect(wind.locator('[data-wind-sun]')).toHaveCount(0);
+    // No sun graph on a stay: its rooms' sun is on the overhead plan.
+    await expect(card.locator('[data-outside-today]')).toHaveCount(0);
     await expect(wind.locator('[data-wind-when]')).toHaveText('Now · 11am');
     const windHour = wind.getByRole('slider', { name: 'Wind hour', exact: true });
     await expect(windHour).toHaveValue('11');

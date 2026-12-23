@@ -25,4 +25,11 @@ Read this section and the helpers below before editing the map.
 - `MapErrorBoundary` is separate: it catches React render errors and retries once after 3 s.
 - Pins and clusters are map-aligned, so they tilt with the pitch. Their hit boxes use
   `--ss-pin-hit-height` from `pinHitHeight(pitch)` (`src/utils/sunPin.js`), set on load and `pitchend`,
-  which keeps them 44 px tall on screen.
+  which keeps them 44 px tall on screen. `--ss-pin-stand` (`pinStand(pitch)`) stretches the drawing from its
+  foot, so a round pin looks round instead of squashed.
+- Pin look: `src/components/Map/mapPins.js` and `mapPins.css` draw the elements, `src/utils/pinFeatures.js` says
+  which reasons to go a pin shows (direct sun from its reading or a running report; everything else only from a running area update)
+  and `sunPinView` turns them into a view. No infinite animation, filter or backdrop blur on pins. Preview without
+  a Mapbox token: `npm run dev`, then `/dev/map-pins.html`.
+- A venue with a running area update gets its own pin even inside a cluster (`livePinIds`, at most 24), as the
+  selected venue does.

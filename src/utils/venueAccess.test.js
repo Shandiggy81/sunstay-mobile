@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { venueAccessFacts, accessSourceLine } from './venueAccess.js';
+import { venueAccessFacts, venueAccessibleToilet, accessSourceLine } from './venueAccess.js';
 
 const texts = venue => venueAccessFacts(venue).facts.map(f => f.text);
 
@@ -21,8 +21,8 @@ test('a fully described venue reads in plain English', () => {
     assert.deepEqual(result.facts.map(f => [f.icon, f.text, f.tone]), [
         ['ramp', 'Step-free entry', 'good'],
         ['lift', 'Lift to every floor including the rooftop', 'good'],
-        ['wheelchair', 'Accessible toilet (ground floor)', 'good'],
-        ['toilet', 'Nearest toilet on the same floor, about 10 m from the bar', 'good'],
+        ['toilet-accessible', 'On-site wheelchair-accessible toilet (ground floor)', 'good'],
+        ['toilet', 'On-site toilet on the same floor, about 10 m from the bar', 'good'],
     ]);
     assert.equal(accessSourceLine(result), 'Checked by SunStay, Oct 2026');
 });
@@ -36,9 +36,9 @@ test('stairs and missing facilities are heads-ups, with exact counts', () => {
     assert.deepEqual(texts({ access_lift: false }), ['No lift']);
     assert.deepEqual(texts({ access_lift: false, access_lift_floors: 'ground and level 1' }), ['Lift to ground and level 1 only']);
     assert.deepEqual(texts({ access_stairs_only_areas: 'Rooftop bar' }), ['Stairs only to: Rooftop bar']);
-    assert.deepEqual(texts({ access_accessible_toilet: false }), ['No accessible toilet']);
+    assert.deepEqual(texts({ access_accessible_toilet: false }), ['No wheelchair-accessible toilet on site']);
     const upstairs = venueAccessFacts({ access_toilet_level: 'upstairs' }).facts[0];
-    assert.equal(upstairs.text, 'Nearest toilet upstairs');
+    assert.equal(upstairs.text, 'On-site toilet upstairs');
     assert.equal(upstairs.tone, 'heads-up');
     assert.deepEqual(texts({ access_toilet_distance_m: 2 }), ['Nearest toilet about 5 m from the bar']);
     assert.deepEqual(texts({ access_toilet_level: 'basement' }), [], 'unknown level values are ignored');
@@ -85,4 +85,12 @@ test('the way in to each area’s seating is said per area, as given', () => {
         ['Mezzanine seating: steps', 'heads-up'],
     ]);
     assert.equal(access.source, 'partner_preview');
+});
+
+test('an accessible toilet inside is yes or no only when it was stated', () => {
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ access_accessible_toilet: true })), 'yes');
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ access_accessible_toilet: false })), 'no');
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ access_step_free_entry: true })), 'unknown');
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ tags: ['Wheelchair Accessible'] })), 'unknown', 'the tag says nothing about the toilet');
+    assert.equal(venueAccessibleToilet(null), 'unknown');
 });

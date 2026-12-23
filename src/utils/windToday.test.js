@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { outsideToday, rowsForLocalDay, shadeByHour, venueDayWind } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { goodTimes, windTodayChart, windTodayInputs, windTodayLine } from './windToday.js';
+import { windBand } from './venueConditionChips.js';
 import { generateHourlyForecast, measuredWindOptions } from '../data/windIntelligence.js';
 
 // Melbourne daylight-saving time (UTC+11).
@@ -40,16 +41,20 @@ describe('windTodayChart', () => {
         assert.deepEqual(chart.columns.map(c => c.hour), model.lanes.map(l => l.hour));
         const known = chart.columns.filter(c => c.kmh != null);
         assert.ok(known.length > 0);
+        assert.equal(chart.date, DAY);
+        assert.equal(chart.timezone, TZ);
+        assert.equal(known[0].regionalKmh, 20);
+        assert.equal(known[0].timestamp, rows.find(row => row.hour === known[0].hour).time.getTime());
         for (const column of known) {
             assert.equal(column.towards, 45, column.label);
             assert.equal(column.from, 'SW', column.label);
         }
     });
 
-    it('scales bars and gust ghosts to the day’s strongest gust, with a 45 km/h floor', () => {
+    it('scales the bars to the day’s strongest gust or open wind, with a 45 km/h floor', () => {
         const gale = dayFor({ hourly: hourlyBlock({ wind: () => 70, gusts: () => 120 }) });
         const chart = windTodayChart(gale.model, { rows: gale.rows });
-        assert.equal(Math.max(...chart.columns.map(c => c.gustLevel)), 1);
+        assert.equal(Math.max(...chart.columns.map(c => Math.max(c.gustLevel, c.openLevel))), 1);
         for (const column of chart.columns) assert.equal(column.level, round3(column.kmh / chart.scaleKmh), column.label);
         const calm = dayFor({ hourly: hourlyBlock({ wind: () => 5 }) });
         assert.equal(windTodayChart(calm.model, { rows: calm.rows }).scaleKmh, 45);
@@ -80,7 +85,7 @@ describe('windTodayChart', () => {
         const { model, rows } = dayFor({ hourly: hourlyBlock({ gusts: null }) });
         const chart = windTodayChart(model, { rows });
         assert.ok(chart.columns.every(c => c.gustKmh === null));
-        assert.deepEqual(chart.legend.map(entry => entry.key), ['wind']);
+        assert.deepEqual(chart.legend.map(entry => entry.key), ['open']);
         assert.doesNotMatch(chart.readout.detail, /Gusts/);
         assert.doesNotMatch(chart.readout.sentence, /gusts/);
     });
@@ -120,38 +125,18 @@ describe('windTodayChart', () => {
         assert.doesNotMatch(chart.readout.detail, /Estimate/);
     });
 
-    it('draws the sun strip on venue cards only', () => {
+    it('gives every bar its wind word’s band, and draws the open wind only when the spot changes it', () => {
         const { model, rows } = dayFor();
-        const plain = windTodayChart(model, { rows });
-        assert.ok(plain.columns.every(c => c.sun === null));
-        assert.ok(!plain.legend.some(entry => entry.key === 'sun'));
-        const sunny = windTodayChart(model, { rows, showSun: true });
-        const lane = hour => model.lanes.find(l => l.hour === hour);
-        const sunColumns = sunny.columns.filter(c => lane(c.hour).sun === 'sun');
-        assert.ok(sunColumns.length > 0);
-        for (const column of sunColumns) {
-            assert.deepEqual(column.sun, { clear: lane(column.hour).share, forecast: lane(column.hour).share }, column.label);
-        }
-        const nights = sunny.columns.filter(c => c.night);
-        assert.ok(nights.length > 0);
-        for (const column of nights) assert.deepEqual(column.sun, { clear: 0, forecast: 0 }, column.label);
-        assert.equal(sunny.legend.at(-1).key, 'sun');
-        // A grey day sinks the gold to the forecast's share: 95% cover lets (100 − 95) / 80 of each daylight hour through.
-        const grey = dayFor({ hourly: hourlyBlock({ cloud: () => 95 }) });
-        for (const column of windTodayChart(grey.model, { rows: grey.rows, showSun: true }).columns) {
-            assert.equal(column.sun.forecast, column.night ? 0 : 0.0625, column.label);
-        }
-    });
-
-    it('sinks a cloudy hour’s gold to the forecast’s share, and gives shade none', () => {
-        const shade = shadeByHour({ windows: [{ start: at(10, 30), end: at(14, 20) }], timeZone: TZ });
-        const { model, rows } = dayFor({ hourly: hourlyBlock({ cloud: hour => (hour === 12 ? 70 : 10) }), shade });
-        const column = hour => windTodayChart(model, { rows, showSun: true }).columns.find(c => c.hour === hour);
-        assert.deepEqual(column(11).sun, { clear: 1, forecast: 1 });
-        assert.deepEqual(column(12).sun, { clear: 1, forecast: 0.375 });
-        // 20 minutes in the sun reads as shade in words, so it gets no gold.
-        assert.equal(column(14).sun.forecast, 0);
-        assert.ok(column(14).sun.clear > 0);
+        const chart = windTodayChart(model, { rows });
+        for (const column of chart.columns) assert.equal(column.band, windBand(column.kmh), column.label);
+        // The regional forecast is 20 km/h all day; this bar's own shelter is what makes the bars shorter.
+        assert.ok(chart.columns.some(c => c.openKmh === 20 && c.kmh < c.openKmh));
+        assert.equal(chart.legend.at(-1).key, 'open');
+        for (const column of chart.columns) assert.equal(column.openLevel, round3((column.openKmh ?? 0) / chart.scaleKmh), column.label);
+        // A spot as open as the forecast has no second line to draw.
+        const open = windTodayChart(model, { rows: rows.map(row => ({ ...row, wind: null })) });
+        assert.ok(open.columns.every(c => c.openKmh === null && c.openLevel === 0));
+        assert.ok(!open.legend.some(entry => entry.key === 'open'));
     });
 
     it('labels every third hour over its column', () => {
@@ -340,7 +325,7 @@ describe('windTodayInputs', () => {
         const dayWind = dayWindFor(VENUE);
         const inputs = windTodayInputs({ dayWind, windNow: { kmh: 6 }, feelsLike: 18, venue: VENUE });
         assert.equal(inputs.rows, dayWind.rows);
-        assert.deepEqual(inputs.now, { kmh: 6, gustKmh: dayWind.gustKmh, direction: dayWind.direction, feelsLike: 18 });
+        assert.deepEqual(inputs.now, { kmh: 6, openKmh: dayWind.openAirKmh, gustKmh: dayWind.gustKmh, direction: dayWind.direction, feelsLike: 18 });
         assert.equal(inputs.shelter.openKmh, dayWind.openAirKmh);
         assert.equal(inputs.shelter.hereKmh, 6);
         assert.match(inputs.shelter.share, /open-air wind/);

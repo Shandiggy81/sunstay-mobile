@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentLiveFeatures, liveWarmth, liveWarmthNote, restoreLivePreview, serialiseLivePreview, venueFeaturePinState } from './venueFeaturePin.js';
+import { currentLiveFeatures, liveAreaNote, liveWarmth, matchesLiveFilters, restoreLivePreview, serialiseLivePreview, venueFeaturePinState } from './venueFeaturePin.js';
 import { startAreaUpdate } from './areaUpdates.js';
 
 describe('venueFeaturePinState', () => {
@@ -36,21 +36,30 @@ describe('area updates as everything else reads them', () => {
     const heaters = startAreaUpdate([], { area: terrace, kind: 'heaters', minutes: 60, now });
     it('keeps only running updates, and sets the warmth flags from them', () => {
         const saved = { 'dv-1': { areaUpdates: heaters }, 'dv-2': { heatersOn: true, fireplaceOn: true, sunshineNow: true } };
-        assert.deepEqual(currentLiveFeatures(saved, now + 59 * 60000), { 'dv-1': { areaUpdates: heaters, heatersOn: true, fireplaceOn: false } });
+        assert.deepEqual(currentLiveFeatures(saved, now + 59 * 60000), { 'dv-1': { areaUpdates: heaters, activeKinds: ['heaters'], source: 'preview', heatersOn: true, fireplaceOn: false } });
         // Old whole-venue switches had no area or end time: they never read as live.
         assert.equal(currentLiveFeatures(saved, now)['dv-2'], undefined);
         assert.deepEqual(currentLiveFeatures(saved, now + 60 * 60000), {});
         assert.deepEqual(currentLiveFeatures(null, now), {});
     });
-    it('the list row note names the area and says it’s a preview', () => {
-        assert.equal(liveWarmthNote({ areaUpdates: heaters }, now), 'Heaters on · Terrace · preview');
-        const more = startAreaUpdate(heaters, { area: { id: 'inside', name: 'Main room', kind: 'inside' }, kind: 'fireplace', now: now + 60000 });
-        assert.equal(liveWarmthNote({ areaUpdates: more }, now + 60000), 'Fireplace lit · Main room +1 more · preview');
-        const cool = startAreaUpdate([], { area: { id: 'inside', name: 'Main room', kind: 'inside' }, kind: 'aircon', now });
-        assert.equal(liveWarmthNote({ areaUpdates: cool }, now), null, 'air con isn’t warmth');
-        assert.equal(liveWarmthNote({ areaUpdates: heaters }, now + 61 * 60000), null);
-        assert.equal(liveWarmthNote({ heatersOn: true }, now), null);
-        assert.equal(liveWarmthNote(null, now), null);
+    it('the note on pins and rows names every area, and whose word it is', () => {
+        const both = startAreaUpdate(heaters, { area: { id: 'inside', name: 'Main room', kind: 'inside' }, kind: 'fireplace', now: now + 60000 });
+        const entry = source => currentLiveFeatures({ v: { areaUpdates: both } }, now + 60000, source).v;
+        assert.equal(liveAreaNote(entry()), 'Fireplace lit · Main room; Heaters on · Terrace · preview');
+        assert.equal(liveAreaNote(entry('venue_staff')), 'Fireplace lit · Main room; Heaters on · Terrace · venue report');
+        const shaded = startAreaUpdate(both, { area: terrace, kind: 'umbrellas', now: now + 120000 });
+        const other = startAreaUpdate(shaded, { area: { id: 'roof', name: 'Rooftop', kind: 'open' }, kind: 'heaters', now: now + 120000 });
+        assert.equal(liveAreaNote(currentLiveFeatures({ v: { areaUpdates: other } }, now + 120000).v),
+            'Heaters on · Rooftop; Umbrellas up, Heaters on · Terrace; Fireplace lit · Main room · preview');
+        assert.equal(liveAreaNote({ heatersOn: true }), null);
+        assert.equal(liveAreaNote(null), null);
+    });
+    it('live filters need every chosen update', () => {
+        const entry = currentLiveFeatures({ v: { areaUpdates: heaters } }, now).v;
+        assert.equal(matchesLiveFilters(entry, ['live-heaters']), true);
+        assert.equal(matchesLiveFilters(entry, ['live-heaters', 'live-sunshine']), false);
+        assert.equal(matchesLiveFilters(undefined, ['live-heaters']), false);
+        assert.equal(matchesLiveFilters(undefined, []), true);
     });
 });
 

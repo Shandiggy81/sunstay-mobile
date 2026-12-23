@@ -12,12 +12,6 @@
 .ss-venue-info h2 { font-size: var(--text-title); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
 .ss-venue-info [role="img"] > span { font-size: var(--text-title); }
 .ss-venue-info p { margin-top: 4px; font-size: var(--text-body); font-weight: 600; line-height: 1.4; color: #64748b; }
-.ss-venue-live-note { margin: 12px 16px 0; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; background: #fffbeb; border-radius: var(--radius-card); font-size: var(--text-body); font-weight: 600; color: var(--color-gold-text); }
-.ss-venue-live-note ul { display: flex; flex-direction: column; gap: 6px; }
-.ss-venue-live-note li { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ss-venue-live-note li > span { min-width: 0; overflow-wrap: anywhere; }
-.ss-venue-live-note small { display: block; font-size: var(--text-caption); font-weight: 600; }
-.ss-venue-live-note-source { font-size: var(--text-caption); font-weight: 600; }
 .ss-venue-sun-block { display: flex; flex-direction: column; gap: var(--ss-space-3); padding: var(--ss-space-5) var(--ss-gutter); }
 .ss-venue-sun-now dd { display: flex; align-items: center; gap: 8px; font-size: var(--text-section); font-weight: 800; line-height: 1.3; }
 .ss-venue-sun-sentence, .ss-venue-description { font-size: var(--text-body); font-weight: 600; line-height: 1.6; color: #64748b; }
@@ -73,7 +67,6 @@
 .ss-venue-fact .ss-venue-fact-detail { font-size: var(--text-secondary); font-weight: 600; color: #64748b; }
 .ss-venue-fact-source { font-size: var(--text-caption); font-weight: 600; line-height: 1.5; color: #64748b; }
 .ss-venue-text-action { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: var(--text-body); font-weight: 700; color: var(--color-gold-text); }
-.ss-venue-more-weather { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 12px; padding: 12px 0; text-align: left; font-size: var(--text-body); font-weight: 600; color: #475569; }
 .ss-venue-list-actions { padding: 0 16px; }
 .ss-venue-list-action { min-height: 68px; width: 100%; padding: 12px 0; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--color-warm-rule); text-align: left; cursor: pointer; }
 .ss-venue-list-action > svg { flex-shrink: 0; color: #475569; }
@@ -93,5 +86,30 @@
 .ss-venue-property-website { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 12px 16px; border-radius: var(--radius-pill); background: #0f172a; color: white; font-size: var(--text-body); font-weight: 700; }
 .ss-venue-stay-footer-actions > p { margin-top: 8px; color: #64748b; font-size: var(--text-caption); font-weight: 600; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
 .ss-venue-detail-card .ss-venue-sun-block > section.ss-venue-stay { margin-top: 4px; }
-/* The optional weather drill-down uses the same type scale and neutral/gold surfaces. */
-.ss-venue-weather-details > .grid > div, .ss-venue-weather-details > div.border { border: 0; border-radius: 0; border-bottom: 1px solid var(--color-warm-rule); box-shadow: none; padding: 12px 0; }
+
+/* What the venue has: two to a row, so ten features don't take a screen. */
+.ss-venue-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; }
+.ss-venue-offers .ss-venue-fact { min-height: 64px; gap: 10px; padding: 8px 10px; border: 0; border-radius: var(--radius-card); background: #fbf6ec; line-height: 1.3; }
+
+/* Getting in and around: the venue's own facts, then public toilets outside it. */
+.ss-access { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.ss-access-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--radius-card); background: #fbf6ec; }
+.ss-access-card--public { background: linear-gradient(150deg, #e8f3fb, #f5f9fb); }
+.ss-access-card h4 { font-size: var(--text-body); font-weight: 800; line-height: 1.4; color: #334155; }
+.ss-access-card ul { display: flex; flex-direction: column; gap: 8px; }
+.ss-access-card li, .ss-access-unknown { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: var(--text-body); font-weight: 700; line-height: 1.4; color: #0f172a; overflow-wrap: anywhere; }
+.ss-access-card li[data-tone="heads-up"] { color: var(--color-gold-text); }
+.ss-access-unknown { font-weight: 600; color: #475569; }
+.ss-access-lead { font-size: var(--text-secondary); font-weight: 600; line-height: 1.45; color: #475569; }
+.ss-access-toilet { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.ss-access-toilet > img, .ss-access-card li > img, .ss-access-unknown > img { flex: 0 0 auto; }
+.ss-access-toilet > div { min-width: 0; font-size: var(--text-secondary); font-weight: 600; line-height: 1.45; color: #475569; overflow-wrap: anywhere; }
+.ss-access-toilet h5 { font-size: var(--text-section); font-weight: 800; line-height: 1.25; color: #0f172a; }
+.ss-access-toilet strong { font-weight: 700; color: #0f172a; }
+.ss-access-toilet--all { margin-top: 0; padding-top: 10px; border-top: 1px solid #d5e6f2; }
+.ss-access-toilet--all h5 { font-size: var(--text-body); }
+.ss-access-card--public > :nth-child(2).ss-access-toilet--all { padding-top: 0; border-top: 0; }
+.ss-access-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ss-access-actions a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 12px; border-radius: var(--radius-pill); font-size: var(--text-body); font-weight: 700; }
+.ss-access-go { background: #0f172a; color: #ffffff; }
+.ss-access-more { border: 1px solid #c9dcea; background: #ffffff; color: #0f172a; }

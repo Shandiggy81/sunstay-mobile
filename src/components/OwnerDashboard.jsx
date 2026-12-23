@@ -6,6 +6,7 @@ import OutsideToday from './OutsideToday.jsx';
 import WindToday from './WindToday.jsx';
 import PartnerToolsEditor from './PartnerToolsEditor.jsx';
 import PartnerRightNow from './PartnerRightNow.jsx';
+import PublishedRightNow from './PublishedRightNow.jsx';
 import { PartnerAreasEditor, PartnerMenuEditor } from './PartnerAreasEditor.jsx';
 import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
@@ -83,7 +84,7 @@ function ListingRow({ row, icon, onOpen }) {
     </button>;
 }
 
-function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFeatures, onVenueUpdate }) {
+function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFeatures, onVenueUpdate, published, refreshReports }) {
     const venueId = venue.id;
     const venueName = venue.venueName || venue.name || 'Your venue';
     const type = partnerType(venue);
@@ -386,7 +387,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
             <header className="ss-partner-header">
                 <div className="ss-partner-title">
                     <h2 id="partner-preview-title">{venueName}</h2>
-                    <p className="ss-partner-subtitle"><ClayIcon name={type.icon} size={24} /><span>{type.label} · Partner preview, changes stay on this phone</span></p>
+                    <p className="ss-partner-subtitle"><ClayIcon name={type.icon} size={24} /><span>{type.label} · {published ? 'Right now reports are public. Other edits are previews.' : 'Partner preview, changes stay on this phone'}</span></p>
                 </div>
                 <button type="button" className="ss-partner-close" onClick={onClose} aria-label="Close partner preview"><X size={20} aria-hidden="true" /></button>
             </header>
@@ -409,7 +410,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         {todayLabel ? <p className="ss-partner-today-date">{todayLabel}</p> : null}
                         <PartnerTodoList tasks={tasks} onTask={openTask} heading="Before you host" />
                     </>}
-                    {nowAreas.length || areaUpdates.length ? <PartnerRightNow areas={nowAreas} kindsFor={area => partnerAreaUpdateKinds(area, venue, previewedTags)}
+                    {published ? <PublishedRightNow venueId={venueId} updates={areaUpdates} timeZone={timeZone} refresh={refreshReports} />
+                    : nowAreas.length || areaUpdates.length ? <PartnerRightNow areas={nowAreas} kindsFor={area => partnerAreaUpdateKinds(area, venue, previewedTags)}
                         updates={areaUpdates} onStart={startUpdate} onStop={stopUpdate} timeZone={timeZone}
                         hint={service ? areaHint : null} onAddArea={service ? event => openSheet('areas', event.currentTarget) : null} /> : null}
                 </div>
@@ -422,9 +424,9 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         </div></div>
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
                         {/* Plain blocks, not landmarks: the guest card beside this tab has the same two sections. */}
-                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} scene={day.scene} sentence={day.sentence} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
+                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} scene={day.scene} sun={day.sun} sentence={day.sentence} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
                             : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
-                        {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} showSun region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
+                        {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}
                             onEditor={setRoomsEditorOpen} onDate={date => updateStay({ date })} onRoom={updateRoom} onSeeGuest={() => showView('guest')} />

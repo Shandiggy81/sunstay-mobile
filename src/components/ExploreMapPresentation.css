@@ -1,28 +1,3 @@
-/* Presentation only: marker ownership, positioning and selection stay in VenueMap. */
-.ss-sun-pin {
-  min-width: 44px;
-  /* Set from the map pitch in VenueMap (pinHitHeight) so the tilted pin stays 44px tall on screen. */
-  min-height: var(--ss-pin-hit-height, 44px);
-  justify-content: flex-end;
-}
-
-.ss-sun-pin .ss-pin-bubble {
-  min-height: 40px !important;
-  padding: 4px 6px !important;
-  border-radius: var(--radius-pill) !important;
-  box-shadow: var(--shadow-e1) !important;
-  font-weight: 800 !important;
-}
-
-.ss-sun-pin[data-sun-tier="selected"] .ss-pin-bubble,
-.ss-sun-pin[data-highlighted="true"] .ss-pin-bubble {
-  outline-color: var(--color-accent) !important;
-}
-
-.ss-cluster-inner {
-  box-shadow: var(--shadow-e1) !important;
-}
-
 .ss-map-venue-preview {
   border: 1px solid #f2dfb7;
   border-radius: var(--radius-sheet);
@@ -124,10 +99,6 @@
   .ss-map-venue-preview__name { font-size: var(--text-body); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ss-sun-pin .ss-pin-bubble,
-  .ss-cluster-inner { transition: none !important; }
-}
 :is([data-webgl-recovery="1"], [data-react-render-error="1"], [data-react-render-error="1"] button) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

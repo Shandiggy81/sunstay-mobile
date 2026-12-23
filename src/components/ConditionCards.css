@@ -1,0 +1,56 @@
+/* UV, air, feels-like and shelter: one card each, with a clay icon, the reading
+   and a labelled scale. */
+.ss-conditions { display: flex; flex-direction: column; gap: 8px; padding: 4px var(--ss-gutter) var(--ss-space-4); }
+.ss-condition { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--radius-card); background: #fbf6ec; color: #0f172a; }
+.ss-condition[data-condition-card="sun"] { background: linear-gradient(150deg, #fff3cd, #fdf6e6); }
+.ss-condition[data-condition-card="uv"] { background: linear-gradient(150deg, #fff6d6, #fdf3ea); }
+.ss-condition[data-condition-card="air"] { background: linear-gradient(150deg, #e9f6ef, #f6f8f4); }
+.ss-condition[data-condition-card="rain"] { background: linear-gradient(150deg, #dbeafe, #f1f6fd); }
+.ss-condition__head { display: flex; align-items: center; gap: 12px; }
+.ss-condition__head > img { flex: 0 0 auto; }
+.ss-condition__head > div { min-width: 0; }
+.ss-condition__label { font-size: var(--text-secondary); font-weight: 700; line-height: 1.4; color: #475569; }
+.ss-condition__label em { margin-left: 4px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-gold-soft); font-size: var(--text-caption); font-style: normal; color: var(--color-gold-text); }
+.ss-condition__value { font-size: var(--text-section); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.ss-condition__value strong { margin-right: 4px; font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ss-condition__value small { font-size: var(--text-body); font-weight: 700; color: #475569; }
+.ss-condition__note { font-size: var(--text-secondary); font-weight: 600; line-height: 1.5; color: #334155; }
+.ss-condition__source { font-size: var(--text-caption); font-weight: 600; line-height: 1.5; color: #5b6779; }
+
+/* Equal steps with their words under them; the marker sits on the track. */
+.ss-condition__scale { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
+.ss-condition__scale > span { min-width: 0; font-size: var(--text-caption); font-weight: 600; line-height: 1.3; text-align: center; color: #5b6779; }
+.ss-condition__scale > span.is-now { font-weight: 800; color: #0f172a; }
+.ss-condition__scale > span > i { display: block; height: 12px; margin-bottom: 6px; background: var(--step); }
+.ss-condition__scale > span:first-of-type > i { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
+.ss-condition__scale > span:last-of-type > i { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
+.ss-condition__scale > b { position: absolute; z-index: 1; top: 6px; width: 20px; height: 20px; border: 4px solid #ffffff; border-radius: var(--radius-round); background: #0f172a; box-shadow: var(--shadow-e2); transform: translate(-50%, -50%); }
+
+/* The World Health Organization's UV colours, in clay-friendly tones. */
+[data-condition-card="uv"] [data-step="0"] { --step: #7fb75a; }
+[data-condition-card="uv"] [data-step="1"] { --step: #f5c93a; }
+[data-condition-card="uv"] [data-step="2"] { --step: #f28a34; }
+[data-condition-card="uv"] [data-step="3"] { --step: #d63d3d; }
+[data-condition-card="uv"] [data-step="4"] { --step: #8152c4; }
+[data-condition-card="sun"] [data-step="0"] { --step: #b9c4d6; }
+[data-condition-card="sun"] [data-step="1"] { --step: #fde9ad; }
+[data-condition-card="sun"] [data-step="2"] { --step: #fbc648; }
+[data-condition-card="sun"] [data-step="3"] { --step: #f0930b; }
+[data-condition-card="air"] [data-step="0"] { --step: #6fbf9b; }
+[data-condition-card="air"] [data-step="1"] { --step: #b9d67a; }
+[data-condition-card="air"] [data-step="2"] { --step: #f2a94a; }
+[data-condition-card="air"] [data-step="3"] { --step: #b5473c; }
+
+.ss-condition__bar { height: 10px; overflow: hidden; border-radius: var(--radius-pill); background: #ffffff; }
+.ss-condition__bar > i { display: block; height: 100%; border-radius: var(--radius-pill); background: linear-gradient(90deg, #fcd34d, #f59e0b); }
+.ss-condition__shields { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 10px; }
+.ss-condition__shields li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: var(--text-secondary); font-weight: 700; color: #475569; }
+.ss-condition__shields strong { font-size: var(--text-section); font-weight: 800; color: #0f172a; }
+.ss-condition__shields .ss-condition__bar { align-self: stretch; margin-top: 4px; }
+
+.ss-venue-more-weather { display: flex; width: 100%; min-height: 60px; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); background: #ffffff; text-align: left; font-size: var(--text-body); font-weight: 700; color: #0f172a; }
+.ss-venue-more-weather > span:not(.ss-conditions__icons) { flex: 1; }
+.ss-venue-more-weather > svg { flex: 0 0 auto; color: #475569; transition: transform 200ms; }
+.ss-venue-more-weather > svg.is-open { transform: rotate(180deg); }
+.ss-conditions__icons { display: flex; flex: 0 0 auto; gap: 2px; }
+.ss-venue-weather-details { display: flex; flex-direction: column; gap: 8px; }

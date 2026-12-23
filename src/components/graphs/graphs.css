@@ -1,0 +1,67 @@
+/* One look for every sun and wind graph: list rows, venue cards, stays, the
+   booking demo and the partner preview. Change a graph colour here only. Wind
+   colours come from src/utils/weatherScales.js, shared with the wind map. */
+:root {
+  --ss-graph-sky-top: #e3f2fd;
+  --ss-graph-sky-low: #fff8e7;
+  --ss-graph-sun-top: #ffd866;
+  --ss-graph-sun-low: #f59e0b;
+  --ss-graph-hidden: #fdf0cf;
+  --ss-graph-hatch: #d9b35c;
+  --ss-graph-shade-top: #b9c4d6;
+  --ss-graph-shade-low: #94a3b8;
+  --ss-graph-night-top: #a9b4d6;
+  --ss-graph-night-low: #7f8cb8;
+  --ss-graph-open: #64748b;
+  --ss-graph-ink: var(--color-ink, #0f172a);
+}
+
+/* Bare: on a card that already has its own heading, only the graph and its key. */
+.ss-graph--bare { min-width: 0; width: 100%; max-width: 480px; font-family: var(--font-sans); }
+.ss-graph--card { min-width: 0; width: 100%; max-width: 480px; padding: 16px; border: 1px solid var(--color-warm-rule); border-radius: 24px; background: #fff; color: var(--ss-graph-ink); font-family: var(--font-sans); }
+
+.ss-graph-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; color: #475569; font-size: var(--text-caption); font-weight: 600; line-height: 1.4; }
+.ss-graph-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.ss-graph-legend i { flex: none; width: 14px; height: 14px; border-radius: 5px; background: var(--ss-graph-swatch, #cbd5e1); }
+.ss-graph-legend [data-swatch="sun"] { background: linear-gradient(var(--ss-graph-sun-top), var(--ss-graph-sun-low)); }
+.ss-graph-legend [data-swatch="hidden"] { background: repeating-linear-gradient(135deg, var(--ss-graph-hatch) 0 1.5px, transparent 1.5px 5px), var(--ss-graph-hidden); }
+.ss-graph-legend [data-swatch="shade"] { background: linear-gradient(var(--ss-graph-shade-top), var(--ss-graph-shade-low)); }
+.ss-graph-legend [data-swatch="night"] { background: linear-gradient(var(--ss-graph-night-top), var(--ss-graph-night-low)); }
+.ss-graph-legend [data-swatch="gust"] { border: 1.5px dashed #64748b; background: #f1f5f9; }
+.ss-graph-legend [data-swatch="open"] { height: 0; border-top: 2px dashed var(--ss-graph-open); border-radius: 0; background: none; }
+
+/* The list row's size: the same hill, the wind as a ribbon under it, and the same hours. */
+.ss-graph-mini { width: 100%; min-width: 0; }
+.ss-graph-mini__plot { position: relative; height: 46px; overflow: hidden; border-radius: 12px 12px 4px 4px; }
+.ss-graph-mini__plot:last-child { border-radius: 12px; }
+.ss-graph-mini__plot svg { display: block; width: 100%; height: 100%; }
+.ss-graph-mini__plot img { position: absolute; width: 30px; height: 30px; object-fit: contain; transform: translate(-50%, -50%); }
+.ss-graph-mini__wind { position: relative; display: block; height: 7px; margin-top: 2px; overflow: hidden; border-radius: 4px 4px 12px 12px; background: #eef2f7; }
+.ss-graph-mini__wind i { position: absolute; inset-block: 0; border-right: 1px solid #fff; }
+.ss-graph-mini__hours { display: flex; justify-content: space-between; margin-top: 3px; color: #64748b; font-size: var(--text-caption); font-weight: 600; line-height: 1.3; }
+
+/* The wind's five words and their colours, with a marker for the speed. */
+.ss-graph-winds { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; color: #334155; font-size: var(--text-caption); font-weight: 600; line-height: 1.35; text-align: center; }
+.ss-graph-winds i { display: block; height: 8px; margin-bottom: 4px; }
+.ss-graph-winds span:first-of-type i { border-radius: 8px 0 0 8px; }
+.ss-graph-winds span:last-of-type i { border-radius: 0 8px 8px 0; }
+.ss-graph-winds small { display: block; color: #64748b; font-size: var(--text-caption); font-weight: 500; }
+.ss-graph-winds b { position: absolute; z-index: 1; top: -3px; width: 5px; height: 14px; border: 1.5px solid #fff; border-radius: 4px; background: var(--ss-graph-ink); transform: translateX(-50%); }
+
+.ss-graph-dial {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid #f6d58b;
+  border-radius: var(--radius-round);
+  background: radial-gradient(circle at 50% 30%, #fff, #fef3c7);
+}
+.ss-graph-dial i { position: absolute; top: -7px; padding: 0 3px; border-radius: 6px; background: #fff; color: #78350f; font: 800 12px/13px var(--font-sans); }
+.ss-graph-dial svg { fill: #0369a1; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+
+@media (forced-colors: active) {
+  .ss-graph-legend i, .ss-graph-mini__wind i, .ss-graph-winds i, .ss-graph-winds b { forced-color-adjust: none; }
+}

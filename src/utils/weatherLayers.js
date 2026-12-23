@@ -4,6 +4,8 @@
  * themselves are added and removed by weatherLayerHost.js.
  */
 
+import { RAIN_STOPS, WIND_RANGE, WIND_STOPS } from './weatherScales.js';
+
 const MINUTE = 60_000;
 
 /** One at a time: tapping the lit switch turns it off, the other one takes over. */
@@ -82,11 +84,14 @@ export function fastestWindKmh(answers) {
     return fastest;
 }
 
-// Metres per second to colour: the wind blues of the venue card, darker where
-// it's stronger, and paler ones for the After Dark map.
-const WIND_RANGE = { min: 0, max: 17 };
-const DAY_STOPS = [0, '#0ea5e9', 3, '#0284c7', 8, '#075985', 17, '#082f49'];
-const NIGHT_STOPS = [0, '#bae6fd', 3, '#7dd3fc', 8, '#38bdf8', 17, '#0ea5e9'];
+/**
+ * The radar paints rain, snow and mixed rain from three scales in one layer.
+ * Only the first is ours. It has to be set by its path once the layer is on:
+ * passed in as an option it replaces all three, and snow would vanish.
+ */
+const RAIN_SCALE_PATH = 'sample.colorscale.masks[0].colorscale.stops';
+// Streets and suburb names still show through heavy rain.
+const RAIN_OPACITY = 0.8;
 
 /**
  * What the library needs to draw a layer.
@@ -95,8 +100,8 @@ const NIGHT_STOPS = [0, '#bae6fd', 3, '#7dd3fc', 8, '#38bdf8', 17, '#0ea5e9'];
  *   change on a layer already showing, by the library's own paint path.
  */
 export function weatherLayerSpec({ layer, night = false, still = false, windKmh = null, zoom, pixelRatio }) {
-    if (layer === 'rain') return { id: 'radar', options: undefined, live: {} };
-    const stops = night ? NIGHT_STOPS : DAY_STOPS;
+    if (layer === 'rain') return { id: 'radar', options: undefined, live: { opacity: RAIN_OPACITY, [RAIN_SCALE_PATH]: RAIN_STOPS } };
+    const stops = WIND_STOPS[night ? 'night' : 'day'];
     const sample = { colorscale: { range: WIND_RANGE, stops } };
     const look = { opacity: windOpacity(zoom), 'sample.colorscale.stops': stops };
     if (still) {
@@ -109,7 +114,7 @@ export function weatherLayerSpec({ layer, night = false, still = false, windKmh 
     return {
         id: 'wind-particles',
         live: { ...look, 'particle.density': density, 'particle.speedFactor': speedFactor },
-        options: { paint: { sample, particle: { density, speedFactor, size: 2, trailsFadeFactor: 0.99, trails: true } } },
+        options: { paint: { sample, particle: { density, speedFactor, size: 3, trailsFadeFactor: 0.99, trails: true } } },
     };
 }
 

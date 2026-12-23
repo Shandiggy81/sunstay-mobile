@@ -103,6 +103,8 @@ test('sun report puts best sides first and keeps year and season details accessi
     const toggle = sides.nth(index);
     await expect(toggle.locator('.ss-sun-report__side-times')).toHaveText(times);
     await expect(toggle).toHaveAccessibleName(new RegExp(`^${name} `));
+    await expect(toggle.locator('[data-facing-dial]')).toBeVisible();
+    await expect(toggle.locator('[data-sun-rating]')).toHaveText(['Lots of sun', 'Good sun', 'A little sun', 'No direct sun'][index]);
   }
   await expect(sides.first()).toHaveAttribute('aria-expanded', 'true');
   const firstPanelId = await sides.first().getAttribute('aria-controls');

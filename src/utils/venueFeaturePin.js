@@ -1,8 +1,28 @@
-import { areaUpdateLine, currentAreaUpdates, warmthFromUpdates } from './areaUpdates.js';
+import { UPDATE_KINDS, currentAreaUpdates, warmthFromUpdates } from './areaUpdates.js';
+
+export const liveFilters = Object.entries(UPDATE_KINDS).map(([kind, { label, icon }]) => ({ id: 'live-' + kind, label, clay: icon }));
+export const isLiveFilter = id => id.startsWith('live-');
+export const matchesLiveFilters = (entry, ids) => ids.every(id => entry?.activeKinds?.includes(id.slice(5)));
 
 /**
- * Live warmth status for a venue: only what the venue switched on through the
- * partner preview counts as "on now". A venue row's stored fireplaceOn /
+ * The pin's spoken name and the list row's note: every update, grouped by its
+ * area so the name isn't repeated ("Umbrellas up, Heaters on · Courtyard").
+ * Keep all areas, including two with the same kind.
+ */
+export function liveAreaNote(entry) {
+    if (!entry?.areaUpdates?.length) return null;
+    const source = entry.source === 'venue_staff' ? 'venue report' : 'preview';
+    const areas = new Map();
+    for (const { areaId, area, kind } of entry.areaUpdates) {
+        if (!areas.has(areaId)) areas.set(areaId, { area, labels: [] });
+        areas.get(areaId).labels.push(UPDATE_KINDS[kind].label);
+    }
+    return [...areas.values()].map(({ area, labels }) => `${labels.join(', ')} · ${area}`).join('; ') + ' · ' + source;
+}
+
+/**
+ * Live warmth status comes from area updates only, with a separate source
+ * for the device preview. A venue row's stored fireplaceOn /
  * heatersOn is not live (it was seed data and never changes), so it is
  * ignored: a stored "on" would contradict the owner turning it off.
  * `liveFeatures` is the venue's entry from the live venue-feature map.
@@ -18,30 +38,20 @@ export function venueFeaturePinState(_venue, liveFeatures) {
     return fireplaceOn || heatersOn ? 'heater' : null;
 }
 
-const WARMTH_KINDS = new Set(['heaters', 'fireplace', 'firepit']);
-
-/**
- * The list row's one-line live note: a warmth update running now ("Heaters on ·
- * Terrace"), marked as this device's preview, or null. The card lists every
- * update with its times (LiveAreaUpdates).
- */
-export function liveWarmthNote(liveFeatures, now = Date.now()) {
-    const warm = currentAreaUpdates(liveFeatures?.areaUpdates, now).filter(update => WARMTH_KINDS.has(update.kind));
-    if (!warm.length) return null;
-    return `${areaUpdateLine(warm[0])}${warm.length > 1 ? ` +${warm.length - 1} more` : ''} · preview`;
-}
-
 /**
  * The saved preview as everything else reads it: per venue, only the area
  * updates still running at `now`, and the warmth flags they imply. Older
  * whole-venue switches (heaters, fireplace, sun) had no area or end time, so
  * they are dropped rather than shown as live.
  */
-export function currentLiveFeatures(features, now = Date.now()) {
+export function currentLiveFeatures(features, now = Date.now(), source = 'preview') {
     const out = {};
     for (const [venueId, saved] of Object.entries(features && typeof features === 'object' ? features : {})) {
         const areaUpdates = currentAreaUpdates(saved?.areaUpdates, now);
-        if (areaUpdates.length) out[venueId] = { areaUpdates, ...warmthFromUpdates(areaUpdates) };
+        if (areaUpdates.length) out[venueId] = {
+            areaUpdates, activeKinds: [...new Set(areaUpdates.map(update => update.kind))],
+            source, ...warmthFromUpdates(areaUpdates),
+        };
     }
     return out;
 }

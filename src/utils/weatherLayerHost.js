@@ -27,9 +27,11 @@ const streaksSpent = new WeakSet();
  * @param {{ id: string, secret: string } | null} options.credentials
  * @param {() => Promise<{ MapboxMapController: Function, Account: Function }>} options.loadLibrary
  * @param {(status: 'loading' | 'ready' | 'failed' | 'unavailable' | null, error?: Error) => void} [options.onStatus]
+ * @param {(time: { layer: 'rain' | 'wind', at: Date } | null) => void} [options.onTime] the moment the weather on the map
+ *   is for, from the service's own list of times; null while nothing is showing or it gives no times
  */
 export function createWeatherLayerHost({
-    map, credentials, loadLibrary, onStatus = () => {}, pixelRatio = 2, now = Date.now,
+    map, credentials, loadLibrary, onStatus = () => {}, onTime = () => {}, pixelRatio = 2, now = Date.now,
     readyTimeoutMs = 15_000, loadTimeoutMs = 12_000, settleMs = 400,
 }) {
     const layers = new Map(); // library id → { state, shown, retry, painted, parts, timer }
@@ -42,6 +44,7 @@ export function createWeatherLayerHost({
     let setupFailed = false;
     let working = null;
     let reported = null;
+    let reportedTime = null;
     let stopWaitingForMap = null;
     let disposed = false;
 
@@ -52,6 +55,25 @@ export function createWeatherLayerHost({
     // Wind nobody can see isn't drawn: it would still redraw the map 60 times a second.
     const inSight = want => want.layer === 'rain' || (want.layer === 'wind' && !want.covered && windOpacity(zoom()) > 0);
 
+    /** The newest of the layer's own times that isn't after the library's clock: the one it draws. */
+    function timeShown(layer) {
+        let newest = null;
+        attempt(() => {
+            for (const at of layer.parts[0]?.source?.metadata?.getAllValidTimes() ?? []) {
+                if (at <= clockAt && (newest === null || at > newest)) newest = at;
+            }
+        });
+        return newest;
+    }
+
+    function reportTime(status) {
+        const at = status === 'ready' ? timeShown(layers.get(specFor(wanted).id)) : null;
+        const key = at && `${wanted.layer} ${at.getTime()}`;
+        if (disposed || key === reportedTime) return;
+        reportedTime = key;
+        onTime(at && { layer: wanted.layer, at });
+    }
+
     function report(error) {
         let status = null;
         if (wanted.layer) {
@@ -59,6 +81,7 @@ export function createWeatherLayerHost({
             else if (setupFailed) status = 'failed';
             else status = layers.get(specFor(wanted).id)?.state ?? 'loading';
         }
+        reportTime(status);
         if (disposed || status === reported) return;
         reported = status;
         onStatus(status, error);
@@ -178,8 +201,9 @@ export function createWeatherLayerHost({
     }
 
     function add({ id, options, live }) {
-        // `options` already carries the live paint, all but the fade.
-        const layer = { state: 'loading', shown: true, retry: false, painted: { ...live, opacity: 1 }, parts: [], timer: null };
+        // `options` already carries the live paint, all but the fade. Without options, all of it is still to come.
+        const painted = options ? { ...live, opacity: 1 } : { opacity: 1 };
+        const layer = { state: 'loading', shown: true, retry: false, painted, parts: [], timer: null };
         layers.set(id, layer);
         drewStreaks ||= id === 'wind-particles';
         const mine = act => () => { if (!disposed && layers.get(id) === layer) act(); };

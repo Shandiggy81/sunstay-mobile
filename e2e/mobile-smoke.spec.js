@@ -158,6 +158,49 @@ test('Elwood Bathers uses the original clay art for all six venue features', asy
   }
 });
 
+test('toilets inside the venue and public ones nearby are separate, and only a listed one is called accessible', async ({ page }) => {
+  await page.goto('/?venue=dv-02');
+  const access = page.getByRole('article', { name: 'The Emerson Rooftop', exact: true }).getByRole('region', { name: 'Getting in and around' });
+  // Nothing is confirmed about this venue's own toilets, so nothing is claimed.
+  await expect(access.getByRole('heading', { name: 'Inside the venue' })).toBeVisible();
+  await expect(access.getByText(/aren't confirmed for this venue yet/)).toBeVisible();
+  const accessible = access.locator('[data-public-toilet="accessible"]');
+  await expect(accessible.getByRole('heading', { name: 'Wheelchair-accessible public toilet' })).toBeVisible();
+  await expect(accessible.locator('img')).toHaveAttribute('src', /\/public-toilet-accessible(?:-[^/]+)?\.webp$/);
+  const walk = accessible.getByRole('link', { name: /^Walk there: directions to Prahran Market$/ });
+  await expect(walk).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-37\.\d+%2C14[45]\.\d+&travelmode=walking$/);
+  await expect(accessible.getByRole('link', { name: /^Details: / })).toHaveAttribute('href', /^https:\/\/toiletmap\.gov\.au\/facility\//);
+  const any = access.locator('[data-public-toilet="any"]');
+  await expect(any.locator('img')).toHaveAttribute('src', /\/public-toilet(?:-(?!accessible)[^/]+)?\.webp$/);
+  await expect(any).toContainText('Not every one is wheelchair accessible.');
+  for (const link of await access.getByRole('link').all()) {
+    await link.scrollIntoViewIfNeeded();
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('a feature switched on glows on the card and the list row, and says it is a preview', async ({ page }) => {
+  const now = new Date('2026-10-19T00:00:00Z');
+  await page.clock.setFixedTime(now);
+  await page.addInitScript(saved => localStorage.setItem('ss-partner-live-preview', saved), JSON.stringify({
+    savedAt: +now - 60000, features: { 'dv-01': { areaUpdates: [
+      { areaId: 'a', area: 'Lounge', areaKind: 'inside', kind: 'fireplace', updatedAt: '2026-10-18T23:58:00Z', expiresAt: '2026-10-19T01:58:00Z' },
+      { areaId: 'b', area: 'Main room', areaKind: 'inside', kind: 'aircon', updatedAt: '2026-10-18T23:58:00Z', expiresAt: '2026-10-19T01:58:00Z' },
+    ] } },
+  }));
+  await page.goto('/?venue=dv-01');
+  const card = page.getByRole('article', { name: 'Wonderland Bar', exact: true });
+  await expect(card.locator('.ss-venue-live-note .ss-feature[data-on][data-feature="fireplace"]')).toBeVisible();
+  await expect(card.locator('.ss-venue-live-note .ss-feature[data-on][data-feature="aircon"]')).toBeVisible();
+  await expect(card.getByText('Partner preview on this device')).toBeVisible();
+  await card.getByRole('button', { name: 'Close venue details' }).tap();
+  await page.getByRole('button', { name: /Show venue list$/ }).click();
+  await page.getByRole('searchbox').or(page.getByRole('combobox')).first().fill('Wonderland');
+  const row = page.locator('.ss-venue-list-card').filter({ hasText: 'Wonderland Bar' }).first();
+  await expect(row.locator('.ss-vlc-moment--live')).toContainText('Fireplace lit · Lounge; Air con on · Main room · preview');
+  await expect(row.locator('.ss-vlc-moment--live .ss-feature[data-on]')).toHaveCount(2);
+});
+
 test('Food & drink rows share selection with Quick picks and summarize it when collapsed', async ({ page }) => {
   await openFilters(page);
   const food = sheet(page).getByRole('button', { name: /^Food & drink/ });
