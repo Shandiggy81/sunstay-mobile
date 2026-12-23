@@ -2,13 +2,15 @@ import { useState, useEffect } from 'react';
 import { shouldFetchRemote } from './shouldFetchRemote';
 import { fetchOpenMeteoResponse } from '../utils/openMeteoClient';
 
-// In-memory cache: key = "lat,lng", value = { aqLabel, expiresAt }
+// In-memory cache: key = "lat,lng", value = { aqLabel, pm25, expiresAt }
 const _cache = new Map();
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 const FETCH_TIMEOUT_MS = 4000;
 
 export function useOpenAQ(lat, lng, { enabled = true } = {}) {
   const [aqLabel, setAqLabel] = useState('–');
+  // The average behind the label, in µg/m³; null when there is none.
+  const [pm25, setPm25] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
@@ -20,6 +22,7 @@ export function useOpenAQ(lat, lng, { enabled = true } = {}) {
     const cached = _cache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) {
       setAqLabel(cached.aqLabel);
+      setPm25(cached.pm25);
       setError(false);
       return;
     }
@@ -60,17 +63,19 @@ export function useOpenAQ(lat, lng, { enabled = true } = {}) {
         const values = allValues.slice(currentHour, currentHour + 8).filter(v => v !== null);
 
         let label = '–';
+        let avg = null;
         if (values.length) {
-          const avg = values.reduce((a, b) => a + b, 0) / values.length;
+          avg = values.reduce((a, b) => a + b, 0) / values.length;
           if (avg <= 10) label = 'Pristine';
           else if (avg <= 25) label = 'Good';
           else if (avg <= 50) label = 'Moderate';
           else label = 'Poor';
         }
 
-        _cache.set(cacheKey, { aqLabel: label, expiresAt: Date.now() + CACHE_TTL_MS });
+        _cache.set(cacheKey, { aqLabel: label, pm25: avg, expiresAt: Date.now() + CACHE_TTL_MS });
         if (!cancelled) {
           setAqLabel(label);
+          setPm25(avg);
           setError(false);
         }
       } catch (e) {
@@ -81,6 +86,7 @@ export function useOpenAQ(lat, lng, { enabled = true } = {}) {
         if (e?.name === 'AbortError' && !timedOut) return;
         console.error('AQ Error:', e?.message);
         setAqLabel('–');
+        setPm25(null);
         setError(true);
       } finally {
         clearTimeout(timeoutId);
@@ -96,5 +102,5 @@ export function useOpenAQ(lat, lng, { enabled = true } = {}) {
     };
   }, [lat, lng, enabled]);
 
-  return { aqLabel, loading, error };
+  return { aqLabel, pm25, loading, error };
 }

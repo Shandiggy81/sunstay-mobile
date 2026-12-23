@@ -2,10 +2,9 @@ import { venueSourceNote } from '../utils/venueSource';
 import { footerPrimaryAction, websiteHostLabel } from '../utils/venueFooterActions.js';
 import React, { memo, useState, useMemo, useRef, useId, useLayoutEffect, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence, useDragControls, useMotionValue, useTransform, useSpring } from 'framer-motion';
-import { X, Wind, Globe, Navigation, ExternalLink, ChevronDown, MapPin } from 'lucide-react';
+import { X, Globe, Navigation, ExternalLink } from 'lucide-react';
 import VenueDetailErrorBoundary from './VenueDetailErrorBoundary';
 import ForecastErrorBoundary from './common/ForecastErrorBoundary';
-import WindComfortPanel from './WindComfortPanel';
 import OutsideToday, { OutsideVerdict } from './OutsideToday.jsx';
 import WindToday from './WindToday.jsx';
 import RoomSunCard from './RoomSunCard';
@@ -27,16 +26,15 @@ import { clayScene, sceneInputs } from '../utils/clayScene.js';
 import { dayModelSun } from '../utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
-import { windTodayInputs } from '../utils/windToday.js';
+import { goodTimes, windTodayChart, windTodayInputs } from '../utils/windToday.js';
+import { bestGlance, listedComforts, sunGlance } from '../utils/venueGlance.js';
 import ClayIcon from './common/ClayIcon';
 import {
   AboutAndHours,
   VenueSourceNote,
-  HappyHourSection,
   PartnerExtrasSection,
   HourByHour,
   TodaysSun,
-  TonightFeelSection,
   VenueHero,
   VenueInfoHeader,
   VenueOfferingsList,
@@ -46,10 +44,11 @@ import {
   VibeSection,
   AccessSection,
   AreaRulesSection,
-  LiveAreaUpdates,
   MenuSection,
   SECTION_TITLE,
 } from './VenueCardSections';
+import ConditionCards from './ConditionCards.jsx';
+import { HappyHourSection, ListedComforts, LiveAreaUpdates, VenueGlance } from './VenueGlance.jsx';
 import { useOpenAQ } from '../hooks/useOpenAQ';
 import { useTomorrowRain } from '../hooks/useTomorrowRain';
 import { useDeferredForecastReady } from '../hooks/useDeferredForecastReady';
@@ -84,8 +83,6 @@ import { venueHoursView, verifiedHappyHour } from '../utils/venueHours';
 import { ESPY_HOURS_URL, venueVisitHours, visitSunDay } from '../utils/venueVisitHours.js';
 import { venueTypeLabel } from '../utils/venueTypeLabel';
 
-const MICRO_LABEL = 'text-caption font-semibold text-slate-600';
-
 // Keep the name and sun condition visible once the compact top row scrolls away.
 const COMPACT_HEADER_AT = 140;
 
@@ -93,88 +90,6 @@ const finite = (value) => {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
-
-// ── Live microclimate panel ────────────────────────────────
-// Surfaces the cached venues_in_bbox readings: sun_now / sun_hour_fraction
-// (Melbourne-local hour), effective_sun, wind_shelter_score (exposure),
-// effective_wind (m/s at the venue) and comfort_hint.
-// Rendered only when the venue actually has a profile row.
-const MicroclimatePanel = memo(function MicroclimatePanel({ reading, atLabel }) {
-  if (!reading?.available) return null;
-
-  const pct = reading.sunFraction == null ? 0 : Math.round(reading.sunFraction * 100);
-  const isEstimate = reading.confidence != null && reading.confidence < 0.5;
-
-  return (
-    <div className="rounded-2xl border border-amber-500/15 bg-white p-3.5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className={MICRO_LABEL}>Microclimate at {atLabel}</span>
-        {reading.isLiveSun ? (
-          <span className="flex items-center gap-1.5 text-caption font-semibold text-amber-900">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-pill bg-amber-300" aria-hidden="true" />
-            Live
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex items-baseline gap-2">
-        <span className="text-title font-bold leading-none tabular-nums tracking-normal text-slate-900">
-          {reading.sunPercent}
-        </span>
-        {reading.sunLabel ? (
-          <span className="min-w-0 [overflow-wrap:anywhere] text-body font-semibold text-slate-700">
-            {reading.sunLabel}
-          </span>
-        ) : null}
-      </div>
-
-      <div
-        className="mt-2.5 h-1.5 w-full overflow-hidden rounded-pill bg-slate-900/[0.08]"
-        role="progressbar"
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={`Sun availability at ${atLabel}`}
-      >
-        <div className="h-full rounded-pill bg-amber-500" style={{ width: `${pct}%` }} />
-      </div>
-
-      {(reading.windLabel || reading.comfortHint) && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          {reading.windLabel ? (
-            <span className="inline-flex items-center gap-1.5 rounded-pill bg-slate-100 px-2.5 py-1 text-caption font-semibold text-slate-700">
-              <Wind size={12} aria-hidden="true" />
-              {reading.windLabel}
-            </span>
-          ) : null}
-          {reading.comfortHint ? (
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-secondary font-semibold text-slate-600">
-              {reading.comfortHint}
-            </span>
-          ) : null}
-        </div>
-      )}
-
-      {isEstimate ? (
-        <p className="mt-2.5 text-caption font-semibold leading-snug text-slate-600">
-          Modelled from street geometry, not measured on site.
-        </p>
-      ) : null}
-    </div>
-  );
-});
-
-const ShieldBar = ({ label, value, color }) => (
-  <div className="flex flex-col gap-1.5">
-    <div className="flex justify-between">
-      <span className={MICRO_LABEL}>{label}</span>
-      <span className="text-caption font-bold tabular-nums text-slate-700">{Math.round(value * 100)}%</span>
-    </div>
-    <div className="h-1.5 rounded-pill bg-slate-900/[0.07]">
-      <div className="h-full rounded-pill" style={{ width: `${value * 100}%`, background: color }} />
-    </div>
-  </div>
-);
 
 const RoomIntelligencePanel = ({ roomIntelligence }) => {
   if (!roomIntelligence) return null;
@@ -194,71 +109,6 @@ const RoomIntelligencePanel = ({ roomIntelligence }) => {
         </li>
       ))}
     </ul>
-  );
-};
-
-// ── More weather detail ─────────────────────────────────────
-// UV, air quality, rain radar and wind comfort come from rate-limited
-// third-party APIs, so they load only when someone opens this section.
-const MoreWeatherDetail = ({ open, onToggle, venueId, uvIndex, aqLabel, rainArrivalMins, rainArrivalLabel, venue, microclimate, microclimateEntry = null, microclimateAtLabel, shielding, windSection = null, windSectionShown = false, windDay = null, windRows = null }) => {
-  // Per card: the partner preview's guest view can sit on the page beside this card.
-  const panelId = useId();
-  return (
-    <div className="flex flex-col gap-2.5">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        className="ss-venue-more-weather"
-      >
-        <Wind size={22} aria-hidden="true" /><span className="flex-1">UV, air quality and wind comfort</span>
-        <ChevronDown size={18} aria-hidden="true" className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? (
-        <div id={panelId} className="ss-venue-weather-details flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-3.5">
-              <span className={MICRO_LABEL}>UV index</span>
-              <span className="mt-0.5 block text-section font-bold tabular-nums text-slate-900">
-                {uvIndex == null ? '–' : `${Math.round(uvIndex)} · ${uvIndex >= 8 ? 'Very high' : uvIndex >= 6 ? 'High' : uvIndex >= 3 ? 'Moderate' : 'Low'}`}
-              </span>
-            </div>
-            <div className="rounded-2xl border border-slate-900/[0.08] bg-white p-3.5">
-              <span className={MICRO_LABEL}>Air quality</span>
-              <span className="mt-0.5 block [overflow-wrap:anywhere] text-section font-bold text-slate-900">{aqLabel ?? '–'}</span>
-            </div>
-          </div>
-          {rainArrivalMins !== null && rainArrivalMins <= 45 && rainArrivalLabel ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-50 p-3.5" role="status">
-              <ClayIcon name="rain" size={36} />
-              <div className="min-w-0">
-                <p className="text-body font-bold leading-snug text-slate-900">{rainArrivalLabel}</p>
-                <p className="text-secondary font-semibold text-slate-700">Rain nearby on radar. Covered seating is the safer bet.</p>
-              </div>
-            </div>
-          ) : null}
-          <MicroclimatePanel reading={microclimate} atLabel={microclimateAtLabel} />
-          {shielding ? (
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-900/[0.08] bg-white p-3.5">
-              <span className={MICRO_LABEL}>Shelter</span>
-              {shielding.windbreak != null && <ShieldBar label="Windbreak" value={Math.min(1, Math.max(0, Number(shielding.windbreak)))} color="#64748B" />}
-              {shielding.rainCover != null && <ShieldBar label="Rain cover" value={Math.min(1, Math.max(0, Number(shielding.rainCover)))} color="#94A3B8" />}
-              {shielding.shade != null && <ShieldBar label="Shade" value={Math.min(1, Math.max(0, Number(shielding.shade)))} color="#F59E0B" />}
-            </div>
-          ) : null}
-          <ForecastErrorBoundary>
-            <WindComfortPanel venue={venue} microclimate={microclimateEntry} windSectionShown={windSectionShown}
-              day={windDay} dayRows={windRows} />
-          </ForecastErrorBoundary>
-          {windSection ? (
-            <ForecastErrorBoundary>
-              <WindToday {...windSection} />
-            </ForecastErrorBoundary>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
   );
 };
 
@@ -564,7 +414,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const rainChance = finite(liveWeather?.precipProbability);
   const uvIndex = finite(liveWeather?.uvi ?? liveWeather?.uvIndex);
 
-  const { aqLabel } = useOpenAQ(lat, lng, { enabled: auxEnabled });
+  const { aqLabel, pm25 } = useOpenAQ(lat, lng, { enabled: auxEnabled });
   const { rainArrivalMins, rainArrivalLabel } = useTomorrowRain(lat, lng, { enabled: auxEnabled });
 
   const offerings = useMemo(() => venueOfferings(venue), [venue]);
@@ -676,6 +526,14 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const headerCondition = showStay ? null
     : outside ? sunCondition(outside, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone })
     : nightAtScoreTime ? AFTER_DARK : null;
+  // The first answers, from now on: they don't follow the slider (utils/venueGlance.js).
+  const nowCondition = outside ? sunCondition({ ...outside, selectedHour: outside.nowHour, raining: skyNowView?.rain === 'raining' },
+    { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone }) : null;
+  const afterDark = nowCondition?.state === 'dark' && Boolean(tonight);
+  const sunTile = afterDark ? null : sunGlance(nowCondition);
+  const bestTile = !outside || !windInputs || nowCondition?.state === 'dark' ? null
+    : bestGlance(goodTimes(outside, windTodayChart(outside, windInputs), visitHours), { hoursChecked: Boolean(visitHours) });
+  const comforts = listedComforts(venue, { offerings, updates: liveUpdates });
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
   const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
   // The weather row follows the chosen hour.
@@ -802,8 +660,6 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                   <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
                   {details?.loading && <p className="ss-venue-sun-caption" role="status">Loading venue details…</p>}
                   {details?.error && <p className="ss-venue-sun-caption" role="alert">Venue details unavailable. <button type="button" className="min-h-11 underline" onClick={details.retry}>Try again</button></p>}
-                  <LiveAreaUpdates updates={liveUpdates} timeZone={venueTimeZone} />
-
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
                     <OutsideVerdict model={outside} />
                     {!outside && <>
@@ -811,6 +667,10 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       <p className="ss-venue-sun-sentence">{staySun?.sentence ?? outsideSentence}</p>
                     </>}
                     {weatherUnavailable && !weatherLoading ? <p className="ss-venue-sun-caption" role="status">Live weather is unavailable right now, so the forecast below is limited.</p> : null}
+                    <LiveAreaUpdates updates={liveUpdates} timeZone={venueTimeZone} />
+                    <VenueGlance sun={sunTile} best={bestTile} tonight={tonight} hours={hoursView.verified ? hoursView.text : null} />
+                    <ListedComforts comforts={comforts} />
+                    <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
 
                     {outside ? (
                       <ForecastErrorBoundary>
@@ -903,7 +763,9 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                   {outside ? null : <VenueWeatherNow tiles={statTiles} rainChance={rainChance} />}
                   {rain ? <div className="ss-venue-rain-row"><ClayIcon name="rain" size={28} /><div><p>{rain.title}</p>{rain.detail ? <p>{rain.detail}</p> : null}</div></div> : null}
                   <ForecastErrorBoundary><HourByHour items={hours} forecastLabel={forecastLabel} /></ForecastErrorBoundary>
-                  <TonightFeelSection view={tonight} />
+                  <ConditionCards open={moreOpen} onToggle={() => setMoreOpen(v => !v)} uvIndex={uvIndex} aqLabel={aqLabel} pm25={pm25}
+                    rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding}
+                    windSection={showStay ? windSection : null} windSectionShown={Boolean(windSection)} windDay={dayModel} windRows={dayWind?.rows ?? null} />
                   {sunSection === 'cafe' ? <CafeSunMonths venue={venue} daily={outdoorDay} suggestionDay={suggestionDay} horizon={sunHorizon} timeZone={venueTimeZone} /> : null}
                   {typedMoments ? <CafeSunMonths venue={venue} daily={outdoorDay} suggestionDay={suggestionDay} horizon={sunHorizon} timeZone={venueTimeZone} venueType={typedMoments} /> : null}
                   {sunSection === 'moments' && !typedMoments && venuePerfectFor(suggestionMoments) ? <div className="ss-venue-summary-row"><ClayIcon name="sun" size={32} /><p>Best for {venuePerfectFor(suggestionMoments)}</p></div> : null}
@@ -914,19 +776,15 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                     {sunSection === 'cafe' ? <CafeSunFacts venue={venue} microclimateEntry={microclimateEntry} now={now} /> : null}
                     {typedMoments ? <CafeSunFacts venue={venue} microclimateEntry={microclimateEntry} now={now} venueType={typedMoments} /> : null}
                     <VenueOfferingsList key={venue?.id} offerings={offeringsBesideCafeFacts(offerings, cafeFactKeys)} amenities={amenities} />
-                    {address || (onCenter && hasValidCoordinates) ? <div className="ss-venue-fact"><MapPin size={22} aria-hidden="true" /><span>{address ?? displayName}</span>
+                    {address || (onCenter && hasValidCoordinates) ? <div className="ss-venue-fact"><ClayIcon name="map-pin" size={40} /><span>{address ?? displayName}</span>
                       {onCenter && hasValidCoordinates ? <button type="button" onClick={() => onCenter(venue)} className="ss-venue-text-action ss-action ss-action--tertiary">Map</button>
                         : mapsUrl ? <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">Map</a> : null}
                     </div> : null}
                     <AboutAndHours hours={hoursView} websiteUrl={visitHours?.note ? ESPY_HOURS_URL : share.websiteUrl} />
                     <AccessSection access={venueAccessFacts(withPartnerAccess(venue, partnerTools))} publicToilet={publicToilet} />
                     <AreaRulesSection areas={partnerAreaRules} />
-                    <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
                     <MenuSection menu={partnerMenu} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />
-                    <MoreWeatherDetail open={moreOpen} onToggle={() => setMoreOpen(v => !v)} venueId={venue?.id} uvIndex={uvIndex} aqLabel={aqLabel}
-                      rainArrivalMins={rainArrivalMins} rainArrivalLabel={rainArrivalLabel} venue={venue} microclimate={microclimate} microclimateEntry={microclimateEntry} microclimateAtLabel={microclimateAtLabel} shielding={shielding}
-                      windSection={showStay ? windSection : null} windSectionShown={Boolean(windSection)} windDay={dayModel} windRows={dayWind?.rows ?? null} />
                   </section>
                   <VibeSection onManage={handleManage} venueName={displayName} />
                   <VenueSourceNote note={venueSourceNote(venue)} />

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { venueAccessFacts, accessSourceLine } from './venueAccess.js';
+import { venueAccessFacts, venueAccessibleToilet, accessSourceLine } from './venueAccess.js';
 
 const texts = venue => venueAccessFacts(venue).facts.map(f => f.text);
 
@@ -21,7 +21,7 @@ test('a fully described venue reads in plain English', () => {
     assert.deepEqual(result.facts.map(f => [f.icon, f.text, f.tone]), [
         ['ramp', 'Step-free entry', 'good'],
         ['lift', 'Lift to every floor including the rooftop', 'good'],
-        ['wheelchair', 'Accessible toilet (ground floor)', 'good'],
+        ['toilet-accessible', 'Accessible toilet (ground floor)', 'good'],
         ['toilet', 'Nearest toilet on the same floor, about 10 m from the bar', 'good'],
     ]);
     assert.equal(accessSourceLine(result), 'Checked by SunStay, Oct 2026');
@@ -85,4 +85,12 @@ test('the way in to each area’s seating is said per area, as given', () => {
         ['Mezzanine seating: steps', 'heads-up'],
     ]);
     assert.equal(access.source, 'partner_preview');
+});
+
+test('an accessible toilet inside is yes or no only when it was stated', () => {
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ access_accessible_toilet: true })), 'yes');
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ access_accessible_toilet: false })), 'no');
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ access_step_free_entry: true })), 'unknown');
+    assert.equal(venueAccessibleToilet(venueAccessFacts({ tags: ['Wheelchair Accessible'] })), 'unknown', 'the tag says nothing about the toilet');
+    assert.equal(venueAccessibleToilet(null), 'unknown');
 });

@@ -10,6 +10,7 @@ import sunsetBadgeUrl from '../../assets/clay/cocktail.webp';
 import { clayPinUrls } from '../../utils/clayVenuePins.js';
 import { clusterSize, pinAccessibleName } from '../../utils/sunPin.js';
 import { clayIconUrl } from '../common/ClayIcon.jsx';
+import '../common/featureGlow.css';
 import './mapPins.css';
 
 /** 96px clay pin icons (utils/clayVenuePins), hashed or inlined by Vite. */

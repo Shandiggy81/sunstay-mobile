@@ -80,10 +80,10 @@ test('a shared bundled venue updates its open card as soon as live data returns'
     try {
         const bundled = page.getByRole('article', { name: 'The Espy', exact: true });
         await expect(bundled).toBeVisible();
-        await expect(bundled.getByText(/Sun–Thu 12pm/)).toBeVisible();
+        await expect(bundled.locator('[data-venue-glance]').getByText(/Sun–Thu 12pm/)).toBeVisible();
         release([recoveredEspy]);
         await expect(page.getByRole('article', { name: recoveredEspy.venueName, exact: true })
-            .getByText(recoveredEspy.opening_hours)).toBeVisible();
+            .locator('[data-venue-glance]').getByText(recoveredEspy.opening_hours)).toBeVisible();
         await expect(bundled).toHaveCount(0);
         await expect(page).toHaveURL(/venue=dv-21&from=messenger$/);
     } finally {

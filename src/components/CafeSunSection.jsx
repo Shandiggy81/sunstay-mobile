@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ClayIcon from './common/ClayIcon';
-import { Armchair, Check, Wind } from 'lucide-react';
 import { VenueSunCaption } from './VenueCardSections.jsx';
 import { formatHour } from '../utils/sunForecastState.js';
 import { venueHour } from '../utils/venueTime.js';
@@ -71,15 +70,14 @@ export function CafeSunMonths({ venue, daily, horizon, timeZone, venueType = 'ca
 export function CafeSunFacts({ venue, microclimateEntry, now, venueType = 'cafe' }) {
   const tiles = venueSunCardTiles(venue, { type: venueType, microclimate: microclimateEntry, now });
   if (!tiles.length) return null;
-  return <ul aria-label={SUN_CARD_TYPES[venueType]?.factsLabel ?? 'At this café'}>{tiles.map(tile => {
-    const Icon = tile.key === 'outdoor-tables' ? Armchair : tile.key === 'wind-sheltered' ? Wind : Check;
-    return <li key={tile.key} data-cafe-tile={tile.key} className="ss-venue-fact">
-      <Icon size={22} aria-hidden="true" /><div><span>{tile.label}</span>
+  return <ul aria-label={SUN_CARD_TYPES[venueType]?.factsLabel ?? 'At this café'}>{tiles.map(tile => (
+    <li key={tile.key} data-cafe-tile={tile.key} className="ss-venue-fact">
+      <ClayIcon name={tile.icon} size={44} /><div><span>{tile.label}</span>
         {tile.detail ? <p className="ss-venue-fact-detail">{tile.detail}</p> : null}
         {tile.kind ? <span className="ss-venue-fact-source">Estimated</span> : null}
       </div>
-    </li>;
-  })}</ul>;
+    </li>
+  ))}</ul>;
 }
 
 export default function CafeSunSection({

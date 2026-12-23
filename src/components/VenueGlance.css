@@ -1,0 +1,47 @@
+/* The venue card's first answers: sun, best time, tonight, what's on, what's
+   listed and specials. Shared by the guest card and the partner's guest view. */
+.ss-glance { display: flex; flex-direction: column; gap: 8px; }
+.ss-glance-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 8px; }
+.ss-glance-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 68px;
+  padding: 12px 10px 12px 62px;
+  border-radius: var(--radius-card);
+  background: #f3f5f9;
+}
+.ss-glance-tile[data-tone="sun"] { background: linear-gradient(150deg, #fff6d6, #ffe29a); }
+.ss-glance-tile[data-tone="later"] { background: linear-gradient(150deg, #f4f6fb, #fff1c9); }
+.ss-glance-tile img { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); }
+.ss-glance-tonight img { flex: 0 0 auto; }
+.ss-glance-tile dt { font-size: var(--text-caption); font-weight: 700; line-height: 1.35; color: #475569; }
+.ss-glance-tile dd { font-size: var(--text-caption); font-weight: 600; line-height: 1.4; color: #475569; overflow-wrap: anywhere; }
+.ss-glance-tile dd strong { display: block; font-size: var(--text-section); font-weight: 800; line-height: 1.25; color: #0f172a; }
+.ss-glance-tonight { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(150deg, #eceefb, #f7efe6); }
+.ss-glance-tonight h3 { font-size: var(--text-section); font-weight: 800; line-height: 1.3; color: #0f172a; }
+.ss-glance-tonight p { margin-top: 1px; font-size: var(--text-secondary); font-weight: 600; line-height: 1.45; color: #475569; }
+.ss-glance-hours { display: flex; align-items: center; gap: 8px; font-size: var(--text-secondary); font-weight: 600; line-height: 1.45; color: #475569; }
+
+/* Switched on right now: the map pin's glow, large. */
+.ss-venue-live-note { display: flex; flex-direction: column; gap: 6px; }
+.ss-venue-live-note ul { display: flex; flex-direction: column; gap: 8px; }
+.ss-live-feature { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px 14px; border-radius: var(--radius-card); background: linear-gradient(100deg, #fff1d6, #fffaf0 70%); }
+.ss-live-feature[data-feature="fireplace"] { background: linear-gradient(100deg, #ffd9ba, #fff4e8 70%); }
+.ss-live-feature[data-feature="umbrellas"] { background: linear-gradient(100deg, #fbe0d6, #fff8f2 70%); }
+.ss-live-feature[data-feature="shelter"] { background: linear-gradient(100deg, #f1e4cd, #fffaf0 70%); }
+.ss-live-feature[data-feature="aircon"] { background: linear-gradient(100deg, #cdecfd, #f3fbff 70%); }
+.ss-live-feature > span:last-child { min-width: 0; font-size: var(--text-section); font-weight: 800; line-height: 1.3; color: #0f172a; overflow-wrap: anywhere; }
+.ss-live-feature small { display: block; margin-top: 2px; font-size: var(--text-secondary); font-weight: 600; color: #475569; }
+.ss-venue-live-note-source { font-size: var(--text-caption); font-weight: 600; color: #64748b; }
+
+/* Listed, not switched on. */
+.ss-comforts h3, .ss-special h3 { font-size: var(--text-section); font-weight: 800; line-height: 1.3; color: #0f172a; }
+.ss-comforts ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; margin-top: 8px; }
+.ss-comforts li { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; text-align: center; color: #334155; }
+.ss-special { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed #e0a84a; border-radius: var(--radius-card); background: #fffaf0; }
+.ss-special > img { flex: 0 0 auto; }
+.ss-special > div { min-width: 0; font-size: var(--text-body); font-weight: 600; line-height: 1.45; color: #475569; overflow-wrap: anywhere; }
+.ss-special__when { font-weight: 700; color: var(--color-gold-text); }

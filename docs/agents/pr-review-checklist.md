@@ -29,9 +29,11 @@ Files: `src/utils/openMeteoClient.js`, `weatherService.js`, `WeatherContext`, th
 - Checked at 390×844 and 320×568: no horizontal page overflow, no ellipsis hiding facts.
 - No text under 12px; sizes come from 22/17/14/13/12.
 - Touch targets are at least 44×44.
-- Gold is the only accent, except sky blue for weather that isn't sun (the wind section, the list rows' wind chips, and
-  the map's Rain and Wind switches with their key); dividers rather than bordered tiles, one chip style, no new
-  `backdrop-filter`.
+- Gold is the main accent. Sky blue is for weather that isn't sun (the wind section, the list rows' wind chips, and the
+  map's Rain and Wind switches with their key) and for public toilets. The other colours belong to comfort features
+  switched on now: ember for a fireplace, amber for heaters, coral for umbrellas, icy blue for air con. They come from
+  `common/featureGlow.css`, on the map pin, the list row and the card alike.
+- Sun and wind graphs use the shared parts in [`graphs.md`](graphs.md). One chip style, no new `backdrop-filter`.
 - Mascot images stay in `src/assets/mascots/` as imports, not in `public/`.
 
 ## Accessibility

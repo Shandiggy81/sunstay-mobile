@@ -1,4 +1,5 @@
 import { areaUpdateLine, currentAreaUpdates, warmthFromUpdates } from './areaUpdates.js';
+import { PIN_FEATURES } from './pinFeatures.js';
 
 /**
  * Live warmth status for a venue: only what the venue switched on through the
@@ -18,17 +19,17 @@ export function venueFeaturePinState(_venue, liveFeatures) {
     return fireplaceOn || heatersOn ? 'heater' : null;
 }
 
-const WARMTH_KINDS = new Set(['heaters', 'fireplace', 'firepit']);
-
 /**
- * The list row's one-line live note: a warmth update running now ("Heaters on ·
- * Terrace"), marked as this device's preview, or null. The card lists every
- * update with its times (LiveAreaUpdates).
+ * The list row's one-line live note: what's switched on now ("Heaters on ·
+ * Terrace"), led by the feature that leads the map pin and marked as this
+ * device's preview, or null. The card lists every update with its times
+ * (LiveAreaUpdates).
  */
-export function liveWarmthNote(liveFeatures, now = Date.now()) {
-    const warm = currentAreaUpdates(liveFeatures?.areaUpdates, now).filter(update => WARMTH_KINDS.has(update.kind));
-    if (!warm.length) return null;
-    return `${areaUpdateLine(warm[0])}${warm.length > 1 ? ` +${warm.length - 1} more` : ''} · preview`;
+export function liveRowNote(liveFeatures, now = Date.now()) {
+    const running = currentAreaUpdates(liveFeatures?.areaUpdates, now);
+    if (!running.length) return null;
+    const lead = PIN_FEATURES.map(({ kinds }) => running.find(update => kinds.includes(update.kind))).find(Boolean) ?? running[0];
+    return `${areaUpdateLine(lead)}${running.length > 1 ? ` +${running.length - 1} more` : ''} · preview`;
 }
 
 /**

@@ -5612,9 +5612,12 @@ body,
 .ss-experience-options > button:focus-visible, .ss-experience-clear:focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: 2px; }
 .ss-discovery-context { margin: 0; color: #334155; font-size: var(--text-caption); font-weight: 700; line-height: 1.5; }
 .ss-discovery-source { margin: 3px 0 0; color: #475569; font-size: var(--text-caption); font-weight: 600; line-height: 1.5; }
-.ss-vlc-moment { display: flex; align-items: center; gap: 5px; min-width: 0; margin: 0; color: var(--color-gold-text); font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; }
-.ss-vlc-moment img { flex-shrink: 0; }
-.ss-vlc-moment span { min-width: 0; overflow-wrap: anywhere; }
+.ss-vlc-moment { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 4px 0 0; padding: 6px 12px 6px 6px; border-radius: var(--radius-pill); background: #fdf6e6; color: var(--color-gold-text); font-size: var(--text-secondary); font-weight: 700; line-height: 1.25; }
+.ss-vlc-moment--live { margin-top: 6px; padding: 8px 14px 8px 10px; background: linear-gradient(100deg, #ffe3c2, #fff7ea 75%); font-size: var(--text-body); font-weight: 800; }
+.ss-vlc-moment--live:has(.ss-feature[data-feature="aircon"]:first-child) { background: linear-gradient(100deg, #cdecfd, #f3fbff 75%); color: #0b4a6f; }
+.ss-vlc-moment-art { display: flex; flex: 0 0 auto; }
+.ss-vlc-moment-art > * + * { margin-left: -8px; }
+.ss-vlc-moment > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 /* Café rows: stable-height, full-width strips, including the loading state, under their clear-day label. */
 .ss-vlc-sun { width: 100%; min-width: 0; }
 .ss-vlc-clear-day { margin: 0 0 2px; color: var(--color-slate-600); font-size: var(--text-caption); font-weight: 700; line-height: 1.4; }

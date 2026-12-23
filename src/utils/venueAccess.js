@@ -13,7 +13,7 @@ import { normaliseTag } from './venueOfferings.js';
  * `icon` is a clay icon name (src/assets/clay).
  *
  * @returns {{
- *   facts: Array<{ key: string, icon: 'ramp'|'stairs'|'lift'|'toilet'|'wheelchair', text: string, tone: 'good'|'heads-up' }>,
+ *   facts: Array<{ key: string, icon: 'ramp'|'stairs'|'lift'|'toilet'|'toilet-accessible'|'wheelchair', text: string, tone: 'good'|'heads-up' }>,
  *   source: 'venue'|'sunstay_visit'|'tag'|null,
  *   verifiedAt: string|null,
  * }}
@@ -50,8 +50,8 @@ export function venueAccessFacts(venue) {
 
     const accessibleToilet = bool(venue?.access_accessible_toilet);
     const accessibleFloor = text(venue?.access_accessible_toilet_floor);
-    if (accessibleToilet === true) add('accessible-toilet', 'wheelchair', accessibleFloor ? `Accessible toilet (${accessibleFloor})` : 'Accessible toilet', 'good');
-    else if (accessibleToilet === false) add('accessible-toilet', 'wheelchair', 'No accessible toilet', 'heads-up');
+    if (accessibleToilet === true) add('accessible-toilet', 'toilet-accessible', accessibleFloor ? `Accessible toilet (${accessibleFloor})` : 'Accessible toilet', 'good');
+    else if (accessibleToilet === false) add('accessible-toilet', 'toilet', 'No accessible toilet', 'heads-up');
 
     const level = ['same floor', 'upstairs', 'downstairs'].includes(venue?.access_toilet_level) ? venue.access_toilet_level : null;
     const metres = finiteOrNull(venue?.access_toilet_distance_m);
@@ -84,4 +84,14 @@ export function accessSourceLine({ source, verifiedAt }, { timeZone = 'Australia
     if (!verifiedAt) return who;
     const when = new Intl.DateTimeFormat('en-AU', { timeZone, month: 'short', year: 'numeric' }).format(new Date(verifiedAt));
     return `${who}, ${when}`;
+}
+
+/**
+ * Whether a guest who needs an accessible toilet can use the venue's own:
+ * 'yes' or 'no' only when it was stated, otherwise 'unknown'. A "wheelchair
+ * accessible" tag says nothing about the toilet.
+ */
+export function venueAccessibleToilet(access) {
+    const fact = access?.facts?.find(entry => entry.key === 'accessible-toilet');
+    return !fact ? 'unknown' : fact.tone === 'good' ? 'yes' : 'no';
 }

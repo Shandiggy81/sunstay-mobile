@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentLiveFeatures, liveWarmth, liveWarmthNote, restoreLivePreview, serialiseLivePreview, venueFeaturePinState } from './venueFeaturePin.js';
+import { currentLiveFeatures, liveWarmth, liveRowNote, restoreLivePreview, serialiseLivePreview, venueFeaturePinState } from './venueFeaturePin.js';
 import { startAreaUpdate } from './areaUpdates.js';
 
 describe('venueFeaturePinState', () => {
@@ -43,14 +43,14 @@ describe('area updates as everything else reads them', () => {
         assert.deepEqual(currentLiveFeatures(null, now), {});
     });
     it('the list row note names the area and says it’s a preview', () => {
-        assert.equal(liveWarmthNote({ areaUpdates: heaters }, now), 'Heaters on · Terrace · preview');
+        assert.equal(liveRowNote({ areaUpdates: heaters }, now), 'Heaters on · Terrace · preview');
         const more = startAreaUpdate(heaters, { area: { id: 'inside', name: 'Main room', kind: 'inside' }, kind: 'fireplace', now: now + 60000 });
-        assert.equal(liveWarmthNote({ areaUpdates: more }, now + 60000), 'Fireplace lit · Main room +1 more · preview');
+        assert.equal(liveRowNote({ areaUpdates: more }, now + 60000), 'Fireplace lit · Main room +1 more · preview');
         const cool = startAreaUpdate([], { area: { id: 'inside', name: 'Main room', kind: 'inside' }, kind: 'aircon', now });
-        assert.equal(liveWarmthNote({ areaUpdates: cool }, now), null, 'air con isn’t warmth');
-        assert.equal(liveWarmthNote({ areaUpdates: heaters }, now + 61 * 60000), null);
-        assert.equal(liveWarmthNote({ heatersOn: true }, now), null);
-        assert.equal(liveWarmthNote(null, now), null);
+        assert.equal(liveRowNote({ areaUpdates: cool }, now), 'Air con on · Main room · preview');
+        assert.equal(liveRowNote({ areaUpdates: heaters }, now + 61 * 60000), null);
+        assert.equal(liveRowNote({ heatersOn: true }, now), null);
+        assert.equal(liveRowNote(null, now), null);
     });
 });
 

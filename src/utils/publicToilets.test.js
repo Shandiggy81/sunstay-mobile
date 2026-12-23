@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nearestAccessibleToilet, publicToiletHours, publicToiletLine, PUBLIC_TOILET_CREDIT } from './publicToilets.js';
+import { nearestAccessibleToilet, publicToiletHours, publicToiletDirectionsUrl, publicToiletLine, PUBLIC_TOILET_CREDIT } from './publicToilets.js';
 import { parseCsv } from './csv.js';
 
 const rows = [
@@ -25,11 +25,11 @@ test('nearest accessible toilet within 500 m, with its facilities', () => {
 
 test('line rounds for walking and names the key and Changing Places', () => {
     assert.equal(publicToiletLine(null), null);
-    assert.equal(publicToiletLine({ metres: 17 }), 'Accessible public toilet about 20\u00a0m away');
-    assert.equal(publicToiletLine({ metres: 4 }), 'Accessible public toilet about 10\u00a0m away');
+    assert.equal(publicToiletLine({ metres: 17 }), 'About 20\u00a0m away');
+    assert.equal(publicToiletLine({ metres: 4 }), 'About 10\u00a0m away');
     assert.equal(publicToiletLine({ metres: 128, keyRequired: true, changingPlaces: true }),
-        'Accessible public toilet about 150\u00a0m away · MLAK key · Changing Places');
-    assert.equal(publicToiletLine({ metres: 310, paid: true }), 'Accessible public toilet about 300\u00a0m away · paid');
+        'About 150\u00a0m away · MLAK key · Changing Places');
+    assert.equal(publicToiletLine({ metres: 310, paid: true }), 'About 300\u00a0m away · paid');
     assert.match(PUBLIC_TOILET_CREDIT, /CC BY 3\.0 AU/);
 });
 
@@ -57,4 +57,11 @@ test('hours read naturally', () => {
     assert.equal(publicToiletHours('9am-5pm'), 'Hours: 9am-5pm');
     assert.equal(publicToiletHours(''), null);
     assert.equal(publicToiletHours(undefined), null);
+});
+
+test('directions go to the listed toilet itself, on foot', () => {
+    const url = new URL(publicToiletDirectionsUrl(nearestAccessibleToilet(venue, rows)));
+    assert.equal(url.searchParams.get('travelmode'), 'walking');
+    assert.match(url.searchParams.get('destination'), /^-37\.\d+,14[45]\.\d+$/);
+    assert.equal(publicToiletDirectionsUrl(null), null);
 });

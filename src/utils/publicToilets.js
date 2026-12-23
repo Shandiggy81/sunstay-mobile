@@ -18,7 +18,7 @@ function metresBetween(lat1, lng1, lat2, lng2) {
 }
 
 /**
- * @returns {null | { id: string, name: string, metres: number, keyRequired: boolean,
+ * @returns {null | { id: string, name: string, lat: number, lng: number, metres: number, keyRequired: boolean,
  *   changingPlaces: boolean, babyChange: boolean, paid: boolean, hours: string, url: string }}
  */
 export function nearestAccessibleToilet(venue, rows, { maxMetres = PUBLIC_TOILET_MAX_METRES } = {}) {
@@ -35,9 +35,9 @@ export function nearestAccessibleToilet(venue, rows, { maxMetres = PUBLIC_TOILET
         if (metres <= maxMetres && (!best || metres < best.metres)) best = { row, metres };
     }
     if (!best) return null;
-    const [id, name, , , flags, hours] = best.row;
+    const [id, name, tLat, tLng, flags, hours] = best.row;
     return {
-        id: String(id), name: String(name), metres: Math.round(best.metres),
+        id: String(id), name: String(name), lat: tLat, lng: tLng, metres: Math.round(best.metres),
         keyRequired: Boolean(flags & 1), changingPlaces: Boolean(flags & 2),
         babyChange: Boolean(flags & 4), paid: Boolean(flags & 8),
         hours: typeof hours === 'string' ? hours : '',
@@ -45,12 +45,12 @@ export function nearestAccessibleToilet(venue, rows, { maxMetres = PUBLIC_TOILET
     };
 }
 
-/** "Accessible public toilet 120 m away · MLAK key" — walking-friendly rounding. */
+/** "About 100 m away · MLAK key": walking-friendly rounding, in a straight line. */
 export function publicToiletLine(toilet) {
     if (!toilet) return null;
     const m = toilet.metres < 50 ? Math.max(10, Math.round(toilet.metres / 10) * 10) : Math.round(toilet.metres / 50) * 50;
     const extras = [toilet.keyRequired && 'MLAK key', toilet.changingPlaces && 'Changing Places', toilet.paid && 'paid'].filter(Boolean);
-    return `Accessible public toilet about ${m}\u00a0m away${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
+    return `About ${m}\u00a0m away${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
 }
 
 /** "Hours: 9am-5pm", "Open 24 hours", "Hours vary", or null. */
@@ -60,4 +60,9 @@ export function publicToiletHours(hours) {
     if (/^variable/i.test(text)) return 'Hours vary';
     if (/^24 ?hours$/i.test(text)) return 'Open 24 hours';
     return `Hours: ${text}`;
+}
+
+/** Walking directions to a listed toilet, from wherever the guest is. */
+export function publicToiletDirectionsUrl(toilet) {
+    return toilet ? `https://www.google.com/maps/dir/?api=1&destination=${toilet.lat},${toilet.lng}&travelmode=walking` : null;
 }

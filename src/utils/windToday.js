@@ -219,9 +219,10 @@ export function windTodayLine(model, chart, warning = null) {
  * @param {{ nowHour: number, isNow: boolean, selectedHour: number, extremeHeatHours?: number[], slots?: Array<{ hour: number, good: boolean }> }} model
  * @param {ReturnType<typeof windTodayChart>} chart
  * @returns {null | {
- *   best: null | { start: number, end: number, range: string, why: string },
+ *   best: null | { start: number, end: number, range: string, why: string, brief: string|null },
  *   pills: Array<{ hour: number, label: string, kmh: number|null, best: boolean, pressed: boolean }>,
  *   empty: string|null,
+ *   why: null | 'unknown' | 'heat' | 'none', why there is no best stretch
  * }} null without a chart: with no wind at all there is nothing to judge by
  */
 export function goodTimes(model, chart, visitHours = null) {
@@ -277,6 +278,8 @@ export function goodTimes(model, chart, visitHours = null) {
             end: longest.end,
             range: `${startNow ? 'Now' : formatHour(longest.start)} – ${formatHour(longest.end)}`,
             why,
+            // The same facts for the card's small tile: "21–22°C · light wind", never split at the dash.
+            brief: [lo != null && (lo === hi ? `${lo}°C` : `${lo}\u2060–\u2060${hi}°C`), wind != null && (lo != null ? windWord(wind).toLowerCase() : windWord(wind))].filter(Boolean).join(' · ') || null,
         };
     }
 
@@ -293,7 +296,8 @@ export function goodTimes(model, chart, visitHours = null) {
             pressed: !isNow && slot.hour === selectedHour,
         })),
     ];
-    return { best, pills, empty: blind ? NO_FORECAST_LATER : !best && heatBlocked ? EXTREME_HEAT : !visitHours
+    const none = best ? null : blind ? 'unknown' : heatBlocked ? 'heat' : 'none';
+    return { best, pills, why: none, empty: blind ? NO_FORECAST_LATER : !best && heatBlocked ? EXTREME_HEAT : !visitHours
         ? (good.length ? null : NO_GOOD_TIME)
         : (visitHours.unknownClose ? 'Check the venue’s website for today’s holiday hours.'
             : 'No more sunny, comfortable times within today’s trading hours.') };

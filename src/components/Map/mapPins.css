@@ -62,32 +62,7 @@
 .ss-pin-marker { right: -10px; bottom: -6px; }
 .ss-pin-moment-badge { top: -14px; right: -10px; }
 
-/* A reason to go now: a glowing clay medallion for each. */
-.ss-pin-face,
-.ss-sun-pin[data-lead="fireplace"] .ss-pin-tail,
-.ss-sun-pin[data-lead="sun"] .ss-pin-tail,
-.ss-sun-pin[data-lead="heaters"] .ss-pin-tail,
-.ss-sun-pin[data-lead="umbrellas"] .ss-pin-tail,
-.ss-sun-pin[data-lead="shelter"] .ss-pin-tail,
-.ss-sun-pin[data-lead="aircon"] .ss-pin-tail {
-  --pin-light: #fffbeb;
-  --pin-foot: #fde68a;
-  --pin-rim: #fbbf24;
-  --pin-glow: rgb(251 191 36 / 0.6);
-}
-.ss-pin-face[data-feature="sun"],
-.ss-sun-pin[data-lead="sun"] .ss-pin-tail { --pin-light: #ffd968; --pin-foot: #fb9f0b; --pin-rim: #fff3c4; --pin-glow: rgb(255 184 0 / 0.85); }
-.ss-pin-face[data-feature="fireplace"],
-.ss-sun-pin[data-lead="fireplace"] .ss-pin-tail { --pin-light: #fff0dc; --pin-foot: #ff8a3d; --pin-rim: #dc4a10; --pin-glow: rgb(249 95 22 / 0.72); }
-.ss-pin-face[data-feature="heaters"],
-.ss-sun-pin[data-lead="heaters"] .ss-pin-tail { --pin-light: #fff6e2; --pin-foot: #f7b562; --pin-rim: #c26a12; --pin-glow: rgb(236 150 54 / 0.66); }
-.ss-pin-face[data-feature="umbrellas"],
-.ss-sun-pin[data-lead="umbrellas"] .ss-pin-tail { --pin-light: #fffaf3; --pin-foot: #fbd9cd; --pin-rim: #d9604c; --pin-glow: rgb(217 96 76 / 0.34); }
-.ss-pin-face[data-feature="shelter"],
-.ss-sun-pin[data-lead="shelter"] .ss-pin-tail { --pin-light: #fffaf0; --pin-foot: #ead9bd; --pin-rim: #8a6a45; --pin-glow: rgb(138 106 69 / 0.34); }
-.ss-pin-face[data-feature="aircon"],
-.ss-sun-pin[data-lead="aircon"] .ss-pin-tail { --pin-light: #ffffff; --pin-foot: #a5defc; --pin-rim: #1ea1e6; --pin-glow: rgb(56 189 248 / 0.72); }
-
+/* A reason to go now: a glowing clay medallion for each, in common/featureGlow.css's colours. */
 .ss-pin-face {
   position: relative;
   display: grid;

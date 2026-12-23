@@ -9,7 +9,8 @@ import { lookupMicroclimateEntry, markerScoreFromMicroclimate, readMicroclimate,
 import { forecastKindAt, isVenueInDirectSun, matchesTagFilters, rainAt } from './utils/venueFilters';
 import { scoreDisplayState } from './utils/scoreDisplay.js';
 import { rainBadge } from './utils/skyNow.js';
-import { liveWarmth, liveWarmthNote } from './utils/venueFeaturePin.js';
+import { liveWarmth, liveRowNote } from './utils/venueFeaturePin.js';
+import { liveRowFeatures } from './utils/venueGlance.js';
 import { readVenueLinkId, resolveVenueLink, venueLinkUrl, venueUrlChange } from './utils/venueLink.js';
 import { isPropertyVenue, isStayVenue, matchesPropertyTypeFilters, PROPERTY_FILTERS } from './utils/propertyTypes';
 import { homesEmptyState, includeNonStayResults } from './utils/propertyResults.js';
@@ -80,6 +81,7 @@ import { keyAmenities, venueMatchesAmenityFilter } from './utils/venueAmenities'
 import { venueIcon } from './utils/clayIcons';
 import { clayIconName } from './utils/clayFilterIcons';
 import ClayIcon from './components/common/ClayIcon';
+import FeatureMedallion from './components/common/FeatureMedallion.jsx';
 import VenueIcon from './components/common/VenueIcon';
 import { SEARCH_DEBOUNCE_MS } from './utils/debounce';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
@@ -225,7 +227,8 @@ const RowDayGraph = memo(function RowDayGraph({ sun, ribbon }) {
     );
 });
 
-const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMoment, compared, onCompare, compareFull, activeFilters, momentKeys, isHighlighted = false, onVenueHover, horizon = null, isNight = false, isRain = false, rainKind = null, liveNote = null, comfort = null }) => {
+const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMoment, compared, onCompare, compareFull, activeFilters, momentKeys, isHighlighted = false, onVenueHover, horizon = null, isNight = false, isRain = false, rainKind = null, live = null, comfort = null }) => {
+    const liveNote = liveRowNote(live);
     // Read from context: the list never passed this prop, so venues without a
     // microclimate profile showed no badge.
     const { calculateSunScore, unavailable: weatherUnavailableFlag, error: weatherError } = useWeather();
@@ -390,10 +393,12 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                         <span className="ss-vlc-name">{venue.venueName}</span>
                         {subtitle ? <>{' '}<span className="ss-vlc-sub">{subtitle}</span></> : null}
                         {!stayRow && sunLine && <>{' '}<span className="ss-vlc-sun-line" title={sunLine}>{sunLine}</span></>}
-                        {liveNote && <>{' '}<span className="ss-vlc-moment"><ClayIcon name="fireplace" size={18} /><span>{liveNote}</span></span></>}
+                        {liveNote && <>{' '}<span className="ss-vlc-moment ss-vlc-moment--live">
+                            <span className="ss-vlc-moment-art">{liveRowFeatures(live).map(item => <FeatureMedallion key={item.feature} on feature={item.feature} icon={item.icon} size={46} />)}</span>
+                            <span>{liveNote}</span></span></>}
                         {/* Wet, cold or windy: the declared fact that put this venue near the top. */}
-                        {comfort && <>{' '}<span className="ss-vlc-moment"><ClayIcon name={comfort.icon} size={18} /><span>{comfort.text}</span></span></>}
-                        {momentMatch && <>{' '}<span className="ss-vlc-moment"><ClayIcon name={momentMatch.icon} size={18} /><span>{momentMatch.text}</span></span></>}
+                        {comfort && <>{' '}<span className="ss-vlc-moment"><FeatureMedallion icon={comfort.icon} size={40} /><span>{comfort.text}</span></span></>}
+                        {momentMatch && <>{' '}<span className="ss-vlc-moment"><FeatureMedallion icon={momentMatch.icon} size={40} /><span>{momentMatch.text}</span></span></>}
                     </span>
                 </button>
                 {/* The badge repeats what the button's name says, so it is hidden from
@@ -514,7 +519,7 @@ const LiveVenueList = memo(function LiveVenueList({
                         isNight={isNight}
                         isRain={isRain}
                         rainKind={rainKind}
-                        liveNote={liveWarmthNote(liveVenueFeatures?.[venue.id])}
+                        live={liveVenueFeatures?.[venue.id] ?? null}
                         comfort={rowComfortReason(venue, comfortKind, liveWarmth(liveVenueFeatures?.[venue.id]))}
                     />
                 )}

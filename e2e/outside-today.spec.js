@@ -199,12 +199,16 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('the first screen shows the name, the verdict and the scene at 390×844', async ({ page, baseURL }) => {
+test('the first screen shows the name, the verdict and today at a glance at 390×844', async ({ page, baseURL }) => {
   const { errors } = await boot(page, baseURL, melbourne(11));
   const card = await openVenue(page);
   await expect(page.getByRole('heading', { level: 2, name: VENUE, exact: true })).toBeInViewport();
   await expect(card.locator('[data-outside-verdict]')).toBeInViewport();
-  await expect(card.locator('[data-clay-scene]')).toBeInViewport({ ratio: 1 });
+  await expect(card.locator('[data-venue-glance]')).toBeInViewport({ ratio: 1 });
+  await expect(card.locator('[data-glance="sun"]')).toContainText(/Sun now\s*Until 7:\d{2}pm/);
+  await expect(card.locator('[data-glance="best"]')).toContainText('Best weather outside');
+  await expect(card.locator('[data-tonight-feel]')).toBeInViewport({ ratio: 1 });
+  await expect(card.locator('[data-clay-scene]')).toBeInViewport();
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
