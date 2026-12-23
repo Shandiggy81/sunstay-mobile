@@ -42,12 +42,10 @@ export function describeCloud(percent) {
     return 'Cloudy';
 }
 
+/** The forecast's own rain chance. Null when it has none: humidity can't stand in for it. */
 export function rainChancePercent(weather) {
     const reported = finite(weather?.precipProbability);
-    if (reported != null) return Math.max(0, Math.min(100, Math.round(reported)));
-    const humidity = finite(weather?.main?.humidity) ?? 0;
-    const condition = String(weather?.weather?.[0]?.main || '').toLowerCase();
-    return Math.min(100, Math.round(humidity * 0.3 + (condition.includes('rain') ? 40 : 0)));
+    return reported == null ? null : Math.max(0, Math.min(100, Math.round(reported)));
 }
 
 /**
@@ -100,6 +98,8 @@ export function headerWeatherSummary(weather, { windView = null, comfort = null,
     const speed = finite(windView?.speedKmh);
     const gust = finite(windView?.gustKmh);
     const cloud = finite(weather.clouds?.all);
+    // This hour's chance, the one the verdict above was read from.
+    const rainChance = sky?.rainChance ?? rainChancePercent(weather);
     const comfortLabel = comfort?.label && comfort.label !== 'Loading' ? comfort.label : null;
 
     return {
@@ -114,8 +114,7 @@ export function headerWeatherSummary(weather, { windView = null, comfort = null,
             },
             {
                 label: 'Rain',
-                // This hour's chance, the one the verdict above was read from.
-                value: `${sky?.rainChance ?? rainChancePercent(weather)}% chance`,
+                value: rainChance == null ? PLACEHOLDER : `${rainChance}% chance`,
                 note: null,
             },
             {
