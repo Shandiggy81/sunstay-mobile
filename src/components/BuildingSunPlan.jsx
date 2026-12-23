@@ -6,7 +6,7 @@ import { forecastKindAt } from '../utils/venueFilters.js';
 import { skyPillWord } from '../utils/skyNow.js';
 import { angularDifference } from '../utils/balconySunEngine.js';
 import ClayIcon from './common/ClayIcon.jsx';
-import { FacingDial } from './OutdoorSun.jsx';
+import { FacingDial, SunRatingPill } from './OutdoorSun.jsx';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
 import { cardSunWindows } from '../utils/sunWindowsCard.js';
 import { SUN_RATING_MEANING, sunRating } from '../utils/outdoorSun.js';
@@ -98,7 +98,7 @@ function SideCards({ sides, day }) {
                             {Number.isFinite(side.bearing) && <FacingDial facing={side.bearing} size={52} />}
                             <div>
                                 <strong>{side.name}</strong>{' '}
-                                {rating && <span className="ss-building-sun__rating" data-sun-rating={rating.key}>{rating.word}</span>}
+                                <SunRatingPill minutes={side.totalMinutes} />
                                 {side.most && <>{' '}<span className="ss-building-sun__most">Most sun</span></>}
                             </div>
                             {side.window && rating.index > 0 && <span className="ss-building-sun__duration">{side.duration}</span>}

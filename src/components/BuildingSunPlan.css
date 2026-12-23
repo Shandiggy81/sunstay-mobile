@@ -89,9 +89,6 @@
 .ss-building-sun__side-head { display: flex; align-items: center; gap: 10px; }
 .ss-building-sun__side-head > div { flex: 1; min-width: 0; }
 .ss-building-sun__side-head strong { display: block; }
-.ss-building-sun__rating { display: inline-block; padding: 1px 9px; border-radius: var(--radius-pill); background: #fdeab6; color: #5a3a00; font-weight: 800; }
-.ss-building-sun__rating[data-sun-rating=lots] { background: #fbc648; color: #3d2600; }
-.ss-building-sun__rating[data-sun-rating=none] { background: #e2e8f0; color: #334155; }
 .ss-building-sun__side-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font-size: var(--text-secondary); font-weight: 600; }
 .ss-building-sun__status { font-size: var(--text-caption); color: #334155; font-weight: 700; }
 .ss-building-sun__sides li[data-lit] .ss-building-sun__status,

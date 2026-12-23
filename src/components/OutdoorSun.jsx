@@ -22,6 +22,12 @@ export function FacingDial({ facing, size = 84 }) {
   );
 }
 
+/** The sun rating in a word, for rows with no room for its scale. Show the hours beside it. */
+export function SunRatingPill({ minutes }) {
+  const rating = sunRating(minutes);
+  return rating && <span className="ss-sun-rating" data-sun-rating={rating.key}>{rating.word}</span>;
+}
+
 /** Direct sun in each season, on a clear day in the middle of it, with the chosen date's season marked. */
 export function SeasonBars({ seasons, title = 'Through the year', note = 'Clear day in the middle of each season.' }) {
   const id = useId();

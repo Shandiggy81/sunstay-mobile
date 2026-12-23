@@ -1,12 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
-import OutdoorSun, { FacingDial, SeasonBars } from './OutdoorSun.jsx';
+import OutdoorSun, { FacingDial, SeasonBars, SunRatingPill } from './OutdoorSun.jsx';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
 import { formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
 import { formatDuration } from '../utils/sunForecastState.js';
 import { dateForecastSpans } from '../utils/dayGraph.js';
-import { SUN_RATING_MEANING, facingWord, forecastEffect, seasonSun, sunMinutes, sunRating } from '../utils/outdoorSun.js';
+import { SUN_RATING_MEANING, facingWord, forecastEffect, seasonSun, sunMinutes } from '../utils/outdoorSun.js';
 import { WeatherProvider, useWeather } from '../context/WeatherContext.jsx';
 import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS, BOOKING_DEMO_POINT } from '../data/bookingDemoListings.js';
 import {
@@ -125,7 +125,7 @@ function StayCompare({ items, sunById, date }) {
         <strong>{item.title}</strong>
         <span>{item.outdoor}</span>
         <span className="ss-book-preview__compare-sun">{clearDaySunLine(sunById[item.id])}</span>
-        <span className="ss-book-preview__rating" data-sun-rating={sunRating(sunMinutes(sunById[item.id]))?.key}>{sunRating(sunMinutes(sunById[item.id]))?.word}</span>
+        <SunRatingPill minutes={sunMinutes(sunById[item.id])} />
         <span>{demoOutdoorEvidence(item)?.label}</span>
       </div>
     </li>)}
@@ -160,7 +160,7 @@ function SiteCard({ item, date, hours }) {
               <FacingDial facing={seat.facing} size={64} />
               <div><p><strong>{seat.name}</strong> <span>{seat.count} seats</span></p>
                 <p>{Number.isFinite(seat.facing) ? `Faces ${facingWord(seat.facing).toLowerCase()}` : 'Open to the sky'}</p>
-                {sunRating(minutes) && <p><span className="ss-book-preview__rating" data-sun-rating={sunRating(minutes).key}>{sunRating(minutes).word}</span>
+                {Number.isFinite(minutes) && <p><SunRatingPill minutes={minutes} />
                   {minutes > 0 && <>{' '}<span>{formatDuration(minutes)} all day</span></>}</p>}</div>
             </div>
             <div className="ss-book-preview__seat-graph">

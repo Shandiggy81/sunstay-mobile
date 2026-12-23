@@ -83,9 +83,6 @@
 .ss-book-preview .ss-book-preview__outlook p { margin-top: 6px; font-size: 12px; color: #475569; }
 
 /* The rating word, on the comparison and each seat area: always beside its hours. */
-.ss-book-preview .ss-book-preview__rating { display: inline-block; justify-self: start; padding: 2px 10px; border-radius: var(--radius-pill); background: #fdeab6; color: #5a3a00; font-size: 12px; font-weight: 800; }
-.ss-book-preview .ss-book-preview__rating[data-sun-rating=lots] { background: #fbc648; color: #3d2600; }
-.ss-book-preview .ss-book-preview__rating[data-sun-rating=none] { background: #e2e8f0; color: #334155; }
 .ss-book-preview__effect { display: block; margin-top: 2px; color: var(--color-gold-text); font-size: 14px; font-weight: 700; }
 
 /* One seat area at a property. */
