@@ -125,6 +125,72 @@ export function normaliseTicketmasterEvent(raw, { capturedAt = new Date(), statu
     };
 }
 
+/** Live Music Locator, distinct from Ticketmaster. Keep only explicit facts;
+ * never infer access, a per-person ticket price, suburb or exposure. */
+export function normaliseLmlEvent(raw, { capturedAt = new Date(), status = 'review' } = {}) {
+    const id = typeof raw?.id === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(raw.id) ? raw.id : null;
+    const title = plainSourceText(raw?.name, 140), venueName = plainSourceText(raw?.venue?.name, 100);
+    const lat = finite(raw?.venue?.latitude), lng = finite(raw?.venue?.longitude);
+    const stamp = raw?.start_timestamp;
+    if (!id || !title || !venueName || raw.status !== 'confirmed' || lat === null || lng === null
+        || Math.abs(lat) > 90 || Math.abs(lng) > 180 || typeof stamp !== 'string'
+        || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(stamp)
+        || !Number.isFinite(Date.parse(stamp))) return null;
+    const tags = (Array.isArray(raw.information_tags) ? raw.information_tags : []).map(lower);
+    const prices = (Array.isArray(raw.prices) ? raw.prices : []).map(p => typeof p?.amount === 'string' ? p.amount.trim() : '');
+    const noCharge = amount => /^\$?0(?:\.00)?$/.test(amount);
+    const free = prices.length ? prices.every(noCharge) : tags.some(t => ['free', 'free entry'].includes(t));
+    // A ticket URL can be absent or a venue event page. The original LML
+    // listing remains a separate details link rather than fabricated tickets.
+    const safeLink = httpsUrl(raw.ticketing_url);
+    let ticketUrl = null;
+    try { const url = new URL(safeLink); if (url.protocol === 'https:' && !url.username && !url.password) ticketUrl = url.href; } catch {}
+    return {
+        id: `lml:${id}`, source: 'live-music-locator', sourceUrl: `https://lml.live/gigs/${id}`,
+        capturedAt: new Date(capturedAt).toISOString(), status, title, category: 'live-music',
+        start: new Date(stamp).toISOString(), venueName, suburb: null, lat, lng,
+        priceFrom: null, isFree: free ? true : null, ticketUrl, exposure: null,
+        adultsOnly: ADULTS_ONLY.test(title) || tags.some(t => ADULTS_ONLY.test(t)), access: null,
+    };
+}
+
+export function normaliseLmlResponse(feed, options = {}) {
+    if (feed?.status !== 'ready' || !Array.isArray(feed.events)) return [];
+    const seen = new Set();
+    return feed.events.map(raw => normaliseLmlEvent(raw, options)).filter(event => {
+        if (!event || seen.has(event.id)) return false;
+        seen.add(event.id);
+        return true;
+    });
+}
+
+/** A verified-location One Ticket listing, keyed by slug and occurrence time. */
+export function normaliseOneTicketEvent(raw, { capturedAt = new Date(), status = 'review' } = {}) {
+    const slug = typeof raw?.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(raw.slug) && raw.slug.length <= 100 ? raw.slug : null;
+    const title = plainSourceText(raw?.name, 140), venueName = plainSourceText(raw?.venue?.name, 100);
+    const lat = finite(raw?.venue?.latitude), lng = finite(raw?.venue?.longitude);
+    const stamp = raw?.start_timestamp;
+    if (!slug || !title || !venueName || lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+        typeof stamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(stamp) ||
+        !Number.isFinite(Date.parse(stamp))) return null;
+    const url = `https://oneticket.com.au/e/${slug}`;
+    if (raw.bookUrl !== url) return null;
+    const start = new Date(stamp).toISOString();
+    const priceFrom = typeof raw.priceFrom === 'number' && Number.isFinite(raw.priceFrom) && raw.priceFrom > 0 ? raw.priceFrom : null;
+    return { id: `one:${slug}:${start}`, source:'one-ticket', sourceUrl:url, capturedAt:new Date(capturedAt).toISOString(), status,
+        title, category:'comedy', start, venueName, suburb:null, lat, lng, priceFrom, isFree: !priceFrom && raw.isFree===true ? true : null,
+        ticketUrl:url, exposure:null, adultsOnly:ADULTS_ONLY.test(title), access:null };
+}
+export function normaliseOneTicketResponse(feed, options = {}) {
+    if (feed?.status !== 'ready' || !Array.isArray(feed.events)) return [];
+    const seen = new Set();
+    return feed.events.map(raw => normaliseOneTicketEvent(raw, options)).filter(event => {
+        if (!event || seen.has(event.id)) return false;
+        seen.add(event.id);
+        return true;
+    });
+}
+
 /** Normalise a whole Discovery response, dropping unusable and duplicate events. */
 export function normaliseTicketmasterResponse(body, options = {}) {
     const raw = body?._embedded?.events;
@@ -305,7 +371,20 @@ export async function fetchEventsTonight({
         if (!res.ok) return { ok: false, events: [], error: body?.error || `http_${res.status}`, fetchedAt: null };
         const capturedAt = body?.fetchedAt ? new Date(body.fetchedAt) : now;
         const events = normaliseTicketmasterResponse(body, { capturedAt, status: 'approved' });
-        return { ok: true, events, error: null, fetchedAt: capturedAt.toISOString() };
+        const feed = body?.liveMusicLocator;
+        const lmlStatus = feed?.status === 'ready' ? 'ready' : feed?.status === 'unavailable' ? 'unavailable' : null;
+        const feedTime = Date.parse(feed?.fetchedAt);
+        if (lmlStatus === 'ready' && Number.isFinite(feedTime)) {
+            events.push(...normaliseLmlResponse(feed, { capturedAt: new Date(feedTime), status: 'approved' }));
+        }
+        const one = body?.oneTicket;
+        const oneTime = Date.parse(one?.fetchedAt);
+        const oneStatus = one?.status === 'ready' && Number.isFinite(oneTime) ? 'ready' : one ? 'unavailable' : null;
+        if (oneStatus === 'ready') events.push(...normaliseOneTicketResponse(one, { capturedAt: new Date(oneTime), status: 'approved' }));
+        return { ok: true, events, error: null, fetchedAt: capturedAt.toISOString(),
+            ...(oneStatus ? { oneStatus, oneLimited: oneStatus === 'ready' && one.limited === true } : {}),
+            ...(lmlStatus ? { lmlStatus: lmlStatus === 'ready' && !Number.isFinite(feedTime) ? 'unavailable' : lmlStatus } : {}),
+            ...(body?.ticketmasterStatus === 'unavailable' ? { ticketmasterStatus: 'unavailable' } : {}) };
     } catch (error) {
         if (error?.name === 'AbortError') return { ok: false, events: [], error: 'aborted', fetchedAt: null };
         return { ok: false, events: [], error: 'network', fetchedAt: null };

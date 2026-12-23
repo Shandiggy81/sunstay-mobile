@@ -55,6 +55,7 @@ test('stay demo: dates and guests, compare outdoor areas, review, then a confirm
   const { errors, external, forecasts } = await boot(page, baseURL);
   await expect(tab(page, 'Hotels')).toHaveAttribute('aria-pressed', 'true');
   const panel = weatherPanel(page);
+  await page.getByLabel('Explore your stay').selectOption('0');
   await expect(panel.getByRole('status')).toContainText('No forecast shown yet');
   const forecastRequests = forecasts.length;
   expect(forecastRequests, 'the forecast loads with the page').toBeGreaterThan(0);
@@ -96,7 +97,7 @@ test('stay demo: dates and guests, compare outdoor areas, review, then a confirm
   await expect(review).toContainText('Deluxe King Balcony room');
   await expect(review).toContainText('Confirmed by the hotel · 7 Oct 2026');
   await expect(review).toContainText('A model, not a forecast');
-  await expect(review).toContainText(/Forecast, check-in day\s*Too early for a forecast/);
+  await expect(review).toContainText(/Forecast, Thu 21 Jan\s*Too early for a forecast/);
   await expect(review).toContainText('Demo only: no payment or contact details, and nothing is sent anywhere.');
   await review.getByRole('button', { name: 'Confirm demo booking' }).tap();
   const done = page.getByRole('region', { name: 'Demo booking confirmed' });
@@ -131,6 +132,7 @@ test('at 320px the chosen date shows the forecast only when it is loaded, and ne
   const { errors, external, forecasts } = await boot(page, baseURL);
   const panel = weatherPanel(page);
   const status = panel.getByRole('status');
+  await page.getByLabel('Explore your stay').selectOption('0');
   // A week out: a forecast exists, but the app loads only today and tomorrow.
   await expect(panel.getByRole('heading')).toHaveText('Sun and weather for Mon 26 Oct');
   await expect(status).toContainText('No forecast shown yet');
@@ -236,6 +238,42 @@ test('commercial sites compare sun, shade and wind at the proposed seats for the
   await expect(page.getByRole('button', { name: /Preview booking|Confirm demo booking/ })).toHaveCount(0);
   await expect(page.getByText('Example only · no listing, enquiry or inspection is available.')).toHaveCount(2);
   expect(await page.locator('.ss-book-preview').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(errors).toEqual([]);
+  expect(external).toEqual([]);
+});
+
+test('stay outlook defaults to first morning and changes every sun/weather view without changing booking dates', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { errors, external, forecasts } = await boot(page, baseURL);
+  const outlook = page.getByLabel('Explore your stay');
+  await expect(outlook).toHaveValue('1');
+  const initialCount = forecasts.length;
+  await page.getByLabel('Check-in').fill('2026-10-31');
+  await expect(weatherPanel(page).getByRole('heading')).toHaveText('Sun and weather for Sun 1 Nov');
+  await expect(weatherPanel(page).getByRole('term').last()).toHaveText('Typical weather in November');
+  await expect(page.getByRole('list', { name: 'Outdoor areas compared, Sun 1 Nov' })).toBeVisible();
+  await expect(page.getByRole('article').first()).toContainText('Direct sun on the seats · clear day · Sun 1 Nov');
+  await outlook.selectOption('0');
+  await expect(weatherPanel(page).getByRole('term').last()).toHaveText('Typical weather in October');
+  await outlook.selectOption('2');
+  await page.getByLabel('Nights').selectOption('1');
+  await expect(outlook).toHaveValue('1');
+  await expect(outlook.locator('option:checked')).toHaveText('First morning · 1 Nov');
+  await expect(page.locator('.ss-book-preview__outlook')).toContainText('Departure day.');
+  await expect(page.getByLabel('Check-in')).toHaveValue('2026-10-31');
+  await page.getByRole('button', { name: 'Preview booking: First Light Hotel' }).tap();
+  const review = page.getByRole('region', { name: 'Review your demo stay' });
+  await expect(review).toContainText(/31 Oct.*1 Nov.*1 night/i);
+  await expect(review).toContainText('Clear-day sun, Sun 1 Nov');
+  await expect(review).toContainText('Forecast, Sun 1 Nov');
+  await outlook.selectOption('0');
+  await expect(review).toContainText('Clear-day sun, Sat 31 Oct');
+  await expect(review).toContainText(/31 Oct.*1 Nov.*1 night/i);
+  await tab(page, 'Properties').tap();
+  await expect(outlook).toHaveCount(0);
+  await expect(weatherPanel(page).getByRole('heading')).toHaveText('Sun and weather for Sat 31 Oct');
+  expect(await page.locator('.ss-book-preview').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(forecasts.length).toBe(initialCount);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
 });

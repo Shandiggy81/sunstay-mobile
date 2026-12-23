@@ -644,9 +644,18 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     live: { sunKind: (outdoorSummary ?? forecast.now)?.kind ?? null, rain: skyNowView?.rain ?? null, sunFraction: resolveSunFraction(microclimateEntry, null), windKmh: windNow?.kmh ?? null, feelsLike, windFrom: dayWind.direction, windSource: dayWind.factor?.source ?? null },
     selectedMinutes: todMinutes,
   }) : null;
-  const suggestionDay = visitSunDay(outdoorDay, visitHours, now, dayModel?.extremeHeatHours);
-  const suggestionMoments = suggestionDay === outdoorDay ? outdoorMoments
-    : (suggestionDay ? sunMomentsFromDay({ daily: suggestionDay, forecast, timeZone: venueTimeZone }) : null);
+  // The day model and visit hours are rebuilt on every render (each slider
+  // move), so key the suggestions by what they're made from: the venue, the
+  // minute and the hot hours.
+  const heatHours = dayModel?.extremeHeatHours;
+  const heatKey = heatHours?.join(',') ?? '';
+  const suggestionDay = useMemo(
+    () => visitSunDay(outdoorDay, visitHours, now, heatHours),
+    [outdoorDay, venue?.id, now, heatKey],
+  );
+  const suggestionMoments = useMemo(() => (suggestionDay === outdoorDay ? outdoorMoments
+    : (suggestionDay ? sunMomentsFromDay({ daily: suggestionDay, forecast, timeZone: venueTimeZone }) : null)),
+  [suggestionDay, outdoorDay, outdoorMoments, forecast, venueTimeZone]);
   const windInputs = useMemo(
     () => windTodayInputs({ dayWind, windNow, feelsLike, venue }),
     [dayWind, windNow?.kmh, feelsLike, venue],
