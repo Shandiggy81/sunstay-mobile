@@ -13,9 +13,15 @@ const SECOND = { ...MAIN, background: WHITE, edge: WARM_EDGE, words: GOLD_WORDS 
 const SMALL = { ...MAIN, background: 'rgba(0, 0, 0, 0)', words: GOLD_WORDS };
 const WARM_LINE = '1px solid rgb(241, 236, 226)';
 const GOLD_PILL = 'rgb(252, 211, 77)';
+/** The same day, raining: the list leads with cosy places, so "Clear all" is there before anyone picks a thing. */
+const rainyDay = structuredClone(weather);
+for (const [key, value] of [['precipitation', 1.6], ['weather_code', 63], ['cloud_cover', 100]]) {
+  if (key in rainyDay.current) rainyDay.current[key] = value;
+  rainyDay.hourly[key] = rainyDay.hourly.time.map(() => value);
+}
 const SWITCH = { track: 'rgb(246, 241, 230)', pill: [WHITE], sides: [`rgba(0, 0, 0, 0) ${INK} 14px 700 44px`] };
 
-async function boot(page, baseURL, path = '/') {
+async function boot(page, baseURL, path = '/', forecast = weather) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(NOW);
@@ -23,7 +29,7 @@ async function boot(page, baseURL, path = '/') {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin === baseURL) return route.continue();
-    if (url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') return route.fulfill({ json: weather });
+    if (url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') return route.fulfill({ json: forecast });
     return route.abort('blockedbyclient');
   });
   await page.goto(path);
@@ -361,7 +367,7 @@ test.describe('on a computer', () => {
     const errors = await boot(page, baseURL);
     const column = page.locator('.ss-sidebar');
     const types = column.getByRole('group', { name: 'Venue types', exact: true });
-    const comfort = column.locator('.ss-quick-filter-row').getByRole('button');
+    const comfort = column.locator('.ss-quick-filter-row .ss-chip');
     await expectLook(experiences(column).getByRole('button'), CHIP_OFF, 'Experiences');
     await expectLook(types.getByRole('button'), CHIP_OFF, 'Venue types');
     await expectLook(comfort, CHIP_OFF, 'Cosy and Sunny');
@@ -430,12 +436,15 @@ for (const [width, height, reducedMotion] of [[1366, 657, 'no-preference'], [128
       await expect(target, name).toBeInViewport({ ratio: 1 });
     };
 
-    test('the first venue shows without scrolling', async ({ page, baseURL }) => {
-      await boot(page, baseURL);
-      const name = row(page, 0).locator('.ss-vlc-name');
-      await expect(name).toBeVisible();
-      await expect(name).toBeInViewport({ ratio: 1 });
-    });
+    for (const [day, forecast] of [['sunny', weather], ['rainy', rainyDay]]) {
+      test(`the first venue shows without scrolling on a ${day} day`, async ({ page, baseURL }) => {
+        await boot(page, baseURL, '/', forecast);
+        await expect(page.locator('.ss-sidebar').getByRole('button', { name: 'Clear all', exact: true })).toHaveCount(day === 'rainy' ? 1 : 0);
+        const name = row(page, 0).locator('.ss-vlc-name');
+        await expect(name).toBeVisible();
+        await expect(name).toBeInViewport({ ratio: 1 });
+      });
+    }
 
     test('the note beside the count opens in full, wherever the column is', async ({ page, baseURL }) => {
       await boot(page, baseURL);

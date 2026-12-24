@@ -1551,6 +1551,11 @@ const AppContent = () => {
                             >
                                 <ClayIcon name="sun" size={26} />Sunny
                             </button>
+                            {/* Beside the chips it clears. A cold or wet day shows it from the start, and as a line under the
+                                count it pushed the first venue off a laptop. */}
+                            {canClear && (
+                                <button onClick={handleClearFilters} className="ss-action ss-action--tertiary ml-auto">Clear all</button>
+                            )}
                         </div>
 
                         <div className="ss-sidebar-count" id="desktop-discovery-results" tabIndex={-1}>
@@ -1569,9 +1574,6 @@ const AppContent = () => {
                                 {!isRefreshing && refreshFailureVisible(refreshStatus) ? (
                                     <span className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</span>
                                 ) : null}
-                                {canClear && (
-                                    <button onClick={handleClearFilters} className="ss-action ss-action--tertiary">Clear all</button>
-                                )}
                             </span>
                             {!isMobile && discoveryInfo}
                         </div>

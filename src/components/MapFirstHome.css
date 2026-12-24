@@ -106,7 +106,7 @@
  /* The .ss-map-first-home prefix outranks ExploreHeader.css and ExplorePresentation.css. */
  .ss-map-first-home .ss-sidebar .ss-sidebar-count { flex-wrap: wrap; column-gap: 8px; padding: 0 var(--ss-gutter); }
  .ss-sidebar-count > span:empty { display: none; }
- /* Beside the count, so the first venue shows on a short laptop; on its own line once "Clear all" or "Show all" is there. */
+ /* Beside the count, so the first venue shows on a short laptop; on its own line once "Show all" or a longer count is there. */
  .ss-sidebar-count > .ss-home-info-line { flex: 1 1 auto; justify-content: flex-end; width: auto; }
  .ss-map-first-home .ss-sidebar .ss-experience-finder { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; padding: 0 var(--ss-gutter); border: 0; background: none; }
  .ss-map-first-home .ss-sidebar .ss-experience-options { display: contents; }
