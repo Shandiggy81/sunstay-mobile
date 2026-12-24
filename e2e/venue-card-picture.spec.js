@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { HORIZON, VENUE, boot, forecastWith, melbourne, openVenue, rainy, settled, weatherOn } from './fixtures/venueCard.js';
+import { HORIZON, VENUE, boot, forecastWith, melbourne, openStay, openVenue, rainy, settled, weatherOn } from './fixtures/venueCard.js';
 
 // The venue card opens on its own picture, says each answer once, and has the
 // time slider right under the headline (design: "One look", section 2).
@@ -294,4 +294,62 @@ test('rain and dark: the line under the headline says the next useful thing', as
   await card.getByRole('slider', { name: 'Time of day', exact: true }).fill('20');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^At 8pm\s*After dark/);
   await expect(card.locator('[data-scene-title]')).toHaveText('The sun has set');
+});
+
+test('on Christmas Day, with no closing time to go by, the strip sends you to the venue’s hours', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, new Date('2026-12-25T12:30:00+11:00'), { forecast: weatherOn('2026-12-25', 11) });
+  await page.goto('/?venue=dv-21');
+  const strip = page.getByRole('article', { name: 'The Espy', exact: true }).locator('[data-glance="best"]');
+  await expect(strip).toHaveAttribute('data-tone', 'none');
+  await expect(strip.locator('dt')).toHaveText('Best time to visit');
+  await expect(strip.locator('dd')).toHaveText('Check today’s hours Holiday closing time isn’t confirmed');
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+// ── The wind, shorter ──
+
+test('the shelter row opens to the bars and where the estimate comes from', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11));
+  const card = await openVenue(page);
+  await settled(card);
+  const wind = card.locator('[data-wind-today]');
+  // The best time is at the top, and either slider picks the hour.
+  await expect(wind.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
+  await expect(wind.getByText('Good times to sit outside', { exact: true })).toHaveCount(0);
+  const shelter = wind.locator('[data-wind-shelter]');
+  const row = shelter.getByRole('button');
+  await expect(row).toHaveAccessibleName('How sheltered is this spot? Partly sheltered');
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  expect((await row.boundingBox()).height).toBeCloseTo(56, 0);
+  // Closed, it is the whole of it.
+  await expect(shelter).toHaveText(/^How sheltered is this spot\? Partly sheltered$/);
+
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  const panel = shelter.locator(`[id="${await row.getAttribute('aria-controls')}"]`);
+  await expect(panel.getByText(/^About \d+% of the open-air wind reaches here\.$/)).toBeVisible();
+  await expect(panel.locator('dt')).toHaveText(['In the open now', 'Here now']);
+  await expect(panel.locator('dd')).toHaveText([/^\d+ km\/h$/, /^\d+ km\/h$/]);
+  await expect(panel.getByText('Estimate Estimated from the kind of venue (beer garden). Not measured on site.', { exact: true })).toBeVisible();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    expect(await card.evaluate(article => article.scrollWidth), `${width}×${height}`).toBeLessThanOrEqual(width);
+  }
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel).toHaveCount(0);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('a stay keeps its good times and the open shelter with its wind', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11));
+  await page.getByRole('button', { name: /Show venue list$/ }).click();
+  const card = await openStay(page);
+  await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
+  const wind = card.locator('[data-wind-today]');
+  await expect(wind.getByRole('heading', { name: 'Good times to sit outside', exact: true })).toBeVisible();
+  await expect(wind.locator('[data-wind-shelter]').getByText('In the open now', { exact: true })).toBeVisible();
+  await expect(wind.getByRole('button', { name: /^How sheltered is this spot\?/ })).toHaveCount(0);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
 });

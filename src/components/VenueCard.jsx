@@ -546,7 +546,8 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const nowCondition = outside ? sunCondition({ ...outside, selectedHour: outside.nowHour, raining: skyNowView?.rain === 'raining' },
     { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone }) : null;
   const bestTile = !outside || !windInputs || nowCondition?.state === 'dark' ? null
-    : bestGlance(goodTimes(outside, windTodayChart(outside, windInputs), visitHours), { hoursChecked: Boolean(visitHours) });
+    : bestGlance(goodTimes(outside, windTodayChart(outside, windInputs), visitHours),
+      { hoursChecked: Boolean(visitHours), closingUnknown: Boolean(visitHours?.unknownClose) });
   const comforts = listedComforts(venue, { offerings, updates: liveUpdates });
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
   const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
@@ -699,7 +700,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
 
                     {outside && windSection ? (
                       <ForecastErrorBoundary>
-                        <WindToday {...windSection} />
+                        <WindToday {...windSection} brief />
                       </ForecastErrorBoundary>
                     ) : null}
 

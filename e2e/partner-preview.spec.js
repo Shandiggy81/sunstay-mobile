@@ -522,6 +522,9 @@ test.describe('wide window', () => {
     const guest = panel.getByRole('region', { name: 'The Corner Hotel guest card preview' });
     await expect(guest.locator('[data-outside-today]')).toBeVisible();
     await expect(guest.locator('[data-wind-today]')).toBeVisible();
+    // Staff keep the hours worth pointing guests to; the guest card says the best time once, at its top.
+    await expect(sun.getByRole('heading', { name: 'Good times to sit outside', exact: true })).toBeVisible();
+    await expect(guest.getByRole('heading', { name: 'Good times to sit outside', exact: true })).toHaveCount(0);
     const names = await page.evaluate(() => [...document.querySelectorAll('section[aria-labelledby], section[aria-label], [role="region"]')]
       .filter(el => el.getClientRects().length && !el.closest('[aria-hidden="true"], [inert]'))
       .map(el => el.getAttribute('aria-label') || (el.getAttribute('aria-labelledby') || '').split(/\s+/)

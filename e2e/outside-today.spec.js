@@ -27,6 +27,13 @@ async function expectWindTicksInside(card) {
   expect(overhang, 'hour labels past the wind chart’s edge').toEqual([]);
 }
 
+/** The strip at the top says there is no good time outside left today, and why. */
+async function expectNoBestTime(card, why) {
+  const best = card.locator('[data-glance="best"]');
+  await expect(best).toHaveAttribute('data-tone', 'none');
+  await expect(best.locator('dd')).toHaveText(`None left today ${why}`);
+}
+
 /** Check text size, touch targets, and that the answer, the wind and the sun graph fit on the phone. */
 async function expectPhoneReady(page, card) {
   for (const selector of ['[data-outside-today]', '[data-wind-today]', '[data-day-sun]']) {
@@ -112,14 +119,10 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
   await expect(card.locator('[data-scene-sentence]')).toHaveText(/^Feels \d+°C /);
 
-  // A good-time pill in the wind section picks its hour; "Back to now" returns.
-  const times = wind.getByRole('list', { name: 'Good times to sit outside', exact: true });
-  const firstAfterNow = times.getByRole('button').nth(1);
-  const pillHour = (await firstAfterNow.innerText()).trim().split(/\s+/)[0];
-  expect(pillHour).toMatch(/^\d{1,2}(am|pm)$/);
-  await firstAfterNow.click();
-  await expect(verdict).toHaveText(new RegExp(`^At ${pillHour}`));
-  await expect(firstAfterNow).toHaveAttribute('aria-pressed', 'true');
+  // The wind section's slider moves the whole card too; "Back to now" returns.
+  await wind.getByRole('slider', { name: 'Wind hour', exact: true }).fill('13');
+  await expect(verdict).toHaveText(/^At 1pm/);
+  await expect(slider).toHaveValue('13');
   await card.getByRole('button', { name: 'Back to now', exact: true }).click();
   await expect(verdict).toHaveText(/^Right now/);
   await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
@@ -163,9 +166,8 @@ test('in the rain the headline says rain, and the line under it that no more sun
   await expect(card.locator('[data-scene-icon="rain"]').first()).toBeVisible();
   await expect(card.locator('[data-scene-icon="sun"]')).toHaveCount(0);
   await expect(card.locator('[data-scene-gold]')).toHaveCount(0);
-  // No hour of this day is a good time to sit outside.
-  await expect(card.locator('[data-wind-today] [data-wind-times-empty]')).toBeVisible();
-  await expect(card.locator('[data-wind-today] [data-wind-best]')).toHaveCount(0);
+  // No hour of this day is a good time to sit outside, and the strip says so.
+  await expectNoBestTime(card, 'No calm, sunny hours to come');
   await attachSceneScreenshot(page, card, testInfo, 'rain');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
@@ -194,11 +196,9 @@ test('a gale reads as sunny but windy, with no good time to sit outside', async 
   // The wind has its own row and section; the header's condition stays the sun's.
   await expect(card.locator('[data-header-condition]')).toHaveAttribute('data-header-condition', 'sun');
   await expect(card.getByLabel('Weather now').locator('dd').first()).toHaveText(/^(Windy|Very windy)$/);
-  const section = card.locator('[data-wind-today]');
-  await expect(section.locator('[data-wind-times-empty]')).toBeVisible();
-  await expect(section.locator('[data-wind-best]')).toHaveCount(0);
+  await expectNoBestTime(card, 'No calm, sunny hours to come');
   // The strong-wind advice comes with the day's wind sentence.
-  await expect(section.locator('[data-wind-today-line]')).toHaveText(/Hold on to hats and menus|Too gusty to sit outside comfortably/);
+  await expect(card.locator('[data-wind-today]').locator('[data-wind-today-line]')).toHaveText(/Hold on to hats and menus|Too gusty to sit outside comfortably/);
   await card.getByRole('button', { name: 'UV, air quality and wind comfort' }).click();
   await expect(card.getByRole('region', { name: 'Wind & comfort' })).toBeVisible();
   await expect(card.locator('.ss-wind__best')).toHaveCount(0);
@@ -221,7 +221,8 @@ test('missing wind keeps the sunny scene and omits unsupported comfort advice', 
   // The wind section says so once, with no chart and no good times to judge.
   const section = card.locator('[data-wind-today]');
   await expect(section.locator('[data-wind-today-line]')).toHaveText('Wind forecast unavailable here now.');
-  await expect(section.locator('[data-wind-chart], [data-wind-times]')).toHaveCount(0);
+  await expect(section.locator('[data-wind-chart]')).toHaveCount(0);
+  await expect(card.locator('[data-glance="best"]')).toHaveCount(0);
   await expect(card.locator('[data-outside-verdict]')).toHaveCount(0);
   await attachSceneScreenshot(page, card, testInfo, 'wind-unavailable');
 
@@ -241,13 +242,10 @@ test('after dark the verdict says so and offers no times; building shade shows i
   await expect(card.locator('[data-clay-scene]')).toHaveAttribute('data-scene-state', 'dark');
   await expect(card.locator('[data-clay-scene]')).toHaveAttribute('data-scene-phase', 'night');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*After dark/);
+  // Tonight's evening is all that's left of the day.
+  await expect(card.locator('[data-glance="best"]')).toHaveCount(0);
+  await expect(card.locator('[data-tonight-feel]')).toBeVisible();
   const wind = card.locator('[data-wind-today]');
-  await expect(wind.locator('[data-wind-times-empty]')).toBeVisible();
-  await expect(wind.locator('[data-wind-best]')).toHaveCount(0);
-  // Only the Now pill: no hour after dark is offered.
-  const pills = wind.getByRole('list', { name: 'Good times to sit outside', exact: true }).getByRole('button');
-  await expect(pills).toHaveCount(1);
-  await expect(pills).toHaveText(/^Now\b/);
   // The chosen hour's ring stays sharp on a faded night hour; only what's inside it fades.
   const chosen = wind.locator('[data-wind-col][data-chosen]');
   await expect(chosen).toHaveAttribute('data-night', 'true');
@@ -456,8 +454,9 @@ test('Espy shows its outdoor weather before opening but starts visit advice at n
   await page.goto('/?venue=dv-21');
   const card = page.getByRole('article', { name: 'The Espy', exact: true });
   await expect(card.locator('[data-clay-scene]')).toBeVisible();
-  await expect(card.locator('[data-wind-best] strong')).toHaveText(/^12pm – /);
-  await expect(card.locator('[data-wind-times]').getByRole('button', { name: /^Now/ })).toHaveCount(0);
+  const best = card.locator('[data-glance="best"]');
+  await expect(best.locator('dt')).toHaveText('Best time to visit');
+  await expect(best.locator('strong')).toHaveText(/^12pm – /);
   await expect(card.getByText(/Best for.*morning/i)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -482,23 +481,16 @@ for (const [scenario, isHot] of [
     });
     await page.goto('/?venue=dv-21');
     const card = page.getByRole('article', { name: 'The Espy', exact: true });
-    const times = card.locator('[data-wind-times]');
-    await expect(times).toBeVisible();
-    await expect(times.getByText(/^(Now|11am|2pm)$/)).toHaveCount(0);
     await expect(card.locator('[data-clay-scene]')).toBeVisible();
     await expect(card.locator('[data-wind-chart]')).toBeVisible();
     await card.getByRole('slider', { name: 'Wind hour', exact: true }).fill('14');
     await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveValue('14');
     await expect(card.locator('[data-wind-readout]')).toContainText(/feels like (?:3[4-9]|[45]\d)°/i);
     if (scenario.startsWith('hot throughout')) {
-      await expect(times.locator('[data-wind-best]')).toHaveCount(0);
-      await expect(times.locator('[data-wind-times-empty]')).toContainText(/extreme heat/i);
-      await expect(times.getByRole('button')).toHaveCount(0);
+      await expectNoBestTime(card, 'Extreme heat forecast');
       await expect(card.locator('[data-cafe-best-for]')).toHaveCount(0);
     } else {
-      await expect(times.getByText('1pm', { exact: true })).toBeVisible();
-      await expect(times.getByText('3pm', { exact: true })).toBeVisible();
-      await expect(times.locator('[data-wind-best] strong')).toHaveText(/^3pm – /);
+      await expect(card.locator('[data-glance="best"] strong')).toHaveText(/^3pm – /);
     }
     expect(errors).toEqual([]);
   });
@@ -513,8 +505,8 @@ test.describe('Espy heat advice at 320×568', () => {
     });
     await page.goto('/?venue=dv-21');
     const card = page.getByRole('article', { name: 'The Espy', exact: true });
-    const empty = card.locator('[data-wind-times-empty]');
-    await expect(empty).toHaveText(/^Too hot to suggest a time in the sun today\. Extreme heat/);
+    await expectNoBestTime(card, 'Extreme heat forecast');
+    const empty = card.locator('[data-glance="best"]');
     await positionInVenueCard(empty, 0.5);
     await expect(empty).toBeInViewport({ ratio: 0.99 });
     const [cardBox, box] = await Promise.all([card.boundingBox(), empty.boundingBox()]);

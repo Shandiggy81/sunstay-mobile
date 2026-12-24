@@ -113,8 +113,9 @@ test('list: a keyboard-focused row shows its ring inside the row, and Enter open
 });
 
 test('wind section: hour pills are named by the words they show', async ({ page, baseURL }) => {
-  const errors = await boot(page, baseURL, '/?venue=dv-14');
-  const card = page.getByRole('article', { name: 'Industry Beans Fitzroy', exact: true });
+  const errors = await boot(page, baseURL, '/?venue=dv-melb-stay-01');
+  const card = page.getByRole('article', { name: 'Pullman Melbourne City Centre', exact: true });
+  await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
   const wind = card.locator('[data-wind-today]');
   const pills = wind.getByRole('list', { name: 'Good times to sit outside', exact: true }).getByRole('button');
   await expect(pills.first()).toBeVisible();

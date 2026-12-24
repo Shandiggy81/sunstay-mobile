@@ -51,12 +51,13 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
       await timeOfDay.fill('15');
       await expect(windHour).toHaveValue('15');
       await expect(when).toHaveText('3pm');
-      // The Now pill brings both back.
-      const nowPill = wind.getByRole('button', { name: /^Now/ });
-      await nowPill.click();
+      // "Back to now" brings both back.
+      await card.getByRole('button', { name: 'Back to now', exact: true }).click();
       await expect(windHour).toHaveValue('11');
       await expect(timeOfDay).toHaveValue('11');
-      await expect(nowPill).toHaveAttribute('aria-pressed', 'true');
+      // The shelter opens to its bars, and they fit too.
+      await wind.getByRole('button', { name: /^How sheltered is this spot\?/ }).click();
+      await expect(wind.getByText('In the open now', { exact: true })).toBeVisible();
 
       const fit = await wind.evaluate((element) => {
         const small = [];
