@@ -1,0 +1,21 @@
+/* The time slider at the top of a venue's card, in the colours of the picture above it:
+   gold for direct sun, hatched where cloud or rain hides it, plain in shade, blue-grey after dark. */
+.ss-sun-slider {
+    --ss-slider-thumb: 28px;
+    --ss-slider-sun: var(--ss-graph-sun-low, #f59e0b);
+    --ss-slider-hatch: repeating-linear-gradient(135deg, #fbefd7 0 4px, #bfae94 4px 6px);
+    --ss-slider-shade: #e2e8f0;
+    --ss-slider-night: #94a3c4;
+    min-width: 0;
+}
+.ss-sun-slider .ss-outside__slider::-webkit-slider-runnable-track { height: 8px; background: var(--ss-slider-track); }
+.ss-sun-slider .ss-outside__slider::-moz-range-track { height: 8px; background: var(--ss-slider-track); }
+.ss-sun-slider .ss-outside__slider::-webkit-slider-thumb { margin-top: -10px; }
+
+.ss-sun-slider__hours { position: relative; height: 18px; margin-top: -4px; color: #475569; font-size: var(--text-caption); font-weight: 600; line-height: 18px; white-space: nowrap; }
+.ss-sun-slider__hours span { position: absolute; transform: translateX(-50%); }
+
+@media (forced-colors: active) {
+    .ss-sun-slider .ss-outside__slider::-webkit-slider-runnable-track { forced-color-adjust: none; }
+    .ss-sun-slider .ss-outside__slider::-moz-range-track { forced-color-adjust: none; }
+}
