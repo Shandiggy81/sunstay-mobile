@@ -292,8 +292,9 @@ async function attachStayPlanScreenshot(page, card, testInfo, weatherLabel) {
   await expect(card).toHaveCSS('transform', 'none');
   await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
   const building = card.locator('[data-building-sun]');
-  await positionInVenueCard(building, 0.41);
-  await expect(building).toBeInViewport({ ratio: 0.99 });
+  // The building tops the card. Opened from the Stays list, the card starts at the matched side.
+  await card.locator('[data-venue-card-scroller]').evaluate(scroller => scroller.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(building).toBeInViewport({ ratio: 0.95 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const shot = testInfo.outputPath(`stay-plan-${weatherLabel}-390.png`);
   await page.screenshot({ path: shot, animations: 'disabled' });
@@ -315,21 +316,23 @@ test('list rows carry the strip in miniature, and a stay shows the building and 
   const building = card.locator('[data-stay-building-sun]');
   const sideRows = building.locator('[data-building-side]');
   await expect(sideRows).toHaveCount(4);
-  const plan = building.getByRole('img', { name: /^Building from above at 11am/ });
+  const plan = card.getByRole('img', { name: /^Building from above at 11am/ });
+  const pill = card.locator('[data-scene-pill]');
+  const slider = card.getByRole('slider', { name: 'Time of day', exact: true });
   await expect(plan).toBeVisible();
   await expect(sideRows.filter({ hasText: 'East side' })).toHaveAttribute('data-lit', 'true');
-  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('Now');
+  await expect(pill).toHaveText('Now');
   await expect(building.getByText(/Going by the way each side faces/)).toBeVisible();
   await expectStayPhoneReady(page, card);
   await attachStayPlanScreenshot(page, card, testInfo, 'clear');
-  await building.getByRole('slider', { name: 'Time of day' }).fill('14');
-  await expect(building.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
+  await slider.fill('14');
+  await expect(card.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
   await expect(sideRows.filter({ hasText: 'West side' })).toHaveAttribute('data-lit', 'true');
   await expect(sideRows.filter({ hasText: 'East side' })).not.toHaveAttribute('data-lit', 'true');
-  await building.getByRole('slider', { name: 'Time of day' }).fill('11');
-  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('11am');
-  await building.getByRole('button', { name: 'Back to now', exact: true }).click();
-  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('Now');
+  await slider.fill('11');
+  await expect(pill).toHaveText('11am');
+  await card.getByRole('button', { name: 'Back to now', exact: true }).click();
+  await expect(pill).toHaveText('Now');
   // Only the sunniest side is open in full until the guest asks for the rest.
   const more = card.getByRole('button', { name: /^Show all 4 sides in full$/ });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -347,13 +350,12 @@ test("a stay's card leads with its sides' own sun time and gives no sun score", 
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   const card = await openStay(page);
   const top = card.locator('.ss-venue-sun-block');
-  const reading = card.locator('[data-stay-building-sun] .ss-building-sun__reading');
-  // The headline is the building picture's, word for word, and so is every time under it.
-  await expect(reading.locator('strong')).toHaveText(/^Sun on the .*east side/);
-  await expect(top.locator('.ss-venue-sun-now dd')).toHaveText(await reading.locator('strong').innerText());
-  const times = (await top.locator('.ss-venue-sun-sentence').innerText()).match(/\d{1,2}:\d{2}[ap]m/g);
+  const sides = card.locator('[data-stay-building-sun]');
+  // The headline names the sides in the sun, and every time under it is one that a side gives.
+  await expect(top.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Sun on the .*east .*side/);
+  const times = (await top.locator('[data-scene-title]').innerText()).match(/\d{1,2}:\d{2}[ap]m/g);
   expect(times?.length).toBeGreaterThan(0);
-  for (const time of times) await expect(reading).toContainText(time);
+  for (const time of times) await expect(sides).toContainText(time);
   // Nothing from the open sky over the map point: it is in the sun long after the last side.
   await expect(card.getByText(/Sunny now|of direct sun left today/)).toHaveCount(0);
   // The open-sky condition describes that one point, not the rooms: no condition chip in the header
@@ -374,9 +376,9 @@ test("a stay's card leads with its sides' own sun time and gives no sun score", 
 });
 
 for (const [when, now, forecast, headline, line] of [
-  ['in the rain', melbourne(11), rainy, 'Raining', 'Raining right now. No more direct sun is forecast today.'],
-  ['before sunrise', melbourne(5), weather, /^Sun up 6:\d{2}am$/, /^Next sun on the .*side from \d{1,2}:\d{2}am\.$/],
-  ['after sunset', melbourne(21), weather, 'Sun has set', 'The sun has set for today.'],
+  ['in the rain', melbourne(11), rainy, /^Right now\s*Raining$/, 'No more sun today'],
+  ['before sunrise', melbourne(5), weather, /^Right now\s*Before sunrise$/, /^Next sun on the .*side from \d{1,2}:\d{2}am$/],
+  ['after sunset', melbourne(21), weather, /^Right now\s*After dark$/, 'The sun has set'],
 ]) {
   test(`a stay's card ${when}: the sky makes the headline, with no open-sky times or score`, async ({ page, baseURL }) => {
     const { errors } = await boot(page, baseURL, now, { forecast });
@@ -385,8 +387,8 @@ for (const [when, now, forecast, headline, line] of [
     await page.getByRole('button', { name: /Show venue list$/ }).click();
     const card = await openStay(page);
     const top = card.locator('.ss-venue-sun-block');
-    await expect(top.locator('.ss-venue-sun-now dd')).toHaveText(headline);
-    await expect(top.locator('.ss-venue-sun-sentence')).toHaveText(line);
+    await expect(top.locator('[data-outside-verdict]')).toHaveText(headline);
+    await expect(top.locator('[data-scene-title]')).toHaveText(line);
     await expect(card.locator('[data-header-condition]')).toHaveCount(0);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
@@ -397,8 +399,8 @@ test('the stay plan shows clear-sky sun in the rain', async ({ page, baseURL }, 
   await page.getByRole('button', { name: /Show venue list$/ }).click();
   const card = await openStay(page);
   const building = card.locator('[data-stay-building-sun]');
-  await expect(building.locator('.ss-building-sun__time-pill')).toHaveText('Now · raining');
-  await expect(building.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'pale');
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Raining$/);
+  await expect(card.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'pale');
   await expect(building.getByText('Clear-sky sun at this time').first()).toBeVisible();
   await attachStayPlanScreenshot(page, card, testInfo, 'rain');
   expect(errors, 'Unhandled browser errors').toEqual([]);
@@ -419,14 +421,14 @@ test.describe('stay plan at 320×568', () => {
     const { errors } = await boot(page, baseURL, melbourne(11));
     await page.getByRole('button', { name: /Show venue list$/ }).click();
     const card = await openStay(page);
-    // Stays show their rooms' sun instead of the scene; the wind section still runs on the card's day.
-    await expect(card.locator('[data-outside-today]')).toHaveCount(0);
+    // Stays show their building instead of the scene; the wind section still runs on the card's day.
+    await expect(card.locator('[data-venue-picture] [data-building-sun]')).toHaveCount(1);
     await expect(card.locator('[data-clay-scene]')).toHaveCount(0);
     await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
     const wind = card.locator('[data-wind-today]');
     await expect(wind).toBeVisible();
-    // No sun graph on a stay: its rooms' sun is on the overhead plan.
-    await expect(card.locator('[data-outside-today]')).toHaveCount(0);
+    // No open-sky sun graph on a stay: each side has its own.
+    await expect(card.locator('[data-day-sun]')).toHaveCount(0);
     await expect(wind.locator('[data-wind-when]')).toHaveText('Now · 11am');
     const windHour = wind.getByRole('slider', { name: 'Wind hour', exact: true });
     await expect(windHour).toHaveValue('11');

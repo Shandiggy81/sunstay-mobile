@@ -12,4 +12,15 @@
 /* The narrowest phones need a third line for the longest words. */
 @container (max-width: 330px) {
     .ss-answer__sun { min-height: 54px; }
+    /* A stay's headline takes two lines there, so it sits closer to the name to keep the slider in view. */
+    .ss-answer--stay { margin-top: -10px; }
 }
+
+/* A stay's line is a sentence about its sides, in a quieter hand than a venue's one time. */
+.ss-answer--stay .ss-answer__line { font-size: var(--text-body); font-weight: 600; line-height: 18px; color: #475569; }
+
+/* Everything the day can say lies unseen in the same place, so the slider below never moves. */
+.ss-answer__stack { display: grid; }
+.ss-answer__stack > * { grid-area: 1 / 1; min-width: 0; }
+.ss-answer__stack > [aria-hidden] { visibility: hidden; pointer-events: none; }
+.ss-answer [data-hold]::before { content: attr(data-hold); }

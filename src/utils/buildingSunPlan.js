@@ -5,6 +5,7 @@ import {
 import { formatSunDuration } from './formatSunDuration.js';
 import { hotelRoomSunOptions, hotelSunLocation } from './hotelSunReport.js';
 import { formatHour } from './sunForecastState.js';
+import { forecastKindAt } from './venueFilters.js';
 import { venueHour, venueTimeAt, venueTimeParts } from './venueTime.js';
 
 const degrees = radians => radians * 180 / Math.PI;
@@ -72,14 +73,14 @@ export function buildingSunTime(day, now, range = null) {
     }
 }
 
-export function buildingSunAt(day, time, now, hour, { observed = false, clearSky = true } = {}) {
+export function buildingSunAt(day, time, now, hour, { observed = false, clearSky = true, dark = false } = {}) {
     const known = day.sides.filter(side => Number.isFinite(side.totalMinutes));
     if (!known.length || !time || !Number.isFinite(day.lat) || !Number.isFinite(day.lng)) return null;
     let at;
     try { at = observed ? now : venueTimeAt(day.date, hour, day.timeZone); }
     catch { at = null; }
     const sunPosition = at ? position(at, day.lat, day.lng) : null;
-    const sun = sunPosition?.altitude > 0 ? sunPosition : null;
+    const sun = !dark && sunPosition?.altitude > 0 ? sunPosition : null;
     const mostMinutes = Math.max(...known.map(side => side.totalMinutes));
     const sides = day.sides.map(side => {
         const calculated = Number.isFinite(side.totalMinutes);
@@ -120,4 +121,34 @@ export function buildingSunAt(day, time, now, hour, { observed = false, clearSky
         sentence: litSides.map(side => `${side.name} until ${side.until}.`).join(' '),
         label: `Building from above at ${labelTime}${sun ? `, sun to the ${directions[Math.round(sun.bearing / 45) % 8]}` : ''}. ${title}.`,
     };
+}
+
+/**
+ * One day's building at now or the hour picked: the picture, the sides and, on a
+ * stay's card, the headline (stayAnswer.js) all come from this, so they agree.
+ *
+ * The report has no weather, so all its sun is clear-sky sun. The card passes
+ * today's forecast: sun it hides, or doesn't cover, is pale and called clear-sky
+ * sun. Another date takes nothing from today's weather.
+ *
+ * @param {object} input
+ * @param {object|null} input.day stayBuildingSunDay() or reportBuildingSunDay()
+ * @param {Date} input.now
+ * @param {number|null} [input.picked] the hour picked, or null for now
+ * @param {{ start: number, end: number }|null} [input.range] the card's hours today
+ * @param {object|null} [input.forecast] the card's venueSunForecast()
+ * @param {object|null} [input.sky] skyNow(forecast)
+ * @returns {{ time: ReturnType<typeof buildingSunTime>, hour: number|null, observed: boolean, kind: string|null, pale: boolean, view: ReturnType<typeof buildingSunAt> }}
+ */
+export function buildingSunView({ day, now, picked = null, range = null, forecast = null, sky = null }) {
+    const time = buildingSunTime(day, now, range);
+    if (!time) return { time: null, hour: null, observed: false, kind: null, pale: false, view: null };
+    const hour = Math.max(time.start, Math.min(time.end, picked ?? time.nowHour));
+    const observed = time.live && hour === time.nowHour && picked == null;
+    const today = time.live && Boolean(forecast);
+    const kind = !today ? null : observed ? sky?.kind ?? null : forecastKindAt(forecast, hour * 60);
+    const pale = today && kind !== 'sun';
+    // The card's hours are dark once most of the hour is (outsideToday.js).
+    const dark = today && !observed && Boolean(day.sunset) && hour + 0.5 >= venueHour(day.sunset, day.timeZone);
+    return { time, hour, observed, kind, pale, view: buildingSunAt(day, time, now, hour, { observed, clearSky: !today || pale, dark }) };
 }

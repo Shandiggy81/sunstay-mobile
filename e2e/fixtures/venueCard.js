@@ -82,9 +82,17 @@ export async function openVenue(page, { defaultMode = 'Sun', venue = VENUE } = {
   return page.getByRole('article', { name: venue });
 }
 
-export async function openStay(page, stay = STAY) {
+/** `date` ("2027-07-15") picks another day for the stay first. */
+export async function openStay(page, stay = STAY, { date = null } = {}) {
   const list = page.locator('.ss-mobile-sheet');
   await list.getByRole('button', { name: 'Stays', exact: true }).tap();
+  if (date) {
+    const picker = list.locator('.ss-stay-picker');
+    const toggle = picker.getByRole('button', { name: /choose stay date$/ });
+    await toggle.tap();
+    await picker.getByLabel('Pick a date', { exact: true }).fill(date);
+    await toggle.tap();
+  }
   const search = page.getByRole('combobox', { name: 'Search venues', exact: true });
   await search.fill(stay);
   await search.press('Enter');

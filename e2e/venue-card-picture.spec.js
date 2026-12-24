@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { HORIZON, VENUE, boot, forecastWith, melbourne, openStay, openVenue, rainy, settled, weatherOn } from './fixtures/venueCard.js';
+import { HORIZON, STAY, VENUE, boot, forecastWith, melbourne, openStay, openVenue, rainy, settled, weatherOn } from './fixtures/venueCard.js';
 
 // The venue card opens on its own picture, says each answer once, and has the
 // time slider right under the headline (design: "One look", section 2).
@@ -97,6 +97,15 @@ test('the matching side is in view, clear of the header, when a stay opens from 
   await expect.poll(top).toBeLessThanOrEqual(200);
 });
 
+/** A stay's card, opened from its own link. */
+async function stayCard(page, id = 'dv-melb-stay-01', name = STAY) {
+  await page.goto(`/?venue=${id}`);
+  const card = page.getByRole('article', { name, exact: true });
+  await expect(card.locator('[data-stay-building-sun]')).toBeVisible();
+  await settled(card);
+  return card;
+}
+
 /** The gap between each sky picture and each button on the picture, as circles, at every hour of the slider. */
 function skyGaps(card) {
   return card.evaluate(async (article) => {
@@ -122,9 +131,10 @@ function skyGaps(card) {
 }
 
 // The sun rides highest in December, lowest in June, and rises and sets furthest round to the sides in December.
-for (const [season, day, offset] of [['midsummer', '2026-12-21', 11], ['midwinter', '2026-06-21', 10], ['spring', '2026-10-19', 11]]) {
+for (const [season, day, offset, hours] of [['midsummer', '2026-12-21', 11, 14], ['midwinter', '2026-06-21', 10, 9], ['spring', '2026-10-19', 11, 12]]) {
+  const eleven = new Date(Date.parse(`${day}T11:00:00Z`) - offset * 3_600_000);
   test(`the sun and the moon stay clear of the buttons at every hour in ${season}`, async ({ page, baseURL }) => {
-    const { errors } = await boot(page, baseURL, new Date(Date.parse(`${day}T11:00:00Z`) - offset * 3_600_000), { forecast: weatherOn(day, offset) });
+    const { errors } = await boot(page, baseURL, eleven, { forecast: weatherOn(day, offset) });
     const card = await openVenue(page);
     await settled(card);
     for (const [width, height] of SIZES) {
@@ -133,6 +143,19 @@ for (const [season, day, offset] of [['midsummer', '2026-12-21', 11], ['midwinte
       const gaps = await skyGaps(card);
       expect(new Set(gaps.map(entry => entry.hour)).size, 'the whole day was measured').toBeGreaterThan(10);
       expect(gaps.some(entry => entry.icon === 'night') && gaps.some(entry => entry.icon === 'sun')).toBe(true);
+      expect(gaps.filter(entry => entry.gap < 4), `at ${width}×${height}`).toEqual([]);
+    }
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
+
+  // A stay's sun goes right round its building, past every button's side of the picture.
+  test(`the sun stays clear of the buttons round a stay’s building in ${season}`, async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, eleven, { forecast: weatherOn(day, offset) });
+    const card = await stayCard(page);
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      const gaps = await skyGaps(card);
+      expect(new Set(gaps.map(entry => entry.hour)).size, 'every hour of daylight was measured').toBeGreaterThanOrEqual(hours);
       expect(gaps.filter(entry => entry.gap < 4), `at ${width}×${height}`).toEqual([]);
     }
     expect(errors, 'Unhandled browser errors').toEqual([]);
@@ -212,9 +235,16 @@ test('each answer is on the card once', async ({ page, baseURL }) => {
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('sliding through the day doesn’t move the slider', async ({ page, baseURL }) => {
+for (const [kind, open] of [
+  ['a beer garden', openVenue],
+  ['a hotel', page => stayCard(page)],
+  // Long names: "Sun on the south-east and north-east sides".
+  ['a stay at an angle to the street', page => stayCard(page, 'dv-melb-stay-08', 'Quest St Kilda Bayside')],
+  // Three sides in the sun at once.
+  ['a hotel on a corner', page => stayCard(page, 'dv-hotel-01', 'Grand Hyatt Melbourne')],
+]) test(`sliding through the day doesn’t move the slider: ${kind}`, async ({ page, baseURL }) => {
   const { errors } = await boot(page, baseURL, melbourne(11), { horizon: HORIZON, forecast: mixed });
-  const card = await openVenue(page);
+  const card = await open(page);
   await settled(card);
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
@@ -351,5 +381,95 @@ test('a stay keeps its good times and the open shelter with its wind', async ({ 
   await expect(wind.getByRole('heading', { name: 'Good times to sit outside', exact: true })).toBeVisible();
   await expect(wind.locator('[data-wind-shelter]').getByText('In the open now', { exact: true })).toBeVisible();
   await expect(wind.getByRole('button', { name: /^How sheltered is this spot\?/ })).toHaveCount(0);
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+// ── Hotels and short stays ──
+
+test('a stay opens on its building, and its sides are the headline', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11));
+  const card = await stayCard(page);
+  await expect(card.locator('[data-venue-picture]').getByRole('img', { name: /^Building from above at 11am, sun to the north-east\./ })).toBeVisible();
+  // One building, one headline and one time slider, all at the top.
+  for (const once of ['[data-building-sun]', '[data-outside-verdict]', '[data-scene-title]', '[data-scene-pill]', '[data-sun-slider]']) {
+    await expect(card.locator(once), once).toHaveCount(1);
+  }
+  await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveCount(1);
+  await expect(card.locator('[data-clay-scene], .ss-building-sun__reading, .ss-venue-sun-now, .ss-venue-icon-tile')).toHaveCount(0);
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Sun on the east and north sides$/);
+  const line = card.locator('[data-scene-title]');
+  await expect(line).toHaveText(/^East until 1:\d{2}pm, north until 5:\d{2}pm$/);
+  await expect(card.locator('[data-sun-slider]')).toHaveAttribute('data-sun-track', 'night shade sun shade sun night');
+  // The times are the ones its sides give further down.
+  const sides = card.locator('[data-stay-building-sun]');
+  for (const time of (await line.innerText()).match(/\d{1,2}:\d{2}pm/g)) await expect(sides).toContainText(time);
+
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await card.locator('[data-venue-card-scroller]').evaluate(scroller => scroller.scrollTo({ top: 0, behavior: 'instant' }));
+    const [view, ...parts] = await Promise.all([
+      card.locator('[data-venue-card-scroller]').boundingBox(),
+      card.getByRole('heading', { level: 2, name: STAY, exact: true }).boundingBox(),
+      card.locator('[data-outside-verdict]').boundingBox(),
+      line.boundingBox(),
+      card.locator('[data-sun-slider]').boundingBox(),
+      card.locator('[data-tonight-feel]').boundingBox(),
+      card.getByRole('heading', { name: 'Sun by side of the building', exact: true }).boundingBox(),
+      sides.boundingBox(),
+    ]);
+    // In that order, one under the other. The headline, its line and the slider are above the footer.
+    for (let i = 1; i < parts.length; i += 1) expect(parts[i].y, `part ${i} at ${width}×${height}`).toBeGreaterThanOrEqual(parts[i - 1].y + parts[i - 1].height - 1);
+    expect(parts[3].y + parts[3].height, `the slider and its hours at ${width}×${height}`).toBeLessThanOrEqual(view.y + view.height);
+    expect(await card.evaluate(article => article.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('the slider moves a stay’s sun, words and sides together', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11));
+  const card = await stayCard(page);
+  const slider = card.getByRole('slider', { name: 'Time of day', exact: true });
+  const west = card.locator('[data-building-side]').filter({ hasText: 'West side' });
+  await expect(west).not.toHaveAttribute('data-lit', 'true');
+  await slider.fill('14');
+  await expect(card.getByRole('img', { name: /^Building from above at 2pm/ })).toBeVisible();
+  await expect(card.locator('[data-scene-pill]')).toHaveText('2pm');
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^At 2pm\s*Sun on the west and north sides$/);
+  await expect(slider).toHaveAttribute('aria-valuetext', '2pm: Sun on the west and north sides');
+  await expect(west).toHaveAttribute('data-lit', 'true');
+  // After dark the picture is, too.
+  await slider.fill('20');
+  await expect(card.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'night');
+  await expect(card.locator('[data-venue-picture]')).toHaveAttribute('data-dark', 'true');
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^At 8pm\s*After dark$/);
+  await expect(card.locator('[data-scene-title]')).toHaveText('The sun has set');
+  await card.getByRole('button', { name: 'Back to now', exact: true }).click();
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue('11');
+  await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('with another date picked, the picture, headline and sides show that date', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
+  await page.getByRole('button', { name: /Show venue list$/ }).click();
+  const card = await openStay(page, STAY, { date: '2027-07-15' });
+  await settled(card);
+  const slider = card.getByRole('slider', { name: 'Time of day', exact: true });
+  const pill = card.locator('[data-scene-pill]');
+  const headline = card.locator('[data-outside-verdict]');
+  // July's sun, whatever today's rain is doing.
+  await expect(pill).toHaveText('Thu 15 Jul, 11am');
+  await expect(headline).toHaveText(/^On Thu 15 Jul at 11am\s*Clear-sky sun on the east side$/);
+  await expect(card.locator('[data-building-sun]')).toHaveAttribute('data-sky', 'day');
+  await expect(card.locator('[data-building-side][data-lit]').filter({ hasText: 'East side' })).toHaveCount(1);
+  await slider.fill('15');
+  await expect(pill).toHaveText('Thu 15 Jul, 3pm');
+  await expect(card.getByRole('img', { name: /^Building from above at 3pm/ })).toBeVisible();
+  await expect(slider).toHaveAttribute('aria-valuetext', /^Thu 15 Jul, 3pm: /);
+  // That day has no "now", and its hour isn't the app's: today's wind is still at 11am.
+  await expect(card.getByRole('button', { name: 'Back to now', exact: true })).toHaveCount(0);
+  await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
+  await expect(card.getByRole('slider', { name: 'Wind hour', exact: true })).toHaveValue('11');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });

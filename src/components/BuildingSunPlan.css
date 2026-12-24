@@ -17,6 +17,35 @@
     background: radial-gradient(ellipse at 50% 41%, #54617b, var(--ss-building-ground) 74%, #182840);
 }
 .ss-building-sun__art, .ss-building-sun__art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* The top of a stay's card (VenuePicture): the backdrop fills the box, and the drawing sits just above the
+   white panel that laps over its last 24px. On a narrow card the last width keeps the sun clear of the buttons. */
+.ss-building-sun__picture--cover {
+    --ss-building-w: min(100cqw, (100cqh - 46px) * 358 / 300, 100cqh + 45cqw - 174px);
+    position: absolute;
+    inset: 0;
+    width: auto;
+    aspect-ratio: auto;
+    overflow: visible;
+    border-radius: 0;
+    container-type: size;
+}
+/* More of the same above, for when an iPhone pulls the card past its top. */
+.ss-building-sun__picture--cover::before { content: ''; position: absolute; inset: -50vh 0 100%; background: #f4e7d6; }
+.ss-building-sun__picture--cover[data-sky="night"]::before { background: #34455f; }
+.ss-building-sun__picture--cover .ss-building-sun__art {
+    inset: auto auto 26px 50%;
+    width: var(--ss-building-w);
+    height: calc(var(--ss-building-w) * 300 / 358);
+    transform: translateX(-50%);
+}
+.ss-building-sun__picture--cover .ss-building-sun__sun { width: min(44px, 17%); }
+.ss-building-sun__picture--cover .ss-building-sun__sun > * { width: 100% !important; height: auto !important; }
+.ss-building-sun__picture--cover .ss-building-sun__schematic { bottom: 0; white-space: nowrap; }
+/* On a short phone the letters shrink a little, so they don't hide the building. */
+@container (max-height: 200px) {
+    .ss-building-sun__picture--cover .ss-building-sun__side-pill { min-width: 22px; padding: 0 4px; }
+}
 .ss-building-sun__ring, .ss-building-sun__arc { fill: none; stroke: var(--ss-building-ring); }
 .ss-building-sun__ring { stroke-width: 1; stroke-dasharray: 2 5; opacity: .82; }
 .ss-building-sun__arc { stroke-width: 2; stroke-linecap: round; }
