@@ -509,7 +509,8 @@ for (const [width, height, reducedMotion] of [[1366, 657, 'no-preference'], [128
 
     test("a chosen venue's row is in view when its card closes", async ({ page, baseURL }) => {
       await boot(page, baseURL);
-      await expect(row(page, 0)).toBeVisible();
+      // The sun graph arrives a moment after its row, and makes the row taller.
+      await expect(row(page, 0).locator('[data-row-sun="ready"]')).toBeVisible();
       // The row cut off at the foot of the window moves up, and only as far as it needs to.
       await page.mouse.click(200, height - 20);
       const cut = await page.getByRole('article').getAttribute('aria-label');
@@ -517,11 +518,13 @@ for (const [width, height, reducedMotion] of [[1366, 657, 'no-preference'], [128
       const cutRow = page.locator('.ss-sidebar .ss-venue-list-card').filter({ hasText: cut });
       await expectInView(page, cutRow, cut);
       expect(await cutRow.evaluate(el => el.closest('.ss-sidebar').getBoundingClientRect().bottom - el.getBoundingClientRect().bottom), 'space under it').toBeLessThanOrEqual(12);
-      // A venue far down the list.
+      // A venue far down the list. The list catches up with a search in 0.2 seconds, long before a person could close the card.
+      const farRow = page.locator('.ss-sidebar .ss-venue-list-card').filter({ hasText: 'Wonderland Bar' });
       await page.getByRole('combobox', { name: 'Search venues', exact: true }).fill('bar');
       await page.getByRole('option', { name: /^Wonderland Bar/ }).click();
+      await expect(farRow).toBeAttached();
       await page.getByRole('article', { name: 'Wonderland Bar', exact: true }).getByRole('button', { name: /^Close/ }).click();
-      await expectInView(page, page.locator('.ss-sidebar .ss-venue-list-card').filter({ hasText: 'Wonderland Bar' }), 'Wonderland Bar');
+      await expectInView(page, farRow, 'Wonderland Bar');
     });
   });
 }

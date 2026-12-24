@@ -5,7 +5,8 @@ export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: 1,
+  // GitHub's runners have four cores. One file at a time, the suite outgrew the job's 15 minutes.
+  workers: process.env.CI ? 2 : 1,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     browserName: 'chromium',
