@@ -377,6 +377,18 @@ test.describe('on a computer', () => {
     expect(errors, 'Unhandled browser errors').toEqual([]);
   });
 
+  test('the chip groups line up, with the same space between them', async ({ page, baseURL }) => {
+    await boot(page, baseURL);
+    const column = page.locator('.ss-sidebar');
+    const groups = [experiences(column), column.getByRole('group', { name: 'Venue types', exact: true }), column.locator('.ss-quick-filter-row')];
+    const boxes = await Promise.all(groups.map(group => group.getByRole('button').evaluateAll(chips => {
+      const all = chips.map(chip => chip.getBoundingClientRect());
+      return { left: all[0].left, top: all[0].top, bottom: Math.max(...all.map(box => box.bottom)) };
+    })));
+    expect.soft(boxes.map(box => box.left), 'from the left').toEqual([16, 16, 16]);
+    expect(boxes.slice(1).map((box, i) => Math.round(box.top - boxes[i].bottom)), 'between groups').toEqual([8, 8]);
+  });
+
   test('every switch looks the same', async ({ page, baseURL }) => {
     await boot(page, baseURL, '/?venue=dv-20');
     const home = homeSwitch(page.locator('.ss-sidebar'));
@@ -399,3 +411,85 @@ test.describe('on a computer', () => {
     expect(hidden, 'hidden to the right').toBe(0);
   });
 });
+
+// Laptops are short: the window is often under 800px tall, and the column's chips take most of that.
+for (const [width, height, reducedMotion] of [[1366, 657, 'no-preference'], [1280, 800, 'reduce']]) {
+  test.describe(`on a ${width}×${height} laptop`, () => {
+    test.use({ viewport: { width, height }, isMobile: false, hasTouch: false, reducedMotion });
+    const row = (page, n) => page.locator('.ss-sidebar .ss-venue-list-card').nth(n);
+    test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('splashShown', 'true')));
+    // Once the column has stopped moving.
+    const expectInView = async (page, target, name) => {
+      await page.waitForFunction(() => new Promise(done => {
+        const column = document.querySelector('.ss-sidebar');
+        let last = -1, still = 0;
+        const look = () => { still = column.scrollTop === last ? still + 1 : 0; last = column.scrollTop; still > 20 ? done(true) : requestAnimationFrame(look); };
+        look();
+      }));
+      await expect(target, name).toBeInViewport({ ratio: 1 });
+    };
+
+    test('the first venue shows without scrolling', async ({ page, baseURL }) => {
+      await boot(page, baseURL);
+      const name = row(page, 0).locator('.ss-vlc-name');
+      await expect(name).toBeVisible();
+      await expect(name).toBeInViewport({ ratio: 1 });
+    });
+
+    test('the note beside the count opens in full, wherever the column is', async ({ page, baseURL }) => {
+      await boot(page, baseURL);
+      const column = page.locator('.ss-sidebar'), about = column.getByRole('button', { name: 'About this map preview', exact: true });
+      const note = column.getByRole('dialog', { name: 'About this map preview', exact: true });
+      await expect(row(page, 0)).toBeVisible();
+      await about.click();
+      await expect(note).toBeInViewport({ ratio: 1 });
+      await about.click();
+      // Scrolled until the note's button is the first thing under the header.
+      await column.evaluate(el => { el.scrollTop += el.querySelector('.ss-home-info > button').getBoundingClientRect().top - el.getBoundingClientRect().top; });
+      await about.click();
+      const hidden = await note.evaluate(el => el.closest('.ss-sidebar').getBoundingClientRect().top - el.getBoundingClientRect().top);
+      expect(hidden, 'under the header').toBeLessThanOrEqual(0);
+      await expect(note).toBeInViewport({ ratio: 1 });
+    });
+
+    test('the mouse wheel reaches the list, and the chips again', async ({ page, baseURL }) => {
+      await boot(page, baseURL);
+      // Over the foot of the column, where the list starts.
+      await page.mouse.move(200, height - 40);
+      const wheelTo = (target, step, where) => expect(async () => {
+        await page.mouse.wheel(0, step);
+        await expect(target).toBeInViewport({ ratio: 1, timeout: 250 });
+      }, where).toPass({ timeout: 6000 });
+      await wheelTo(row(page, 1), 150, 'Two venues');
+      await wheelTo(experiences(page.locator('.ss-sidebar')).getByRole('button').first(), -400, 'Back to the chips');
+      await experiences(page.locator('.ss-sidebar')).getByRole('button', { name: /^Sunny stays/ }).click();
+      await page.mouse.move(200, height - 40);
+      await wheelTo(row(page, 1), 150, 'Two stays');
+    });
+
+    test('picking an experience shows its first result', async ({ page, baseURL }) => {
+      await boot(page, baseURL);
+      for (const name of [/^Sunny stays/, /^Cosy spots/]) {
+        await experiences(page.locator('.ss-sidebar')).getByRole('button', { name }).click();
+        await expectInView(page, row(page, 0), String(name));
+      }
+    });
+
+    test("a chosen venue's row is in view when its card closes", async ({ page, baseURL }) => {
+      await boot(page, baseURL);
+      await expect(row(page, 0)).toBeVisible();
+      // The row cut off at the foot of the window moves up, and only as far as it needs to.
+      await page.mouse.click(200, height - 20);
+      const cut = await page.getByRole('article').getAttribute('aria-label');
+      await page.getByRole('article').getByRole('button', { name: /^Close/ }).click();
+      const cutRow = page.locator('.ss-sidebar .ss-venue-list-card').filter({ hasText: cut });
+      await expectInView(page, cutRow, cut);
+      expect(await cutRow.evaluate(el => el.closest('.ss-sidebar').getBoundingClientRect().bottom - el.getBoundingClientRect().bottom), 'space under it').toBeLessThanOrEqual(12);
+      // A venue far down the list.
+      await page.getByRole('combobox', { name: 'Search venues', exact: true }).fill('bar');
+      await page.getByRole('option', { name: /^Wonderland Bar/ }).click();
+      await page.getByRole('article', { name: 'Wonderland Bar', exact: true }).getByRole('button', { name: /^Close/ }).click();
+      await expectInView(page, page.locator('.ss-sidebar .ss-venue-list-card').filter({ hasText: 'Wonderland Bar' }), 'Wonderland Bar');
+    });
+  });
+}

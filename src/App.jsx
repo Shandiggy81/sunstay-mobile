@@ -48,7 +48,7 @@ import { rankStays, stayMomentBadge, quickStayDate, compareStayRank } from './ut
 import ChatWidget from './components/ChatWidget';
 import TopBar from './components/TopBar';
 import NotificationCenter from './components/NotificationCenter';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
     ChevronUp, ChevronDown,
     Wind, Cloud, Locate
@@ -85,6 +85,7 @@ import FeatureMedallion from './components/common/FeatureMedallion.jsx';
 import VenueIcon from './components/common/VenueIcon';
 import { SEARCH_DEBOUNCE_MS } from './utils/debounce';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
+import { columnRowLocation } from './utils/columnRowLocation';
 import { Virtuoso } from 'react-virtuoso';
 import sunBadgeImg from './assets/sun-badge.jpg';
 import fireIconImg from './assets/fire-icon.jpg';
@@ -463,6 +464,7 @@ const LiveVenueList = memo(function LiveVenueList({
     empty,
     className,
     virtuosoRef,
+    scrollParent, // scrolls with this element; without it, the list is its own scroller
     onPointerDownCapture,
     safeAreaFooter = false,
     showLoadMore = false,
@@ -494,11 +496,12 @@ const LiveVenueList = memo(function LiveVenueList({
             >
             <Virtuoso
                 ref={virtuosoRef}
+                customScrollParent={scrollParent}
                 data={venues}
                 computeItemKey={(_index, venue) => venue.id}
                 isScrolling={setCafeRowSunScrolling}
                 context={{ showLoadMore, onLoadMore, safeAreaFooter }}
-                style={{ flex: 1, minHeight: 0, height: '100%', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
+                style={scrollParent ? undefined : { flex: 1, minHeight: 0, height: '100%', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
                 className="overscroll-contain"
                 components={(showLoadMore || safeAreaFooter) ? { Footer: VenueListFooter } : {}}
                 itemContent={(_index, venue) => (
@@ -786,6 +789,8 @@ const AppContent = () => {
 
     const mapRef  = useRef(null);
     const sidebarVirtuosoRef = useRef(null);
+    const [sidebar, setSidebar] = useState(null);
+    const sidebarMotion = useReducedMotion() ? 'instant' : 'smooth';
     const mobileVirtuosoRef = useRef(null);
 
     const openMobileFilters  = useCallback((e) => { e?.stopPropagation(); setPreviewVenue(null); setMobileFilterOpen(true); }, []);
@@ -1271,7 +1276,11 @@ const AppContent = () => {
         setPreviewVenue(null);
         setSelectedVenue(null);
         if (isMobile) setMobileSheetState('expanded');
-        requestAnimationFrame(() => document.getElementById(isMobile ? 'mobile-discovery-results' : 'desktop-discovery-results')?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => {
+            document.getElementById(isMobile ? 'mobile-discovery-results' : 'desktop-discovery-results')?.focus({ preventScroll: true });
+            // On a short laptop screen the first result is below the fold. 'nearest' moves nothing when it's in view.
+            if (!isMobile) (sidebar?.querySelector('.ss-venue-list-card') ?? sidebar?.querySelector('.ss-venue-list'))?.scrollIntoView({ block: 'nearest', behavior: sidebarMotion });
+        });
     };
     const experienceContext = discoveryContext({ filters: activeFilters, moment: stayMoment, date: stayDate, todMinutes: listTodMinutes });
     const dataLabel = discoveryDataLabel({ source: venueSource, loading: venuesLoading, error: venueError, weather, weatherLoading });
@@ -1399,13 +1408,14 @@ const AppContent = () => {
     const pairedVenue = previewVenue ?? selectedVenue;
     const pairedVenueId = pairedVenue?.id ?? null;
     useEffect(() => {
-        if (pairedVenueId == null) return undefined;
+        // Picked while typing: the list is still the old one until the search settles.
+        if (pairedVenueId == null || searchQuery !== settledSearchQuery) return undefined;
         const index = renderedVenuesRef.current.findIndex((v) => v.id === pairedVenueId);
         if (index < 0) return undefined;
-        sidebarVirtuosoRef.current?.scrollIntoView?.({ index, behavior: 'smooth' });
+        sidebarVirtuosoRef.current?.scrollIntoView?.({ index, behavior: sidebarMotion, calculateViewLocation: columnRowLocation(sidebar?.clientHeight) });
         mobileVirtuosoRef.current?.scrollIntoView?.({ index, behavior: 'smooth' });
         return undefined;
-    }, [pairedVenueId]);
+    }, [pairedVenueId, settledSearchQuery]);
 
     const selectedLiveFeatureState = selectedVenue?.id ? liveVenueFeatures?.[selectedVenue.id] : null;
     const selectedVenueLiveFeatures = useMemo(() => {
@@ -1519,14 +1529,14 @@ const AppContent = () => {
 
                 <main className="ss-main relative flex min-h-0 w-full flex-1 overflow-hidden">
                     {/* LEFT: Venue List — desktop sidebar at lg (1024px) only */}
-                    <aside className={`ss-sidebar ${homeMode === 'after-dark' ? 'ss-sidebar--after-dark' : ''} hidden h-full w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:flex lg:w-96`}>
+                    <aside ref={setSidebar} className={`ss-sidebar ${homeMode === 'after-dark' ? 'ss-sidebar--after-dark' : ''} hidden h-full w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:flex lg:w-96`}>
                         <HomeSheetMode mode={homeMode} onChange={handleHomeMode} />
                         <HomeDemoLinks />
                         {homeMode === 'after-dark' ? (!isMobile && afterDarkPanel) : <>
                         {experienceFinder}
-                        <div className="px-3 pt-2"><PropertyFilterPills activeFilters={activeFilters} onToggle={handleFilterToggle} /></div>
+                        <div className="px-4"><PropertyFilterPills activeFilters={activeFilters} onToggle={handleFilterToggle} /></div>
                         {/* Quick-filter pills share the unified filter state. */}
-                        <div className="ss-quick-filter-row flex flex-shrink-0 gap-2 px-3 py-2">
+                        <div className="ss-quick-filter-row flex flex-shrink-0 gap-2 px-4">
                             <button
                                 onClick={() => handleFilterToggle(FILTER_COZY)}
                                 className="ss-chip ss-chip--selectable"
@@ -1563,11 +1573,11 @@ const AppContent = () => {
                                     <button onClick={handleClearFilters} className="ss-action ss-action--tertiary">Clear all</button>
                                 )}
                             </span>
+                            {!isMobile && discoveryInfo}
                         </div>
 
-                        {!isMobile && discoveryInfo}
                         {!isMobile && stayPicker}
-                        {!isMobile ? (
+                        {!isMobile && sidebar ? (
                                 <MascotPullRefresh
                                     ref={pullRefreshRef}
                                     enabled={false}
@@ -1579,6 +1589,7 @@ const AppContent = () => {
                                     <LiveVenueList
                                         className="ss-mascot-ptr__scroller"
                                         virtuosoRef={sidebarVirtuosoRef}
+                                        scrollParent={sidebar}
                                         venues={renderedVenues}
                                         stayMoment={staysActive ? stayMoment : null}
                                         comparedIds={comparedIds}

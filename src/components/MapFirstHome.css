@@ -92,7 +92,10 @@
 @media (min-width: 1024px) {
  .ss-home-sheet-peek { display: none; }
  .ss-map-first-home { --home-controls-bottom: 24px; }
- .ss-map-first-home .ss-sidebar { width: 390px; padding-top: 214px; border-radius: 0; }
+ /* The whole column scrolls under the header, the list with it. As its own scroller the list got what the chips left
+    over, which on a short laptop screen was nothing. Not smooth: the list nudges the column as it measures its rows. */
+ .ss-map-first-home .ss-sidebar { width: 390px; height: auto; margin-top: 206px; padding: 8px 0 0; border-radius: 0; overflow: hidden auto; overscroll-behavior-y: contain; scroll-behavior: auto; scroll-padding-block: 8px; scrollbar-width: thin; }
+ .ss-sidebar :is(.ss-venue-list, .ss-mascot-ptr__list, .ss-mascot-ptr__scroller) { flex: none; padding: 0; overflow: visible; }
  /* Both sheets are portalled to body, outside the map-first app root. */
  body:has(.ss-map-first-home) > :is(.ss-filter-sheet, .ss-sunny-sheet) { right: auto; width: 390px; }
  .ss-map-first-home .ss-map-venue-preview { bottom: 16px; }
@@ -100,10 +103,13 @@
  .ss-home-sunny-row { bottom: 24px; right: 80px; left: calc(390px + var(--ss-gutter)); }
  .ss-weather-key-slot { max-width: 50%; margin: 0 auto 14px 0; }
  .ss-sidebar > .ss-home-sheet-mode { margin: 8px 16px; }
- .ss-sidebar > .ss-home-info-line { padding: 0 12px; flex-shrink: 0; }
- .ss-sidebar > .ss-home-moments { flex-shrink: 0; padding: 8px 12px; }
- /* The .ss-map-first-home prefix outranks ExploreHeader.css. */
- .ss-map-first-home .ss-sidebar .ss-experience-options { display: flex; flex-wrap: wrap; overflow: visible; gap: 8px; }
+ /* The .ss-map-first-home prefix outranks ExploreHeader.css and ExplorePresentation.css. */
+ .ss-map-first-home .ss-sidebar .ss-sidebar-count { flex-wrap: wrap; column-gap: 8px; padding: 0 var(--ss-gutter); }
+ .ss-sidebar-count > span:empty { display: none; }
+ /* Beside the count, so the first venue shows on a short laptop; on its own line once "Clear all" or "Show all" is there. */
+ .ss-sidebar-count > .ss-home-info-line { flex: 1 1 auto; justify-content: flex-end; width: auto; }
+ .ss-map-first-home .ss-sidebar .ss-experience-finder { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; padding: 0 var(--ss-gutter); border: 0; background: none; }
+ .ss-map-first-home .ss-sidebar .ss-experience-options { display: contents; }
 }
 /* Doors to the stay and property demo (HomeDemoLinks): a separate page, so they read as links, not filters. */
 .ss-home-demo-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ss-space-2); width: 100%; margin-top: var(--ss-space-2); }

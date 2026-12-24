@@ -12,6 +12,8 @@ export default function HomePopover({ label, triggerLabel = label, trigger, chil
         if (!open) return;
         const entry = { wrapper: wrapper.current, button: button.current };
         openPopovers.add(entry);
+        // The computer's venue column scrolls, so a panel there can open up under the header.
+        if (wrapper.current.closest('.ss-sidebar')) wrapper.current.lastElementChild.scrollIntoView({ block: 'nearest' });
         const modalElsewhere = () => [...document.querySelectorAll('[aria-modal="true"]')]
             .some(dialog => dialog.getClientRects().length > 0 && !dialog.contains(button.current));
         const close = (returnFocus = true) => {
