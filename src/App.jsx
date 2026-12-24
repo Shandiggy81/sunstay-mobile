@@ -1560,7 +1560,7 @@ const AppContent = () => {
 
                         <div className="ss-sidebar-count" id="desktop-discovery-results" tabIndex={-1}>
                             <span className="inline-flex items-center gap-2">
-                                {areaBounds ? areaCountLabel(matchingCount) : nearPlace ? placeCountLabel(matchingCount, placeForQuery, nearPlace.radiusM) : `${matchingCount} venue${matchingCount !== 1 ? 's' : ''}`}
+                                {homeCount}
                                 {areaBounds ? showAllAction('-my-3') : null}
                                 {ENABLE_MANUAL_VENUE_REFRESH ? (
                                     <VenueRefreshButton

@@ -176,6 +176,16 @@ for (const width of [390, 320]) {
   });
 }
 
+test("a hotel's name keeps to one line beside Compare where a phone has room for it", async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  await openStays(page);
+  for (const hotel of ['Pan Pacific Melbourne', 'Quest St Kilda Bayside']) {
+    const lines = await sheet(page).locator('.ss-vlc-name', { hasText: hotel })
+      .evaluate(el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    expect.soft(lines, hotel).toBe(1);
+  }
+});
+
 test('main buttons, second buttons and small actions look the same', async ({ page, baseURL }) => {
   const errors = await boot(page, baseURL);
   await page.getByRole('button', { name: 'Ask Sunny', exact: true }).click();
@@ -394,6 +404,18 @@ test.describe('on a computer', () => {
     })));
     expect.soft(boxes.map(box => box.left), 'from the left').toEqual([16, 16, 16]);
     expect(boxes.slice(1).map((box, i) => Math.round(box.top - boxes[i].bottom)), 'between groups').toEqual([8, 8]);
+  });
+
+  test('a long list is counted the way a phone counts it', async ({ page, baseURL }) => {
+    await boot(page, baseURL);
+    const places = Array.from({ length: 1087 }, (_, i) => ({ id: `place-${i}`, venueName: `Place ${i}`, lat: -37.81, lng: 144.96, typeCategory: 'Cafe' }));
+    // A thousand at a time, as the real one answers.
+    await page.route('**/rest/v1/venues?*', route => {
+      const asked = new URL(route.request().url()).searchParams, from = Number(asked.get('offset'));
+      return route.fulfill({ json: places.slice(from, from + Number(asked.get('limit'))) });
+    });
+    await page.reload();
+    await expect(page.locator('.ss-sidebar-count')).toContainText('1,087 venues');
   });
 
   test('every switch looks the same', async ({ page, baseURL }) => {

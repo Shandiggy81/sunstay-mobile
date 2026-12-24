@@ -31,6 +31,8 @@
   touch-action: manipulation;
 }
 .ss-chip.ss-chip--selectable:has(> :is(img, [aria-hidden="true"]):first-child) { padding: 0 14px 0 10px; }
+/* In a hotel's row the name comes first: at full width, "Compare" pushed names a phone has room for onto a second line. */
+.ss-chip.ss-chip--selectable.ss-stay-compare-toggle { padding: 0 10px; }
 
 .ss-chip.ss-chip--selectable[aria-pressed="true"] {
   --ss-chip-bg: var(--color-gold-soft);
