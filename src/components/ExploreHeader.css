@@ -21,11 +21,6 @@
 .ss-app-root .ss-experience-heading p { margin-top: 2px; color: #64748b; font-size: var(--text-caption); }
 .ss-app-root .ss-experience-options { gap: 9px; padding: 10px 2px; scrollbar-width: none; }
 .ss-app-root .ss-experience-options::-webkit-scrollbar { display: none; }
-.ss-app-root .ss-experience-options > button { flex: 1 0 164px; min-height: 62px; gap: 7px; padding: 9px 13px 9px 9px; border: 1px solid #f0e4ce; border-radius: var(--radius-pill); background: white; color: var(--color-ink); box-shadow: var(--shadow-e1); }
-.ss-app-root .ss-experience-options strong { font-size: var(--text-secondary); font-weight: 800; }
-.ss-app-root .ss-experience-options small { margin-top: 2px; color: #64748b; font-size: var(--text-caption); }
-.ss-app-root .ss-experience-options > button[aria-pressed=true] { border-color: var(--color-accent); background: #fff0b7; color: var(--color-ink); box-shadow: var(--shadow-e1); }
-.ss-app-root .ss-experience-clear { border-radius: var(--radius-pill); background: #fff3cf; }
 .ss-app-root .ss-experience-finder .ss-discovery-context { font-size: var(--text-caption); }
 .ss-app-root .ss-experience-finder .ss-discovery-source { font-size: var(--text-caption); }
 
@@ -39,12 +34,10 @@
   .ss-explore-filter-button { padding: 0 9px; font-size: var(--text-caption); }
   .ss-app-root .ss-experience-finder { padding-inline: 12px; }
   .ss-app-root .ss-experience-heading h1 { font-size: var(--text-section); }
-  .ss-app-root .ss-experience-options > button { flex-basis: 155px; }
 }
 @media (min-width: 768px) {
   .ss-explore-topbar-row { max-width: 1200px; margin-inline: auto; }
   .ss-explore-weather { flex: 0 1 330px; margin-left: auto; }
-  .ss-app-root .ss-experience-options > button { flex: 1 1 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ss-explore-weather-chevron { transition: none; }

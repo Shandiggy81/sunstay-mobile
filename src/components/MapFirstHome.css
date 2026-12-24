@@ -20,14 +20,9 @@
 .ss-map-first-home .ss-footer-badge { display: none; }
 .ss-map-first-home--preview { --home-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 310px); }
 .ss-map-first-home .ss-map-venue-preview { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 12px); }
-.ss-home-sheet-mode { display: flex; flex-shrink: 0; gap: 4px; padding: 4px; margin: 8px 16px; border: 1px solid #eee2cc; border-radius: var(--radius-pill); background: #fff8e9; }
-.ss-home-sheet-mode button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-pill); color: var(--color-ink); font-size: var(--text-secondary); font-weight: 800; touch-action: manipulation; }
-.ss-home-sheet-mode button[aria-pressed=true] { background: #ffe8a0; box-shadow: var(--shadow-e2); }
-.ss-home-sheet-mode button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.ss-home-sheet-mode.ss-home-sheet-mode--compact { margin: 0; gap: 0; padding: 4px; border: 0; background: #f6f1e6; }
-.ss-home-sheet-mode--compact button { position: relative; isolation: isolate; flex: 1 0 auto; gap: 4px; padding: 0 8px; font-size: var(--text-body); font-weight: 700; white-space: nowrap; }
-.ss-home-sheet-mode--compact button[aria-pressed=true] { background: transparent; box-shadow: none; }
-.ss-home-sheet-mode--compact button[aria-pressed=true]::before { content: ''; position: absolute; inset: 2px 0; z-index: -1; border-radius: var(--radius-pill); background: white; box-shadow: var(--shadow-e2); }
+.ss-home-sheet-mode { flex-shrink: 0; }
+/* On phones it shares a line with the count, so each side is only as wide as its words. */
+.ss-home-summary-row .ss-switch > button { flex-basis: auto; }
 .ss-home-sheet-peek { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: white; box-shadow: var(--shadow-e2); border-top: 1px solid var(--color-warm-rule); }
 .ss-map-first-home .ss-home-sheet-peek .ss-mobile-sheet-handle { position: relative; display: block; min-height: 0; padding: 16px 16px calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: none; text-align: left; touch-action: none; }
 .ss-map-first-home--list-open .ss-home-sheet-peek { visibility: hidden; pointer-events: none; }
@@ -44,16 +39,10 @@
 .ss-home-night-source { margin-top: 8px; font-size: var(--text-caption); color: #64748b; }
 .ss-map-first-home .ss-mobile-sheet-head { padding: var(--ss-space-4) var(--ss-gutter) 0; align-items: center; z-index: 2; flex-shrink: 0; }
 .ss-map-first-home .ss-mobile-sheet { max-height: calc(100dvh - var(--home-header-bottom) - 12px); }
-.ss-home-list-chips { display: flex; align-items: center; flex-shrink: 0; gap: 8px; padding: 8px 16px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border-bottom: 1px solid #ece6d9; }
-.ss-home-list-chips::-webkit-scrollbar { display: none; }
+.ss-home-list-chips { flex-shrink: 0; padding-block: 8px 12px; border-bottom: 1px solid var(--color-warm-rule); }
 .ss-home-list-chips .ss-home-moments, .ss-home-list-chips .ss-experience-options, .ss-home-list-chips .ss-quick-chips { display: flex; align-items: center; flex-shrink: 0; gap: 8px; padding: 0; margin: 0; border: 0; background: transparent; overflow: visible; }
-.ss-map-first-home .ss-home-list-chips :is(.ss-experience-options > button,.ss-quick-chip,.ss-experience-clear),
-.ss-home-list-chips .ss-explore-sort, .ss-sunny-sheet .ss-sunny-chips .ss-quick-chip { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 6px; height: 44px; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid #e7e1d4; border-radius: var(--radius-pill); background: white; color: var(--color-ink); font-size: var(--text-body); font-weight: 600; white-space: nowrap; box-shadow: none; }
-.ss-home-list-chips .ss-experience-options strong { font-size: var(--text-body); font-weight: 600; }
 .ss-map-first-home .ss-home-list-chips :is(.ss-home-moments,.ss-experience-options) { padding: 0; border: 0; background: transparent; }
-.ss-home-list-chips img { width: 22px; height: 22px; }
-.ss-home-list-chips .ss-explore-sort { background: #fffbeb; border-color: var(--color-gold-highlight); color: #78350f; }
-.ss-map-first-home .ss-home-list-chips button[aria-pressed=true] { background: #fef3c7; border-color: var(--color-gold-fill); }
+.ss-home-list-chips .ss-explore-sort { flex: 0 0 auto; gap: 6px; height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--color-gold-highlight); background: #fffbeb; color: #78350f; font-size: var(--text-body); font-weight: 600; white-space: nowrap; }
 .ss-home-sunny-row { position: absolute; top: var(--home-header-bottom); right: var(--ss-gutter); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + var(--ss-space-4)); left: var(--ss-gutter); z-index: 40; container-type: size; display: flex; flex-flow: row-reverse wrap-reverse; align-content: flex-start; align-items: flex-start; gap: var(--ss-space-2); pointer-events: none; }
 .ss-home-sunny-fab { flex-shrink: 0; pointer-events: auto; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
@@ -66,9 +55,7 @@
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-summary-copy { flex-basis: max-content; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-count { color: var(--ad-text); white-space: nowrap; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-night-source { color: var(--ad-secondary); }
-.ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-sheet-mode--compact button { flex: 0 0 auto; padding-inline: var(--ss-space-1); }
-.ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-sheet-mode--compact button[aria-pressed=true] { background: transparent; }
-.ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-sheet-mode--compact button[aria-pressed=true]::before { background: var(--ad-volt); }
+.ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-switch > button { padding-inline: var(--ss-space-1); }
 /* From here the header is a panel on the left, so the row can use the full height beside it. */
 @media (min-width: 480px) { .ss-home-sunny-row { top: 0; } .ss-weather-key-slot { flex: 0 1 auto; } .ss-map-layer-controls #map-layers-menu { max-height: calc(100dvh - var(--home-controls-bottom) - 56px); } }
 /* A phone on its side has no room under that panel, so the row keeps to the right of it. */
@@ -105,18 +92,24 @@
 @media (min-width: 1024px) {
  .ss-home-sheet-peek { display: none; }
  .ss-map-first-home { --home-controls-bottom: 24px; }
- .ss-map-first-home .ss-sidebar { width: 390px; padding-top: 214px; border-radius: 0; }
+ /* The whole column scrolls under the header, the list with it. As its own scroller the list got what the chips left
+    over, which on a short laptop screen was nothing. Not smooth: the list nudges the column as it measures its rows. */
+ .ss-map-first-home .ss-sidebar { width: 390px; height: auto; margin-top: 206px; padding: 8px 0 0; border-radius: 0; overflow: hidden auto; overscroll-behavior-y: contain; scroll-behavior: auto; scroll-padding-block: 8px; scrollbar-width: thin; }
+ .ss-sidebar :is(.ss-venue-list, .ss-mascot-ptr__list, .ss-mascot-ptr__scroller) { flex: none; padding: 0; overflow: visible; }
  /* Both sheets are portalled to body, outside the map-first app root. */
  body:has(.ss-map-first-home) > :is(.ss-filter-sheet, .ss-sunny-sheet) { right: auto; width: 390px; }
  .ss-map-first-home .ss-map-venue-preview { bottom: 16px; }
  /* The row starts beside the list, so the key is on the map: above Mapbox's logo, and short of the middle, where a picked pin lands. */
  .ss-home-sunny-row { bottom: 24px; right: 80px; left: calc(390px + var(--ss-gutter)); }
  .ss-weather-key-slot { max-width: 50%; margin: 0 auto 14px 0; }
- .ss-sidebar > .ss-home-info-line { padding: 0 12px; flex-shrink: 0; }
- .ss-sidebar > .ss-home-moments { flex-shrink: 0; padding: 8px 12px; }
- /* The .ss-map-first-home prefix outranks ExploreHeader.css. */
- .ss-map-first-home .ss-sidebar .ss-experience-options { display: flex; flex-wrap: wrap; overflow: visible; gap: 8px; }
- .ss-map-first-home .ss-sidebar .ss-experience-options > button { flex: 0 0 auto; white-space: nowrap; }
+ .ss-sidebar > .ss-home-sheet-mode { margin: 8px 16px; }
+ /* The .ss-map-first-home prefix outranks ExploreHeader.css and ExplorePresentation.css. */
+ .ss-map-first-home .ss-sidebar .ss-sidebar-count { flex-wrap: wrap; column-gap: 8px; padding: 0 var(--ss-gutter); }
+ .ss-sidebar-count > span:empty { display: none; }
+ /* Beside the count, so the first venue shows on a short laptop; on its own line once "Show all" or a longer count is there. */
+ .ss-sidebar-count > .ss-home-info-line { flex: 1 1 auto; justify-content: flex-end; width: auto; }
+ .ss-map-first-home .ss-sidebar .ss-experience-finder { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; padding: 0 var(--ss-gutter); border: 0; background: none; }
+ .ss-map-first-home .ss-sidebar .ss-experience-options { display: contents; }
 }
 /* Doors to the stay and property demo (HomeDemoLinks): a separate page, so they read as links, not filters. */
 .ss-home-demo-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ss-space-2); width: 100%; margin-top: var(--ss-space-2); }

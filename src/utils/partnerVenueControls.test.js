@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTNER_AREA_HINT, partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagSuggestions, partnerTagIcon } from './partnerVenueControls.js';
+import { PARTNER_AREA_HINT, partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagSuggestions, partnerTagIcon, tagLabel } from './partnerVenueControls.js';
 const pub = { typeCategory: 'Bar', typeLabel: 'Pub & Beer Garden', tags: ['Beer Garden'] };
 const stay = { typeCategory: 'Serviced apartment', roomTypes: [{ source: 'estimated', orientation: 'W' }] };
 test('a beer garden pub reports on its main room and its garden', () => {
@@ -20,6 +20,12 @@ test('the manager’s own areas replace the listing’s, keeping only name and k
     const saved = [{ id: 'a1', name: 'Front bar', kind: 'inside', dogs: 'welcome' }, { id: 'a2', name: 'Rooftop', kind: 'open' }];
     assert.deepEqual(partnerAreas(pub, { saved }), [{ id: 'a1', name: 'Front bar', kind: 'inside' }, { id: 'a2', name: 'Rooftop', kind: 'open' }]);
     assert.deepEqual(partnerAreas(pub, { saved: [] }), partnerAreas(pub));
+});
+test('a stored "Cozy" tag is read as "Cosy", and every other tag as it is', () => {
+    assert.equal(tagLabel('Cozy'), 'Cosy');
+    assert.equal(tagLabel('Cozy Inside'), 'Cosy Inside');
+    assert.equal(tagLabel('warm and cozy'), 'warm and cosy');
+    for (const tag of ['Cosy Inside', 'Beer Garden', "Cozzi's corner", '']) assert.equal(tagLabel(tag), tag);
 });
 test('facade estimates do not invent balconies or food venue controls for stays', () => {
     assert.equal(partnerOutdoorSpace(stay), null);

@@ -80,6 +80,7 @@ test('outdoor setup, tags and events read as one short line each', () => {
         'Awning · Retractable roof · Dog friendly');
     assert.equal(outdoorSetupSummary(null), null);
     assert.equal(tagsSummary(['Rooftop', ' ', 'Sunset views ']), '2 of 8 · Rooftop, Sunset views');
+    assert.equal(tagsSummary(['Cozy', 'Rooftop']), '2 of 8 · Cosy, Rooftop');
     assert.equal(tagsSummary([]), null);
     assert.equal(eventsSummary([OPEN_MIC], clock), 'Open mic · Thu 8pm');
     // Past events drop off: an event that started over an hour ago isn't coming up.

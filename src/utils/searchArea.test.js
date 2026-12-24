@@ -49,10 +49,11 @@ describe('venueInBounds', () => {
 
 describe('areaCountLabel', () => {
     it('reads naturally', () => {
-        assert.deepEqual([0, 1, 12, null].map(areaCountLabel), [
+        assert.deepEqual([0, 1, 12, 1087, null].map(areaCountLabel), [
             '0 venues in this area',
             '1 venue in this area',
             '12 venues in this area',
+            '1,087 venues in this area',
             '0 venues in this area',
         ]);
     });

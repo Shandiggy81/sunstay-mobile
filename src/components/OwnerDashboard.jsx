@@ -30,7 +30,7 @@ import {
     PARTNER_STAY_KEY, clampStayDate, editRoomType, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
     stayDateRange, stayGuestVenue, updateStayDraft,
 } from '../utils/partnerStay.js';
-import { partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagIcon, partnerTagSuggestions, partnerType } from '../utils/partnerVenueControls.js';
+import { partnerAreaHint, partnerAreaUpdateKinds, partnerAreas, partnerOutdoorSpace, partnerTagIcon, partnerTagSuggestions, partnerType, tagLabel } from '../utils/partnerVenueControls.js';
 import {
     HEATING_CHOICES, PARTNER_DRAFT_KEY, heatingConflict, offeringChanges, partnerDraftFor, resolveHeating, restorePartnerDrafts,
     updatePartnerDraft, venueWithHeating,
@@ -394,7 +394,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
             <div className="ss-partner-body" data-view={view}>
             <div ref={contentRef} className="ss-partner-content">
                 <div ref={tabsBarRef} className="ss-partner-tabs-bar" hidden={Boolean(sheet)}>
-                    <div className="ss-partner-tabs" role="tablist" aria-label="Partner preview sections">
+                    <div className="ss-switch" role="tablist" aria-label="Partner preview sections">
                         {tabs.map(entry => <button key={entry.key} ref={element => { tabRefs.current[entry.key] = element; }} type="button" role="tab"
                             id={`partner-tab-${entry.key}`} data-partner-tab={entry.key} aria-selected={tab === entry.key} aria-controls={`partner-panel-${entry.key}`}
                             tabIndex={tab === entry.key ? 0 : -1} onClick={() => selectTab(entry.key)} onKeyDown={onTabKey}>{entry.label}</button>)}
@@ -482,8 +482,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                     {service ? <div hidden={sheet !== 'menu'}><PartnerMenuEditor venueId={venueId} labelledBy={SHEET_HEADING} /></div> : null}
                     <div hidden={sheet !== 'tags'}><section className="ss-partner-card" aria-labelledby={SHEET_HEADING}>
                         <p className="ss-partner-help">{activeTags.length}/8 tags</p>
-                        <div className="ss-partner-tags">{activeTags.map(tag => <button type="button" key={tag} aria-label={`Remove ${tag}`} onClick={() => setActiveTags(tags => tags.filter(value => value !== tag))}>
-                            <ClayIcon name={partnerTagIcon(tag)} size={28} /><span>{tag}</span><X size={14} aria-hidden="true" />
+                        <div className="ss-partner-tags">{activeTags.map(tag => <button type="button" key={tag} aria-label={`Remove ${tagLabel(tag)}`} onClick={() => setActiveTags(tags => tags.filter(value => value !== tag))}>
+                            <ClayIcon name={partnerTagIcon(tag)} size={28} /><span>{tagLabel(tag)}</span><X size={14} aria-hidden="true" />
                         </button>)}</div>
                         <p className="ss-partner-help">Add what fits your venue</p>
                         <div className="ss-partner-tags ss-partner-suggestions">{suggestions.map(tag => <button type="button" key={tag} disabled={activeTags.includes(tag) || activeTags.length >= 8} onClick={() => addTag(tag)}><ClayIcon name={partnerTagIcon(tag)} size={28} /><span>{tag}</span></button>)}</div>
@@ -501,9 +501,11 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                     stayDate={profile.lead !== 'service' && stayDate !== stayRange.today ? stayDate : null} />
             </div>
             </div>
-            <div className="ss-partner-viewbar" role="group" aria-label="Partner preview view">
-                <button ref={editButtonRef} type="button" aria-pressed={view === 'edit'} onClick={() => showView('edit')}><PencilLine size={18} aria-hidden="true" />Edit</button>
-                <button type="button" aria-pressed={view === 'guest'} onClick={() => showView('guest')}><Eye size={18} aria-hidden="true" />Guest view</button>
+            <div className="ss-partner-viewbar">
+                <div className="ss-switch" role="group" aria-label="Partner preview view">
+                    <button ref={editButtonRef} type="button" aria-pressed={view === 'edit'} onClick={() => showView('edit')}><PencilLine size={18} aria-hidden="true" />Edit</button>
+                    <button type="button" aria-pressed={view === 'guest'} onClick={() => showView('guest')}><Eye size={18} aria-hidden="true" />Guest view</button>
+                </div>
             </div>
         </motion.section>
     </div>, document.body);

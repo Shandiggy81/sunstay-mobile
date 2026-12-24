@@ -320,7 +320,7 @@ test('keyboard presets, missing weather and empty results stay usable', async ({
     await page.keyboard.press('Tab');
     await expect(options.nth(1)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(list(page).getByRole('button', { name: 'Cozy', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list(page).getByRole('button', { name: 'Cosy', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).locator('#mobile-discovery-results')).toBeFocused();
     await page.getByRole('combobox', { name: 'Search venues', exact: true }).fill('zzzz-no-such-venue');
     await expect(list(page).getByRole('button', { name: /clear filters/i })).toBeVisible();

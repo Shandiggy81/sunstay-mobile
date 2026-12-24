@@ -48,7 +48,7 @@ import { rankStays, stayMomentBadge, quickStayDate, compareStayRank } from './ut
 import ChatWidget from './components/ChatWidget';
 import TopBar from './components/TopBar';
 import NotificationCenter from './components/NotificationCenter';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
     ChevronUp, ChevronDown,
     Wind, Cloud, Locate
@@ -85,6 +85,7 @@ import FeatureMedallion from './components/common/FeatureMedallion.jsx';
 import VenueIcon from './components/common/VenueIcon';
 import { SEARCH_DEBOUNCE_MS } from './utils/debounce';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
+import { columnRowLocation } from './utils/columnRowLocation';
 import { Virtuoso } from 'react-virtuoso';
 import sunBadgeImg from './assets/sun-badge.jpg';
 import fireIconImg from './assets/fire-icon.jpg';
@@ -404,7 +405,7 @@ const VenueListCard = memo(({ venue, isSelected, onVenueSelect, weather, stayMom
                 {/* The badge repeats what the button's name says, so it is hidden from
                     screen readers; on a stay, Compare is the column's own control. */}
                 <div className="ss-vlc-right" aria-hidden={stayRow ? undefined : 'true'}>
-                    {stayRow && <button type="button" className="ss-stay-compare-toggle" aria-pressed={compared} disabled={!compared && compareFull} onClick={e => { e.stopPropagation(); onCompare(venue.id); }}>Compare</button>}
+                    {stayRow && <button type="button" className="ss-chip ss-chip--selectable ss-stay-compare-toggle" aria-pressed={compared} disabled={!compared && compareFull} onClick={e => { e.stopPropagation(); onCompare(venue.id); }}>Compare</button>}
                     {inBadge ? (
                         // The whole list turns to Night or Rain together, from the city forecast at the chosen time.
                         <div className="ss-vlc-badge" style={{ background: '#e2e8f0', color: '#334155' }} title={rainWords ? rainWords.title : 'After dark'}>
@@ -463,6 +464,7 @@ const LiveVenueList = memo(function LiveVenueList({
     empty,
     className,
     virtuosoRef,
+    scrollParent, // scrolls with this element; without it, the list is its own scroller
     onPointerDownCapture,
     safeAreaFooter = false,
     showLoadMore = false,
@@ -494,11 +496,12 @@ const LiveVenueList = memo(function LiveVenueList({
             >
             <Virtuoso
                 ref={virtuosoRef}
+                customScrollParent={scrollParent}
                 data={venues}
                 computeItemKey={(_index, venue) => venue.id}
                 isScrolling={setCafeRowSunScrolling}
                 context={{ showLoadMore, onLoadMore, safeAreaFooter }}
-                style={{ flex: 1, minHeight: 0, height: '100%', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
+                style={scrollParent ? undefined : { flex: 1, minHeight: 0, height: '100%', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
                 className="overscroll-contain"
                 components={(showLoadMore || safeAreaFooter) ? { Footer: VenueListFooter } : {}}
                 itemContent={(_index, venue) => (
@@ -538,7 +541,7 @@ const SelectedFoodTypeChips = ({ activeFilters, onToggle }) => (
             const clayName = clayIconName(filter.id);
             return (
                 <button key={filter.id} type="button" onClick={() => onToggle(filter.id)} aria-pressed={true}
-                    className="ss-quick-chip ss-chip ss-chip--selectable ss-quick-chip--active">
+                    className="ss-chip ss-chip--selectable">
                     <VenueIcon icon={clayName ? { name: clayName } : { emoji: filter.icon }} size={26} />
                     <span>{filter.label}</span>
                 </button>
@@ -551,22 +554,21 @@ const PropertyFilterPills = ({ activeFilters, onToggle }) => (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Venue types">
         {PROPERTY_FILTERS.map(filter => <button key={filter.id} type="button"
             onClick={() => onToggle(filter.id)} aria-pressed={activeFilters.includes(filter.id)}
-            className={`flex-1 min-h-[44px] min-w-max inline-flex items-center justify-center gap-1.5 rounded-pill border px-3 text-caption font-semibold ${activeFilters.includes(filter.id)
-                ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-slate-200 bg-white text-slate-700'}`}>
-            <ClayIcon name={QUICK_FILTER_ICONS[filter.id]} size={24} /> {filter.label}
+            className="ss-chip ss-chip--selectable">
+            <ClayIcon name={QUICK_FILTER_ICONS[filter.id]} size={26} />{filter.label}
         </button>)}
         <SelectedFoodTypeChips activeFilters={activeFilters} onToggle={onToggle} />
     </div>
 );
 
 // One swipeable row of selected food types and quick filters: Stays, Homes,
-// Sunny, Cozy, the sun moments (coffee, lunch, sunset) and Clear when
+// Sunny, Cosy, the sun moments (coffee, lunch, sunset) and Clear when
 // anything is on. Each chip keeps a 44px touch target.
 const QuickFilterChips = ({ activeFilters, onToggle, onClear, showClear }) => {
     const items = [
         ...PROPERTY_FILTERS.map(f => ({ id: f.id, label: f.label, icon: QUICK_FILTER_ICONS[f.id] })),
         { id: FILTER_SUNNY, label: 'Sunny now', icon: 'sun' },
-        { id: FILTER_COZY, label: 'Cozy', icon: 'indoor-warmth' },
+        { id: FILTER_COZY, label: 'Cosy', icon: 'indoor-warmth' },
         ...SUN_MOMENT_FILTERS.map(f => ({ id: f.id, label: f.label, icon: f.icon })),
     ];
     return (
@@ -576,14 +578,14 @@ const QuickFilterChips = ({ activeFilters, onToggle, onClear, showClear }) => {
                 const active = activeFilters.includes(item.id);
                 return (
                     <button key={item.id} type="button" onClick={() => onToggle(item.id)} aria-pressed={active}
-                        className={`ss-quick-chip ss-chip ss-chip--selectable ${active ? 'ss-quick-chip--active' : ''}`}>
+                        className="ss-chip ss-chip--selectable">
                         <ClayIcon name={item.icon} size={26} />
                         <span>{item.label}</span>
                     </button>
                 );
             })}
             {showClear ? (
-                <button type="button" onClick={onClear} className="ss-quick-chip ss-chip ss-chip--selectable ss-quick-chip--clear">Clear</button>
+                <button type="button" onClick={onClear} className="ss-chip ss-chip--selectable">Clear</button>
             ) : null}
         </div>
     );
@@ -787,6 +789,8 @@ const AppContent = () => {
 
     const mapRef  = useRef(null);
     const sidebarVirtuosoRef = useRef(null);
+    const [sidebar, setSidebar] = useState(null);
+    const sidebarMotion = useReducedMotion() ? 'instant' : 'smooth';
     const mobileVirtuosoRef = useRef(null);
 
     const openMobileFilters  = useCallback((e) => { e?.stopPropagation(); setPreviewVenue(null); setMobileFilterOpen(true); }, []);
@@ -1097,11 +1101,11 @@ const AppContent = () => {
     const canClear = activeFilters.length > 0 || Boolean(searchQuery.trim() || areaBounds || comfortSort);
     const homeClause = useMemo(() => homeSheetClause({ venues: listVenues, condition: listCondition, summary: homeSummary, night: cityNight, rain: citySky?.rain ?? null, features: liveVenueFeatures }), [listVenues, listCondition, homeSummary, cityNight, citySky, liveVenueFeatures]);
     const peekDragged = useRef(false);
-    const showAllChip = (className) => (
+    const showAllAction = (className = '') => (
         <button
             type="button"
             onClick={(e) => { e.stopPropagation(); handleShowAllAreas(); }}
-            className={`inline-flex min-h-11 items-center rounded-pill px-3 text-secondary font-semibold text-amber-700 underline-offset-2 hover:underline touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${className}`}
+            className={`ss-action ss-action--tertiary ${className}`}
         >
             Show all
         </button>
@@ -1272,7 +1276,11 @@ const AppContent = () => {
         setPreviewVenue(null);
         setSelectedVenue(null);
         if (isMobile) setMobileSheetState('expanded');
-        requestAnimationFrame(() => document.getElementById(isMobile ? 'mobile-discovery-results' : 'desktop-discovery-results')?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => {
+            document.getElementById(isMobile ? 'mobile-discovery-results' : 'desktop-discovery-results')?.focus({ preventScroll: true });
+            // On a short laptop screen the first result is below the fold. 'nearest' moves nothing when it's in view.
+            if (!isMobile) (sidebar?.querySelector('.ss-venue-list-card') ?? sidebar?.querySelector('.ss-venue-list'))?.scrollIntoView({ block: 'nearest', behavior: sidebarMotion });
+        });
     };
     const experienceContext = discoveryContext({ filters: activeFilters, moment: stayMoment, date: stayDate, todMinutes: listTodMinutes });
     const dataLabel = discoveryDataLabel({ source: venueSource, loading: venuesLoading, error: venueError, weather, weatherLoading });
@@ -1400,13 +1408,14 @@ const AppContent = () => {
     const pairedVenue = previewVenue ?? selectedVenue;
     const pairedVenueId = pairedVenue?.id ?? null;
     useEffect(() => {
-        if (pairedVenueId == null) return undefined;
+        // Picked while typing: the list is still the old one until the search settles.
+        if (pairedVenueId == null || searchQuery !== settledSearchQuery) return undefined;
         const index = renderedVenuesRef.current.findIndex((v) => v.id === pairedVenueId);
         if (index < 0) return undefined;
-        sidebarVirtuosoRef.current?.scrollIntoView?.({ index, behavior: 'smooth' });
+        sidebarVirtuosoRef.current?.scrollIntoView?.({ index, behavior: sidebarMotion, calculateViewLocation: columnRowLocation(sidebar?.clientHeight) });
         mobileVirtuosoRef.current?.scrollIntoView?.({ index, behavior: 'smooth' });
         return undefined;
-    }, [pairedVenueId]);
+    }, [pairedVenueId, settledSearchQuery]);
 
     const selectedLiveFeatureState = selectedVenue?.id ? liveVenueFeatures?.[selectedVenue.id] : null;
     const selectedVenueLiveFeatures = useMemo(() => {
@@ -1520,34 +1529,39 @@ const AppContent = () => {
 
                 <main className="ss-main relative flex min-h-0 w-full flex-1 overflow-hidden">
                     {/* LEFT: Venue List — desktop sidebar at lg (1024px) only */}
-                    <aside className={`ss-sidebar ${homeMode === 'after-dark' ? 'ss-sidebar--after-dark' : ''} hidden h-full w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:flex lg:w-96`}>
+                    <aside ref={setSidebar} className={`ss-sidebar ${homeMode === 'after-dark' ? 'ss-sidebar--after-dark' : ''} hidden h-full w-full flex-col overflow-hidden border-r border-slate-200 bg-white lg:flex lg:w-96`}>
                         <HomeSheetMode mode={homeMode} onChange={handleHomeMode} />
                         <HomeDemoLinks />
                         {homeMode === 'after-dark' ? (!isMobile && afterDarkPanel) : <>
                         {experienceFinder}
-                        <div className="px-3 pt-2"><PropertyFilterPills activeFilters={activeFilters} onToggle={handleFilterToggle} /></div>
+                        <div className="px-4"><PropertyFilterPills activeFilters={activeFilters} onToggle={handleFilterToggle} /></div>
                         {/* Quick-filter pills share the unified filter state. */}
-                        <div className="ss-quick-filter-row flex flex-shrink-0 gap-2 px-3 py-2">
+                        <div className="ss-quick-filter-row flex flex-shrink-0 gap-2 px-4">
                             <button
                                 onClick={() => handleFilterToggle(FILTER_COZY)}
-                                className={`ss-quick-pill ss-chip ss-chip--selectable ${cozyFilterActive ? 'ss-quick-pill--active' : ''}`}
+                                className="ss-chip ss-chip--selectable"
                                 aria-pressed={cozyFilterActive}
                             >
-                                <ClayIcon name="indoor-warmth" size={24} /> Cozy
+                                <ClayIcon name="indoor-warmth" size={26} />Cosy
                             </button>
                             <button
                                 onClick={() => handleFilterToggle(FILTER_SUNNY)}
-                                className={`ss-quick-pill ss-chip ss-chip--selectable ${sunnyFilterActive ? 'ss-quick-pill--active' : ''}`}
+                                className="ss-chip ss-chip--selectable"
                                 aria-pressed={sunnyFilterActive}
                             >
-                                <ClayIcon name="sun" size={24} /> Sunny
+                                <ClayIcon name="sun" size={26} />Sunny
                             </button>
+                            {/* Beside the chips it clears. A cold or wet day shows it from the start, and as a line under the
+                                count it pushed the first venue off a laptop. */}
+                            {canClear && (
+                                <button onClick={handleClearFilters} className="ss-action ss-action--tertiary ml-auto">Clear all</button>
+                            )}
                         </div>
 
                         <div className="ss-sidebar-count" id="desktop-discovery-results" tabIndex={-1}>
                             <span className="inline-flex items-center gap-2">
-                                {areaBounds ? areaCountLabel(matchingCount) : nearPlace ? placeCountLabel(matchingCount, placeForQuery, nearPlace.radiusM) : `${matchingCount} venue${matchingCount !== 1 ? 's' : ''}`}
-                                {areaBounds ? showAllChip('-my-3') : null}
+                                {homeCount}
+                                {areaBounds ? showAllAction('-my-3') : null}
                                 {ENABLE_MANUAL_VENUE_REFRESH ? (
                                     <VenueRefreshButton
                                         onRefresh={requestRefresh}
@@ -1560,15 +1574,12 @@ const AppContent = () => {
                                 {!isRefreshing && refreshFailureVisible(refreshStatus) ? (
                                     <span className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</span>
                                 ) : null}
-                                {canClear && (
-                                    <button onClick={handleClearFilters} className="ss-sidebar-clear">Clear all</button>
-                                )}
                             </span>
+                            {!isMobile && discoveryInfo}
                         </div>
 
-                        {!isMobile && discoveryInfo}
                         {!isMobile && stayPicker}
-                        {!isMobile ? (
+                        {!isMobile && sidebar ? (
                                 <MascotPullRefresh
                                     ref={pullRefreshRef}
                                     enabled={false}
@@ -1580,6 +1591,7 @@ const AppContent = () => {
                                     <LiveVenueList
                                         className="ss-mascot-ptr__scroller"
                                         virtuosoRef={sidebarVirtuosoRef}
+                                        scrollParent={sidebar}
                                         venues={renderedVenues}
                                         stayMoment={staysActive ? stayMoment : null}
                                         comparedIds={comparedIds}
@@ -1792,7 +1804,7 @@ const AppContent = () => {
                         <HomeSheetSummary mode={homeMode} onModeChange={handleHomeMode} count={homeCount} clause={homeClause?.text} clauseIcon={homeClause?.icon}
                             slim={weatherMapOpen} onExpand={() => { setPreviewVenue(null); setMobileSheetState('expanded'); }} />
                         {!weatherMapOpen && <>
-                            {areaBounds && homeMode === 'sun' ? showAllChip() : null}
+                            {areaBounds && homeMode === 'sun' ? showAllAction() : null}
                             {homeMode === 'sun' && ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
                             {homeMode === 'after-dark' ? <p className="ss-home-night-source">Events within 3 km · Events from Ticketmaster</p> : discoveryInfo}
                             <HomeDemoLinks />
@@ -1831,14 +1843,14 @@ const AppContent = () => {
                                     <HomeSheetSummary mode={homeMode} onModeChange={handleHomeMode} count={homeCount} clause={homeClause?.text} clauseIcon={homeClause?.icon} />
                                     {homeMode === 'sun' && <>
                                         <span id="home-list-context" className="sr-only">{experienceContext}. {dataLabel}</span>
-                                        {areaBounds ? showAllChip() : null}
+                                        {areaBounds ? showAllAction() : null}
                                         {ENABLE_MANUAL_VENUE_REFRESH && <VenueRefreshButton onRefresh={requestRefresh} isRefreshing={isRefreshing} />}
                                         {isRefreshing ? <p className="ss-venue-refresh-status">Updating…</p> : refreshFailureVisible(refreshStatus) ? <p className="ss-venue-refresh-status ss-venue-refresh-status--error">Couldn't update</p> : null}
                                     </>}
                                     <HomeDemoLinks className="ss-home-demo-links--head" />
                                 </div>
                                 {homeMode === 'after-dark' ? afterDarkPanel : <>
-                                <div className="ss-home-list-chips" onPointerDownCapture={e => e.stopPropagation()}>
+                                <div className="ss-home-list-chips ss-swipe-row" onPointerDownCapture={e => e.stopPropagation()}>
                                     {!staysActive && <span className="ss-explore-sort">{comfortSort ? <><ClayIcon name="indoor-warmth" size={22} />{comfortSort}</> : <><ClayIcon name="sun" size={22} />Sunniest first</>}</span>}
                                     {experienceFinder}
                                     <QuickFilterChips activeFilters={activeFilters} onToggle={handleFilterToggle} onClear={handleClearFilters}

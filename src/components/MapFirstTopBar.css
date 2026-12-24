@@ -5,8 +5,8 @@
 .ss-map-first-topbar-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ss-map-first-brand { width: 136px; height: 110px; flex-shrink: 0; object-fit: cover; border-radius: var(--radius-card); box-shadow: var(--shadow-e1); }
 .ss-home-weather-column { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }
-.ss-home-weather-card { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-content: center; align-items: center; gap: var(--ss-space-1) var(--ss-space-2); min-height: 58px; width: 100%; padding: 0 var(--ss-space-3) 0 var(--ss-space-2); border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); background: var(--color-warm); color: var(--color-ink); text-align: left; pointer-events: auto; }
-.ss-home-weather-card > img { flex-shrink: 0; justify-self: center; width: 24px; height: 24px; }
+.ss-home-weather-card { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-content: center; align-items: center; gap: 2px var(--ss-space-2); min-height: 58px; width: 100%; padding: 0 var(--ss-space-3) 0 var(--ss-space-2); border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); background: var(--color-warm); color: var(--color-ink); text-align: left; pointer-events: auto; }
+.ss-home-weather-card > img { flex-shrink: 0; justify-self: center; }
 .ss-home-weather-copy, .ss-home-wind-copy { display: flex; min-width: 0; flex-direction: row; align-items: baseline; gap: var(--ss-space-1); }
 .ss-home-weather-copy strong { font-size: var(--text-title); font-weight: 800; line-height: 1.1; }
 .ss-home-weather-copy > span, .ss-home-wind-copy > span { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-secondary); font-weight: 600; color: var(--color-slate-600); line-height: 1.25; }
@@ -35,8 +35,6 @@
 .ss-home-time { position: static; border-left: 1px solid #ece6d9; padding-left: 8px; flex-shrink: 0; }
 .ss-home-time > button { font-size: var(--text-body); font-weight: 700; max-width: 104px; }
 .ss-home-time .ss-home-popover-panel { top: calc(100% + 10px); left: 0; right: 0; }
-.ss-home-time #explore-time-controls { display: flex; flex-wrap: wrap; gap: 8px; }
-.ss-home-time .ss-map-time-shortcuts { flex-wrap: wrap; }
 .ss-map-first-topbar .ss-map-first-weather-details { position: absolute; top: 64px; right: 0; left: 0; padding: 8px; border: 1px solid #ece6d9; border-radius: var(--radius-card); background: white; box-shadow: var(--shadow-e2); font-size: var(--text-caption); pointer-events: auto; }
 .ss-map-first-topbar :is(button,input):focus-visible, .ss-home-popover > button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .ss-search-suggestions { position: absolute; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; border: 1px solid #ece6d9; border-radius: var(--radius-card); background: white; box-shadow: var(--shadow-e1); pointer-events: auto; max-height: min(60vh,440px); overflow-y: auto; overscroll-behavior: contain; }

@@ -477,10 +477,10 @@ const ChatWidget = ({
         </div>
 
         <div className="ss-sunny-composer">
-          <div className="ss-sunny-chips" role="group" aria-label="Quick replies">
+          <div className="ss-sunny-chips ss-swipe-row" role="group" aria-label="Quick replies">
             {quickReplies.slice(0, SUNNY_CHIPS_SHOWN).map(reply => (
-              <button key={reply.intent} type="button" className="ss-quick-chip ss-chip ss-chip--selectable" onClick={() => handleQuickReply(reply)}>
-                <ClayIcon name={reply.icon} size={22} />
+              <button key={reply.intent} type="button" className="ss-chip ss-chip--selectable" onClick={() => handleQuickReply(reply)}>
+                <ClayIcon name={reply.icon} size={26} />
                 {reply.text}
               </button>
             ))}
@@ -495,7 +495,7 @@ const ChatWidget = ({
               onChange={event => setInputValue(event.target.value)}
               placeholder="Ask Sunny anything..."
             />
-            <button type="submit" disabled={!inputValue.trim()} className="ss-action ss-action--primary ss-sunny-send" aria-label="Send">
+            <button type="submit" disabled={!inputValue.trim()} className="ss-action ss-action--primary ss-action--icon" aria-label="Send">
               <Send size={18} aria-hidden="true" />
             </button>
           </form>

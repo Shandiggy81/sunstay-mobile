@@ -203,7 +203,7 @@ test('Sunny chips match the computed styles of the list sheet chips', async ({ p
       height: css.height, font: css.font, color: css.color };
   });
   await page.getByRole('button', { name: /Show venue list$/ }).tap();
-  const listChip = page.locator('.ss-mobile-sheet .ss-quick-chips .ss-quick-chip').first();
+  const listChip = page.locator('.ss-mobile-sheet .ss-quick-chips .ss-chip').first();
   await expect(listChip).toBeVisible();
   const listStyles = await styles(listChip);
   await page.reload();

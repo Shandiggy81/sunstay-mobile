@@ -9,6 +9,12 @@ test('the first arrow selects the appropriate end of the suggestions', () => {
     }
 });
 
+test('a cosy place is suggested however it is spelt', () => {
+    const names = (q, venueName) => searchSuggestions(q, [{ id: 'cc', venueName, suburb: 'Fitzroy' }]).venues.map(row => row.name);
+    assert.deepEqual(names('cozy', 'The Cosy Corner'), ['The Cosy Corner']);
+    assert.deepEqual(names('cosy', 'The Cozy Corner'), ['The Cozy Corner']);
+});
+
 test('arrow navigation wraps at either end and visits the other options', () => {
     assert.equal(nextSuggestionIndex(1, -1, 2), 0);
     assert.equal(nextSuggestionIndex(0, -1, 2), 1);

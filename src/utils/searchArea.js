@@ -56,5 +56,5 @@ export function venueInBounds(venue, bounds) {
 /** List label: "1 venue in this area", "12 venues in this area". */
 export function areaCountLabel(count) {
     const n = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
-    return `${n} ${n === 1 ? 'venue' : 'venues'} in this area`;
+    return `${n.toLocaleString('en-AU')} ${n === 1 ? 'venue' : 'venues'} in this area`;
 }

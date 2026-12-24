@@ -1,8 +1,9 @@
 /**
  * Forgiving search text. Folds case, accents, apostrophes (straight or the
  * curly ones iOS types), "&" and punctuation, so "dominos", "Domino’s" and
- * "Domino's" all match, as do "mork" and "Mörk". Typo matching is for when
- * nothing matches as typed: "wonderlnad" still finds Wonderland Bar.
+ * "Domino's" all match, as do "mork" and "Mörk", and "cozy" and "cosy". Typo
+ * matching is for when nothing matches as typed: "wonderlnad" still finds
+ * Wonderland Bar.
  */
 export function foldSearchText(text) {
     return String(text ?? '')
@@ -11,6 +12,8 @@ export function foldSearchText(text) {
         .replace(/['`´‘’]/g, '')
         .replace(/&/g, ' and ')
         .replace(/[^a-z0-9]+/g, ' ')
+        // "coz" too, or a place called "Cozy ..." would drop out until the "y" is typed.
+        .replace(/\bcoz(?=y?\b)/g, 'cos')
         .trim();
 }
 
