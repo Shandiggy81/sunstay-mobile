@@ -48,6 +48,18 @@ describe('sliderTrack', () => {
         near(track[5].to, at(17.5));
     });
 
+    it('ends on night when its last hour is mostly after dark, as the headline says there', () => {
+        // Sunset at 8:05pm: the 8pm stop reads "After dark", so the gold can't run under it.
+        const late = { sunrise: 6.03, sunset: 20.08 };
+        const track = sliderTrack({ start: 5, end: 20 }, { ...late, stretches: [{ start: 6.03, end: 20.08 }], skyAt: clear });
+        assertJoined(track);
+        assert.deepEqual(tones(track), ['night', 'sun', 'night']);
+        assert.ok(track[2].from > 0.97 && track[2].from < 0.99, 'just before the last stop');
+        // With the evening on the slider too, the sun ends at sunset.
+        const evening = sliderTrack({ start: 5, end: 22 }, { ...late, stretches: [{ start: 6.03, end: 20.08 }], skyAt: clear });
+        near(evening[2].from, (20.08 - 5) / 17);
+    });
+
     it('is plain between two windows, and all day where the sun never reaches', () => {
         const two = sliderTrack(DAY, { ...SUN_TIMES, stretches: [{ start: 8, end: 10 }, { start: 14, end: 16 }], skyAt: clear });
         assert.deepEqual(tones(two), ['night', 'shade', 'sun', 'shade', 'sun', 'shade', 'night']);

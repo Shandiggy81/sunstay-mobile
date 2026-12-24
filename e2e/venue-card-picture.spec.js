@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { VENUE, boot, melbourne, openVenue, settled, weatherOn } from './fixtures/venueCard.js';
+import { HORIZON, VENUE, boot, forecastWith, melbourne, openVenue, rainy, settled, weatherOn } from './fixtures/venueCard.js';
 
 // The venue card opens on its own picture, says each answer once, and has the
 // time slider right under the headline (design: "One look", section 2).
@@ -150,4 +150,148 @@ test('without hourly weather the venue’s own picture is on a plain backdrop, w
   await expect(picture.getByRole('img')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Close venue details', exact: true })).toBeVisible();
   expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+// ── Each answer once, with the slider under the headline ──
+
+/** Sun, then cloud with some sun coming through, then rain, then sun again: sun lines of every length in one day. */
+const mixed = forecastWith((w) => {
+  const set = (hours, values) => w.hourly.time.forEach((stamp, i) => {
+    if (hours.includes(Number(stamp.slice(11, 13)))) for (const [key, value] of Object.entries(values)) w.hourly[key][i] = value;
+  });
+  set([12, 13, 14], { cloud_cover: 70, weather_code: 3 });
+  set([15, 16], { cloud_cover: 100, weather_code: 63, precipitation: 1.6, precipitation_probability: 90 });
+});
+
+test('the first screen has the name, the headline, the sun line and the slider on every phone', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11));
+  const card = await openVenue(page);
+  await settled(card);
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Sunny/);
+  await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await card.locator('[data-venue-card-scroller]').evaluate(scroller => scroller.scrollTo({ top: 0, behavior: 'instant' }));
+    const [view, ...parts] = await Promise.all([
+      card.locator('[data-venue-card-scroller]').boundingBox(),
+      card.getByRole('heading', { level: 2, name: VENUE, exact: true }).boundingBox(),
+      card.locator('[data-outside-verdict]').boundingBox(),
+      card.locator('[data-scene-title]').boundingBox(),
+      card.locator('[data-sun-slider]').boundingBox(),
+    ]);
+    // In that order, one under the other, all above the footer.
+    for (let i = 1; i < parts.length; i += 1) expect(parts[i].y, `${width}×${height}`).toBeGreaterThanOrEqual(parts[i - 1].y + parts[i - 1].height - 1);
+    expect(parts.at(-1).y + parts.at(-1).height, `the slider and its hours at ${width}×${height}`).toBeLessThanOrEqual(view.y + view.height);
+    // The headline keeps to one line, and nothing runs off the side.
+    expect(parts[1].height, `the headline at ${width}×${height}`).toBeLessThan(30);
+    expect(await card.evaluate(article => article.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('each answer is on the card once', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11), { horizon: HORIZON });
+  const card = await openVenue(page);
+  await settled(card);
+  // One picture, one sun line, one best time, one time slider for the day.
+  for (const once of ['[data-clay-scene]', '[data-scene-title]', '[data-scene-pill]', '[data-sun-slider]', '[data-glance]', '[data-day-sun]', 'svg[data-sun-graph="full"]']) {
+    await expect(card.locator(once), once).toHaveCount(1);
+  }
+  await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveCount(1);
+  await expect(card.locator('[data-glance="best"]')).toContainText('Best weather outside');
+  // The totals the graph's old key gave are the sun section's own.
+  await expect(card.locator('[data-scene-key]')).toHaveCount(0);
+  await expect(card.getByText(/^(Daylight|Direct sun|Clear-sky sun|Forecast sun) ·/)).toHaveCount(0);
+  // The best time takes the full width.
+  const [strip, slider] = await Promise.all([card.locator('[data-glance="best"]').boundingBox(), card.locator('[data-sun-slider]').boundingBox()]);
+  expect(strip.width).toBeCloseTo(slider.width, 0);
+  // Then tonight, the hours, and the weather for the chosen hour.
+  const tops = await Promise.all(['[data-sun-slider]', '[data-glance="best"]', '[data-tonight-feel]', '.ss-venue-weather-now', '[data-listed-comforts]', '[data-wind-today]', '[data-day-sun]']
+    .map(async selector => (await card.locator(selector).boundingBox()).y));
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('sliding through the day doesn’t move the slider', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11), { horizon: HORIZON, forecast: mixed });
+  const card = await openVenue(page);
+  await settled(card);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    const seen = await card.evaluate(async (article) => {
+      const slider = article.querySelector('input[aria-label="Time of day"]');
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      const rows = [];
+      const read = async (hour) => {
+        for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+        const line = article.querySelector('[data-scene-title]');
+        rows.push({ hour, top: Math.round(slider.getBoundingClientRect().top), line: line.textContent, cut: line.scrollWidth > line.clientWidth + 1 });
+      };
+      // "Back to now" comes and goes beside the line, so start without it.
+      [...article.querySelectorAll('button')].find(button => button.textContent === 'Back to now')?.click();
+      await read('now');
+      for (let hour = Number(slider.min); hour <= Number(slider.max); hour += 1) {
+        setValue.call(slider, String(hour));
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+        await read(hour);
+      }
+      return rows;
+    });
+    expect(new Set(seen.map(row => row.line)).size, 'the day has several different lines').toBeGreaterThan(3);
+    expect(seen.filter(row => row.top !== seen[0].top || row.cut), `at ${width}×${height}`).toEqual([]);
+  }
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+test('“Back to now” shows once another hour is picked, and hands focus back to the slider', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL, melbourne(11));
+  const card = await openVenue(page);
+  const slider = card.getByRole('slider', { name: 'Time of day', exact: true });
+  const back = card.getByRole('button', { name: 'Back to now', exact: true });
+  await expect(back).toHaveCount(0);
+  await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
+  await slider.fill('16');
+  await expect(card.locator('[data-scene-pill]')).toHaveText('4pm');
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^At 4pm\s*Sunny/);
+  await expect(card.locator('[data-venue-picture] [data-clay-scene]')).toHaveAccessibleName(/at 4pm: in the sun until/);
+  const box = await back.boundingBox();
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue('11');
+  await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
+  expect(errors, 'Unhandled browser errors').toEqual([]);
+});
+
+for (const [kind, id, name, horizon, section] of [
+  ['a beer garden with mapped buildings', null, VENUE, HORIZON, 'Beer Garden Sun'],
+  ['a beer garden with none', null, VENUE, null, 'Today’s sun'],
+  ['a café', 'dv-20', 'Mr Tulk', HORIZON, 'Outdoor Table Sun'],
+]) {
+  test(`the sun graph and its sentence sit with ${kind}’s sun section`, async ({ page, baseURL }) => {
+    const { errors } = await boot(page, baseURL, melbourne(11), { horizon });
+    if (id) await page.goto(`/?venue=${id}`);
+    const card = id ? page.getByRole('article', { name, exact: true }) : await openVenue(page);
+    const region = card.getByRole('region', { name: section, exact: true });
+    await expect(region.locator('[data-day-sun] svg[data-sun-graph="full"]')).toBeVisible();
+    await expect(region.locator('[data-scene-sentence]')).toHaveText(/Feels \d+°C /);
+    await expect(card.locator('svg[data-sun-graph="full"]')).toHaveCount(1);
+    // It follows the slider at the top.
+    await card.getByRole('slider', { name: 'Time of day', exact: true }).fill('14');
+    await expect(region.locator('svg[data-sun-graph="full"]')).toContainText('2pm');
+    await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveCount(1);
+    expect(errors, 'Unhandled browser errors').toEqual([]);
+  });
+}
+
+test('rain and dark: the line under the headline says the next useful thing', async ({ page, baseURL }) => {
+  await boot(page, baseURL, melbourne(11), { forecast: rainy });
+  const card = await openVenue(page);
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*(Rain|Wet)/);
+  await expect(card.locator('[data-scene-title]')).toHaveText('No more sun today');
+  await expect(card.locator('[data-sun-slider]')).toHaveAttribute('data-sun-track', 'night hidden night');
+  await card.getByRole('slider', { name: 'Time of day', exact: true }).fill('20');
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^At 8pm\s*After dark/);
+  await expect(card.locator('[data-scene-title]')).toHaveText('The sun has set');
 });

@@ -5,7 +5,8 @@ import { motion, AnimatePresence, useDragControls, useMotionValue, useTransform,
 import { X, Globe, Navigation, ExternalLink } from 'lucide-react';
 import VenueDetailErrorBoundary from './VenueDetailErrorBoundary';
 import ForecastErrorBoundary from './common/ForecastErrorBoundary';
-import OutsideToday, { OutsideVerdict } from './OutsideToday.jsx';
+import VenueAnswer from './VenueAnswer.jsx';
+import DaySun from './DaySun.jsx';
 import WindToday from './WindToday.jsx';
 import RoomSunCard from './RoomSunCard';
 import StayBuildingSun from './StayBuildingSun.jsx';
@@ -27,7 +28,8 @@ import { dayModelSun } from '../utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
 import { goodTimes, windTodayChart, windTodayInputs } from '../utils/windToday.js';
-import { bestGlance, listedComforts, sunGlance } from '../utils/venueGlance.js';
+import { bestGlance, listedComforts } from '../utils/venueGlance.js';
+import { outsideAnswer } from '../utils/venueAnswer.js';
 import ClayIcon from './common/ClayIcon';
 import {
   AboutAndHours,
@@ -538,16 +540,18 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const headerCondition = showStay ? null
     : outside ? sunCondition(outside, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone })
     : nightAtScoreTime ? AFTER_DARK : null;
-  // The first answers, from now on: they don't follow the slider (utils/venueGlance.js).
+  // The headline, the sun line and the slider at the top, for the chosen hour (utils/venueAnswer.js).
+  const answer = outsideAnswer(outside, headerCondition, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone });
+  // The best time runs from now on: it doesn't follow the slider (utils/venueGlance.js).
   const nowCondition = outside ? sunCondition({ ...outside, selectedHour: outside.nowHour, raining: skyNowView?.rain === 'raining' },
     { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone }) : null;
-  const afterDark = nowCondition?.state === 'dark' && Boolean(tonight);
-  const sunTile = afterDark ? null : sunGlance(nowCondition);
   const bestTile = !outside || !windInputs || nowCondition?.state === 'dark' ? null
     : bestGlance(goodTimes(outside, windTodayChart(outside, windInputs), visitHours), { hoursChecked: Boolean(visitHours) });
   const comforts = listedComforts(venue, { offerings, updates: liveUpdates });
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
   const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
+  // The day's graph and its sentence, inside the card's sun section. For an hour with no forecast the line at the top says so.
+  const dayGraph = daySun ? <DaySun sun={daySun} sentence={outside.isNow || outside.verdict ? outsideSentence : null} note={scene?.key.note} /> : null;
   // The weather row follows the chosen hour.
   const outsideTiles = outside && !outside.isNow ? [
     statTiles[0],
@@ -676,26 +680,23 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                   <VenueInfoHeader name={displayName} subtitle={subtitle} />
                   {details?.loading && <p className="ss-venue-sun-caption" role="status">Loading venue details…</p>}
                   {details?.error && <p className="ss-venue-sun-caption" role="alert">Venue details unavailable. <button type="button" className="min-h-11 underline" onClick={details.retry}>Try again</button></p>}
-                  <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
-                    <OutsideVerdict model={outside} />
-                    {!outside && <>
+                  <div className="ss-venue-sun-block">
+                    {answer ? (
+                      <VenueAnswer {...answer} onHour={hour => selectOutsideMinutes(hour * 60)} onNow={answer.isNow ? null : () => selectOutsideMinutes(null)} />
+                    ) : <>
                       <VenueSunNow tile={staySun?.title ? { label: 'Sun now', icon: staySun.icon, value: staySun.title } : statTiles[0]} />
                       <p className="ss-venue-sun-sentence">{staySun?.sentence ?? outsideSentence}</p>
                     </>}
                     {weatherUnavailable && !weatherLoading ? <p className="ss-venue-sun-caption" role="status">Live weather is unavailable right now, so the forecast below is limited.</p> : null}
                     <LiveAreaUpdates updates={liveUpdates} source={liveVenueFeatures?.[venue.id]?.source} timeZone={venueTimeZone} />
-                    <VenueGlance sun={sunTile} best={bestTile} tonight={tonight} hours={hoursView.verified ? hoursView.text : null} />
+                    <VenueGlance best={bestTile} tonight={tonight} hours={hoursView.verified ? hoursView.text : null} />
+                    {showStay ? null : (
+                      <VenueWeatherNow tiles={outsideTiles} rainChance={outside && !outside.isNow ? outside.readout.rainChance : rainChance}
+                        at={outside && !outside.isNow ? outside.timeLabel : null} windPoint={outside?.readout.windPoint} />
+                    )}
                     <ListedComforts comforts={comforts} />
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
 
-                    {outside ? (
-                      <ForecastErrorBoundary>
-                        <OutsideToday model={outside} scene={scene} sun={daySun} sentence={outsideSentence} onSelectMinutes={selectOutsideMinutes}>
-                          <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance}
-                            at={outside.isNow ? null : outside.timeLabel} windPoint={outside.readout.windPoint} />
-                        </OutsideToday>
-                      </ForecastErrorBoundary>
-                    ) : null}
                     {outside && windSection ? (
                       <ForecastErrorBoundary>
                         <WindToday {...windSection} />
@@ -734,10 +735,9 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       </section>
                     ) : null}
 
-                    {/* The bar is the fallback when the hourly forecast is unavailable. */}
-                    {sunSection === 'today' && !outside ? (
+                    {sunSection === 'today' ? (
                       <ForecastErrorBoundary>
-                        <TodaysSun forecast={forecast} />
+                        <TodaysSun forecast={forecast}>{dayGraph}</TodaysSun>
                       </ForecastErrorBoundary>
                     ) : null}
 
@@ -745,7 +745,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       <ForecastErrorBoundary>
                         <section aria-labelledby={headingIds.moments} className="flex flex-col gap-3">
                           <h3 id={headingIds.moments} className={SECTION_TITLE}>{typedMoments ? SUN_CARD_TYPES[typedMoments].title : 'Sun moments today'}</h3>
-                          <SunMomentsPanel daily={outdoorDay} summary={outdoorMoments} timeZone={venueTimeZone} now={now} label="sun at this venue" forecast={forecast} graph={!outside} compact />
+                          <SunMomentsPanel daily={outdoorDay} summary={outdoorMoments} timeZone={venueTimeZone} now={now} label="sun at this venue" forecast={forecast} graph={!dayGraph} compact>{dayGraph}</SunMomentsPanel>
                         </section>
                       </ForecastErrorBoundary>
                     ) : null}
@@ -760,10 +760,9 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                           microclimateEntry={microclimateEntry}
                           forecast={liveWeather ? forecast : null}
                           showDetails={false}
-                          showGraph={!outside}
                           now={now}
                           timeZone={venueTimeZone}
-                        />
+                        >{dayGraph}</CafeSunSection>
                       </ForecastErrorBoundary>
                     ) : null}
 
@@ -776,7 +775,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                     </> : null}
                   </div>
 
-                  {outside ? null : <VenueWeatherNow tiles={statTiles} rainChance={rainChance} />}
+                  {showStay ? <VenueWeatherNow tiles={statTiles} rainChance={rainChance} /> : null}
                   {rain ? <div className="ss-venue-rain-row"><ClayIcon name="rain" size={28} /><div><p>{rain.title}</p>{rain.detail ? <p>{rain.detail}</p> : null}</div></div> : null}
                   <ForecastErrorBoundary><HourByHour items={hours} forecastLabel={forecastLabel} /></ForecastErrorBoundary>
                   <ConditionCards open={moreOpen} onToggle={() => setMoreOpen(v => !v)} uvIndex={uvIndex} aqLabel={aqLabel} pm25={pm25}

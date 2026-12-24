@@ -100,13 +100,14 @@ export function VenueSunCaption({ source, buildingData, sunrise, sunset, timeZon
 }
 
 // ── 4. Today's sun ──────────────────────────────────────────
-export function TodaysSun({ forecast, sentence }) {
+// For a venue whose surrounding buildings aren't mapped: the day's graph (DaySun.jsx), or the plain
+// timeline while there is no hourly weather to draw one from.
+export function TodaysSun({ forecast, children = null }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <h3 id={headingId} className={SECTION_TITLE}>Today&rsquo;s sun</h3>
-      {sentence ? <p className="text-body font-semibold leading-relaxed text-slate-500">{sentence}</p> : null}
-      <LiveSunTimeline forecast={forecast} />
+      {children ?? <LiveSunTimeline forecast={forecast} />}
     </section>
   );
 }

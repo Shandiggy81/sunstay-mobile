@@ -12,6 +12,8 @@ const HIDES_SUN = new Set(['cloud', 'rain']);
 const LABEL_EVERY = 3;
 // Shorter than one step of the slider: shade the thumb can't stop on.
 const STEP = 1;
+// Night enough to see at the last stop, once that hour is mostly after dark (outsideToday.js).
+const LAST_NIGHT = 0.25;
 
 /**
  * The forecast sky by local hour, from a day model's lanes. An hour that is
@@ -63,7 +65,8 @@ export function sliderTrack(range, { stretches = [], sunrise = null, sunset = nu
     const start = finite(range?.start);
     const end = finite(range?.end);
     if (start == null || end == null || end < start) return [];
-    const daylight = finite(sunrise) != null && finite(sunset) != null && sunrise < sunset ? [sunrise, sunset] : null;
+    const daylight = finite(sunrise) != null && finite(sunset) != null && sunrise < sunset
+        ? [sunrise, end + 0.5 >= sunset ? Math.min(sunset, end - LAST_NIGHT) : sunset] : null;
     const toneAt = (hour) => {
         if (daylight && (hour < daylight[0] || hour >= daylight[1])) return 'night';
         if (!stretches.some(stretch => hour >= stretch.start && hour < stretch.end)) return 'shade';

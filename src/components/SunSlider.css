@@ -11,6 +11,10 @@
 .ss-sun-slider .ss-outside__slider::-webkit-slider-runnable-track { height: 8px; background: var(--ss-slider-track); }
 .ss-sun-slider .ss-outside__slider::-moz-range-track { height: 8px; background: var(--ss-slider-track); }
 .ss-sun-slider .ss-outside__slider::-webkit-slider-thumb { margin-top: -10px; }
+/* The focus ring goes round the thumb: round the whole slider it would run through the hours below. */
+.ss-sun-slider .ss-outside__slider:focus-visible { outline: none; }
+.ss-sun-slider .ss-outside__slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px var(--color-gold-text); }
+.ss-sun-slider .ss-outside__slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px var(--color-gold-text); }
 
 .ss-sun-slider__hours { position: relative; height: 18px; margin-top: -4px; color: #475569; font-size: var(--text-caption); font-weight: 600; line-height: 18px; white-space: nowrap; }
 .ss-sun-slider__hours span { position: absolute; transform: translateX(-50%); }
@@ -18,4 +22,5 @@
 @media (forced-colors: active) {
     .ss-sun-slider .ss-outside__slider::-webkit-slider-runnable-track { forced-color-adjust: none; }
     .ss-sun-slider .ss-outside__slider::-moz-range-track { forced-color-adjust: none; }
+    .ss-sun-slider .ss-outside__slider:focus-visible { outline: 2px solid Highlight; }
 }

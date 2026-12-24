@@ -3,42 +3,15 @@ import { PIN_FEATURES } from './pinFeatures.js';
 import { warmthForVenue } from './tonightFeel.js';
 
 /**
- * The venue card's first answers, in as few words as they need: the sun now or
- * the next sun, the best time outside, and the comforts the venue lists. Every
- * value comes from what the card already works out below (sunCondition.js,
- * windToday.js goodTimes, areaUpdates.js), so the two can't disagree.
+ * What's left of today on a venue's card, in as few words as it needs: the best
+ * time outside and the comforts the venue lists. Every value comes from what
+ * the card already works out (windToday.js goodTimes, areaUpdates.js), so the
+ * two can't disagree. The sun itself is the card's headline (venueAnswer.js).
  */
 
-const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
-
 /**
- * The sun tile, from now's condition.
- * @param {ReturnType<import('./sunCondition.js').sunCondition>|null} condition
- * @returns {null | { tone: 'sun'|'later'|'none', icon: string, label: string, value: string, note: string|null }}
- */
-export function sunGlance(condition) {
-    if (!condition || condition.state === 'unknown') return null;
-    const { state, text, short, icon } = condition;
-    // What follows the state's words: "until 4pm", "sun from 2pm", "sunrise 6:31am", or nothing.
-    const rest = text.startsWith(short) ? text.slice(short.length).replace(/^ · /, '').trim() : '';
-    if (state === 'sun' || state === 'part') {
-        const until = rest.startsWith('until ');
-        return { tone: 'sun', icon, label: 'Sun now', value: until ? capital(rest) : short, note: until ? short : 'For the rest of the day' };
-    }
-    if (state === 'dawn') {
-        const sunrise = rest.replace(/^sunrise /, '');
-        return { tone: 'later', icon: 'morning-sun', label: 'Sunrise', value: sunrise || short, note: sunrise ? short : null };
-    }
-    if (state === 'dark') return { tone: 'none', icon, label: 'Sun', value: short, note: 'The sun has set' };
-    if (rest.startsWith('sun from ')) {
-        return { tone: 'later', icon, label: 'Next sun', value: `From ${rest.slice('sun from '.length)}`, note: `${short} now`.replace('Rain likely now', 'Rain likely first') };
-    }
-    return { tone: 'none', icon, label: 'Sun today', value: short, note: 'No more sun in today’s forecast' };
-}
-
-/**
- * The best-time tile, from the wind section's good times. Most venues' hours are
- * plain text the app can't check against, so the tile promises only the weather;
+ * The best-time strip, from the day's good times (windToday.js). Most venues' hours are
+ * plain text the app can't check against, so the strip promises only the weather;
  * with checked trading hours it can say when to visit. On a holiday whose
  * closing time isn't known there is no best time to give, whatever the weather.
  * @param {ReturnType<import('./windToday.js').goodTimes>|null} times

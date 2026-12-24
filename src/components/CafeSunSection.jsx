@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import ClayIcon from './common/ClayIcon';
-import { VenueSunCaption } from './VenueCardSections.jsx';
+import { SECTION_TITLE, VenueSunCaption } from './VenueCardSections.jsx';
 import { formatHour } from '../utils/sunForecastState.js';
 import { venueHour } from '../utils/venueTime.js';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
@@ -81,8 +81,9 @@ export function CafeSunFacts({ venue, microclimateEntry, now, venueType = 'cafe'
 }
 
 export default function CafeSunSection({
-  venue, daily, horizon, geometryConfidence, microclimateEntry, forecast, now, timeZone, showDetails = true, showGraph = true,
+  venue, daily, horizon, geometryConfidence, microclimateEntry, forecast, now, timeZone, showDetails = true, children = null,
 }) {
+  const headingId = useId();
   const sun = useMemo(() => cardSunWindows(daily), [daily]);
   const layout = useMemo(() => {
     if (!sun) return null;
@@ -93,8 +94,10 @@ export default function CafeSunSection({
   const source = sunSourceConfidence({ horizon, geometryConfidence, dataSource: venue?.data_source });
   if (!sun || !layout) return null;
 
-  return <section aria-label="Outdoor Table Sun" data-cafe-sun className="ss-cafe-sun">
-    {showGraph && <SunWindowsGraph {...sun} weather={weather} now={now} sky={skyNow(forecast)} showSummary={false} className="ss-card-sun-graph" />}
+  return <section aria-labelledby={headingId} data-cafe-sun className="ss-cafe-sun">
+    <h3 id={headingId} className={SECTION_TITLE}>{SUN_CARD_TYPES.cafe.title}</h3>
+    {/* The venue card gives its own day's graph (DaySun.jsx), on the same hours as its slider. */}
+    {children ?? <SunWindowsGraph {...sun} weather={weather} now={now} sky={skyNow(forecast)} showSummary={false} className="ss-card-sun-graph" />}
     <div className="ss-venue-sun-window">
       <ClayIcon name="sun" size={22} />
       <span>{layout.windowCount ? layout.windows.map(w => w.rangeLabel).join(' · ') : 'No direct sun today'}</span>

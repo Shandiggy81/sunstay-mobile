@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 import { weather } from './fixtures/weather.js';
 import { HORIZON, STAY, VENUE, boot, forecastWith, gale, melbourne, openStay, openVenue, positionInVenueCard, rainy } from './fixtures/venueCard.js';
 
-// The venue card's sun-and-wind block (src/components/OutsideToday.jsx):
-// one verdict, one clay scene for the day, and a slider that moves the app's time.
+// The sun and wind on a venue's card: one headline, one clay scene for the day, the day's sun graph,
+// and a slider that moves the app's time. Where each sits is venue-card-picture.spec.js's business.
 
 /** Text under 12px and touch targets under 44px inside one block of the card. */
 function phoneReport(block) {
@@ -27,10 +27,10 @@ async function expectWindTicksInside(card) {
   expect(overhang, 'hour labels past the wind chart’s edge').toEqual([]);
 }
 
-/** Check text size, touch targets, and that the scene and the wind section fit on the phone. */
+/** Check text size, touch targets, and that the answer, the wind and the sun graph fit on the phone. */
 async function expectPhoneReady(page, card) {
-  for (const selector of ['[data-outside-today]', '[data-wind-today]']) {
-    // One of each per card: the scene once, and the wind told once.
+  for (const selector of ['[data-outside-today]', '[data-wind-today]', '[data-day-sun]']) {
+    // One of each per card: nothing is told twice.
     await expect(card.locator(selector)).toHaveCount(1);
     const report = await phoneReport(card.locator(selector));
     expect(report.smallText, `${selector}: text under 12px`).toEqual([]);
@@ -38,7 +38,7 @@ async function expectPhoneReady(page, card) {
   }
   await expectWindTicksInside(card);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
-  // The time pill and the title under the scene stay inside the card.
+  // The time pill and the sun line stay inside the card.
   for (const selector of ['[data-scene-pill]', '[data-scene-title]']) {
     const item = card.locator(selector);
     await positionInVenueCard(item, 0.5);
@@ -68,12 +68,12 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   const verdict = card.locator('[data-outside-verdict]');
   const slider = card.getByRole('slider', { name: 'Time of day', exact: true });
 
-  // Now: the headline, the to-the-minute title and the wind row agree.
+  // Now: the headline, the to-the-minute sun line and the wind row agree.
   await expect(verdict).toHaveText(/^Right now\s*Sunny/);
   await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
   const windWord = (await card.getByLabel('Weather now').locator('dd').first().innerText()).trim();
   expect(windWord).toMatch(/^(Calm|Light wind|Breezy|Windy|Very windy)$/);
-  // No sun score: the header that slides in on scroll repeats the title's condition, word for word.
+  // No sun score: the header that slides in on scroll repeats the sun line, word for word.
   const headerCondition = card.locator('[data-header-condition]');
   await expect(headerCondition).toHaveAttribute('data-header-condition', 'sun');
   await expect(headerCondition).toHaveText(await card.locator('[data-scene-title]').innerText());
@@ -81,10 +81,9 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.locator('[data-scene-sentence]')).toHaveText(/Feels \d+°C /);
   await expect(slider).toHaveAttribute('aria-valuetext', /^Now: Sunny/);
   await expect(slider).toHaveValue('11');
-  await expect(card.getByRole('button', { name: 'Back to now', exact: true })).toBeDisabled();
-  // The clay scene is the day's picture on the card; its heading is for screen readers.
-  await expect(card.getByRole('heading', { name: 'Today’s sun' })).toHaveCount(0);
-  await expect(card.getByRole('heading', { name: 'Today outside', exact: true })).toBeAttached();
+  await expect(card.getByRole('button', { name: 'Back to now', exact: true })).toHaveCount(0);
+  // The clay scene is the day's picture on the card. The day's graph has its own section further down.
+  await expect(card.getByRole('heading', { name: 'Today’s sun', exact: true })).toBeAttached();
   await expect(card.locator('[data-clay-scene]')).toHaveAttribute('data-scene-state', 'sun');
   await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
   await expect(card.locator('[data-scene-icon="sun"]').first()).toBeVisible();
@@ -94,7 +93,7 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(wind.locator('[data-wind-today-line]')).toHaveText(new RegExp(`^${windWord} here now\\.`));
   expect(await wind.locator('[data-wind-col]').count()).toBeGreaterThan(10);
   // The sun graph and the wind bars share one set of colours, hours and one time.
-  await expect(card.locator('[data-outside-today] svg[data-sun-graph="full"]')).toBeVisible();
+  await expect(card.locator('[data-day-sun] svg[data-sun-graph="full"]')).toBeVisible();
   await expect(card.locator('[data-sun-legend]')).toContainText('sun');
   await expect(wind.locator('[data-wind-bar]').first()).toBeVisible();
   await expectPhoneReady(page, card);
@@ -107,8 +106,8 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.getByLabel('Weather at 4pm')).toBeVisible();
   await expect(card.getByLabel('Weather at 4pm').getByText('Rain at 4pm', { exact: true })).toBeVisible();
   await expect(card.locator('[data-scene-pill]')).toHaveText('4pm');
-  // The scene's title and sentence replace the old sun line. The title gives the
-  // sun's end to the minute, so the sentence doesn't add a whole-hour "Full sun until 8pm".
+  // The line at the top gives the sun's end to the minute, so the sentence by the
+  // graph doesn't add a whole-hour "Full sun until 8pm".
   await expect(card.getByLabel('Current venue conditions')).toHaveCount(0);
   await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until 7:\d{2}pm$/);
   await expect(card.locator('[data-scene-sentence]')).toHaveText(/^Feels \d+°C /);
@@ -135,7 +134,6 @@ test('the first screen shows the name, the verdict and today at a glance at 390�
   await expect(page.getByRole('heading', { level: 2, name: VENUE, exact: true })).toBeInViewport();
   await expect(card.locator('[data-outside-verdict]')).toBeInViewport();
   await expect(card.locator('[data-venue-glance]')).toBeInViewport({ ratio: 1 });
-  await expect(card.locator('[data-glance="sun"]')).toContainText(/Sun now\s*Until 7:\d{2}pm/);
   await expect(card.locator('[data-glance="best"]')).toContainText('Best weather outside');
   await expect(card.locator('[data-tonight-feel]')).toBeInViewport({ ratio: 1 });
   await expect(card.locator('[data-clay-scene]')).toBeInViewport();
@@ -153,10 +151,11 @@ test('the scene’s text alternative says what the title says', async ({ page, b
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 
-test('the verdict says rain when the sun line does', async ({ page, baseURL }, testInfo) => {
+test('in the rain the headline says rain, and the line under it that no more sun is coming', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
   const card = await openVenue(page);
-  await expect(card.locator('[data-scene-title]')).toHaveText('Raining');
+  await expect(card.locator('[data-scene-title]')).toHaveText('No more sun today');
+  await expect(card.locator('[data-header-condition]')).toHaveText('Raining');
   await expect(card.locator('[data-outside-verdict]')).toHaveAttribute('data-outside-verdict', 'rain');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*(Rain|Wet)/);
   await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
@@ -174,12 +173,13 @@ test('the verdict says rain when the sun line does', async ({ page, baseURL }, t
 test.describe('the scene at 320×568', () => {
   test.use({ viewport: { width: 320, height: 568 } });
 
-  test('the morning rain-likely title fits inside the venue card', async ({ page, baseURL }) => {
+  test('a morning with rain likely fits inside the venue card', async ({ page, baseURL }) => {
     const forecast = structuredClone(rainy);
     Object.assign(forecast.current, { time: '2026-10-19T07:00', precipitation: 0, weather_code: 3 });
     const { errors } = await boot(page, baseURL, melbourne(7), { forecast });
     const card = await openVenue(page);
-    await expect(card.locator('[data-scene-title]')).toHaveText('Rain likely');
+    await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*Rain likely/);
+    await expect(card.locator('[data-scene-title]')).toHaveText('No more sun today');
     await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
     await expectPhoneReady(page, card);
     expect(errors, 'Unhandled browser errors').toEqual([]);
@@ -237,7 +237,7 @@ test('missing wind keeps the sunny scene and omits unsupported comfort advice', 
 test('after dark the verdict says so and offers no times; building shade shows in the scene', async ({ page, baseURL }) => {
   let { errors } = await boot(page, baseURL, melbourne(21));
   let card = await openVenue(page, { defaultMode: 'After Dark' });
-  await expect(card.locator('[data-scene-title]')).toHaveText('After dark');
+  await expect(card.locator('[data-scene-title]')).toHaveText('The sun has set');
   await expect(card.locator('[data-clay-scene]')).toHaveAttribute('data-scene-state', 'dark');
   await expect(card.locator('[data-clay-scene]')).toHaveAttribute('data-scene-phase', 'night');
   await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*After dark/);
@@ -255,16 +255,15 @@ test('after dark the verdict says so and offers no times; building shade shows i
   await expect(chosen.locator('.ss-wind-today__plot')).toHaveCSS('opacity', '0.6');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 
-  // With a stored horizon the scene shows the buildings' shade, beside the sun
-  // moments (titled Beer Garden Sun: the venue's own label is "Beer Garden").
+  // With a stored horizon the scene and the graph show the buildings' shade. The graph sits
+  // with the sun moments (titled Beer Garden Sun: the venue's own label is "Beer Garden").
   await page.unroute('**/*');
   ({ errors } = await boot(page, baseURL, melbourne(11), { horizon: HORIZON }));
   card = await openVenue(page);
   const moments = card.getByRole('region', { name: 'Beer Garden Sun', exact: true });
   await expect(moments.getByRole('list', { name: 'Sun moments' })).toBeVisible();
-  await expect(moments.locator('svg[data-sun-graph]')).toHaveCount(0);
+  await expect(moments.locator('svg[data-sun-graph="full"]')).toHaveCount(1);
   await expect(card.locator('[data-scene-clear]').first()).toBeAttached();
-  await expect(card.locator('[data-scene-key] [data-key-row="daylight"]')).toBeVisible();
   // The verdict for now and the scene read the same hour state.
   const sceneState = await card.locator('[data-clay-scene]').getAttribute('data-scene-state');
   await expect(card.locator('[data-outside-verdict]')).toHaveAttribute('data-outside-verdict', sceneState);

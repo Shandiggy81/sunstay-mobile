@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { sunLine } from './venueAnswer.js';
+import { outsideAnswer, sunLine } from './venueAnswer.js';
 import { outdoorSunSummary } from './outdoorSunSummary.js';
 import { outsideToday, shadeByHour } from './outsideToday.js';
 import { skyNow } from './skyNow.js';
@@ -16,8 +16,8 @@ const at = (hour, minute = 0) => new Date(`${DAY}T${String(hour).padStart(2, '0'
 const VENUE = { id: 'v1', venueName: 'Test Bar', vibe: 'Bar', tags: ['Outdoor Seating'] };
 const NOON = [{ start: at(12, 1), end: at(19, 26) }];
 
-/** The card's own day model, headline and condition, then the line under the headline. */
-function answer({ now = 14, pick = null, cloud = () => 10, rainChance = () => 5, falling = () => 0, wind = () => 20, windows = null, blankFrom = 48, sunrise = at(6, 2), sunset = at(20, 5) } = {}) {
+/** The card's own day model for an hour, with the condition its list row gives. */
+function dayOf({ now = 14, pick = null, cloud = () => 10, rainChance = () => 5, falling = () => 0, wind = () => 20, windows = null, blankFrom = 48, sunrise = at(6, 2), sunset = at(20, 5) } = {}) {
     const time = Array.from({ length: 48 }, (_, i) => `${i < 24 ? DAY : '2026-11-13'}T${String(i % 24).padStart(2, '0')}:00`);
     const series = fn => time.map((iso, i) => (i >= blankFrom && i < 24 ? null : fn(Number(iso.slice(11, 13)))));
     const hourly = {
@@ -36,7 +36,19 @@ function answer({ now = 14, pick = null, cloud = () => 10, rainChance = () => 5,
         live: { sunKind: (summary ?? forecast.now)?.kind ?? null, rain: skyNow(forecast)?.rain ?? null },
         selectedMinutes: pick == null ? null : pick * 60,
     });
-    return { headline: model.verdict?.headline ?? null, line: sunLine(model, sunCondition(model, { windows, timeZone: TZ })) };
+    return { model, windows, condition: sunCondition(model, { windows, timeZone: TZ }) };
+}
+
+/** Its headline, then the line under it. */
+function answer(options) {
+    const { model, condition } = dayOf(options);
+    return { headline: model.verdict?.headline ?? null, line: sunLine(model, condition) };
+}
+
+/** Everything the top of the card shows. */
+function top(options) {
+    const { model, condition, windows } = dayOf(options);
+    return outsideAnswer(model, condition, { windows, timeZone: TZ });
 }
 
 describe('sunLine', () => {
@@ -81,5 +93,52 @@ describe('sunLine', () => {
         assert.equal(still.headline, null);
         assert.equal(still.line, 'Cloudy');
         assert.equal(answer({ now: 21, wind: () => null }).line, 'After dark');
+    });
+});
+
+describe('outsideAnswer', () => {
+    it('answers for now: a pill, the headline and the sun line', () => {
+        const now = top({ now: 14, windows: NOON });
+        assert.equal(now.isNow, true);
+        assert.equal(now.when, 'Now');
+        assert.equal(now.spokenWhen, 'Right now');
+        assert.equal(now.state, 'sun');
+        assert.match(now.headline, /^Sunny/);
+        assert.equal(now.line, 'In the sun until 7:26pm');
+    });
+
+    it('answers for the hour the guest picks', () => {
+        const picked = top({ now: 14, pick: 10, windows: NOON });
+        assert.equal(picked.isNow, false);
+        assert.equal(picked.when, '10am');
+        assert.equal(picked.spokenWhen, 'At 10am');
+        assert.equal(picked.state, 'shade');
+        assert.equal(picked.line, 'In shade · sun from 12:01pm');
+        assert.equal(picked.slider.value, 10);
+        assert.match(picked.slider.valueText, /^10am: /);
+    });
+
+    it('gives the slider the same day: its hours, and its sun to the minute', () => {
+        const { slider } = top({ now: 14, windows: NOON });
+        assert.deepEqual(slider.range, { start: 5, end: 20 });
+        assert.equal(slider.value, 14);
+        assert.match(slider.valueText, /^Now: Sunny/);
+        assert.deepEqual(slider.track.map(part => part.tone), ['night', 'shade', 'sun', 'night']);
+        const sun = slider.track[2];
+        assert.ok(Math.abs(sun.from - (12 + 1 / 60 - 5) / 15) < 0.002, 'the gold starts at 12:01pm');
+        assert.deepEqual(slider.hours.map(hour => hour.label), ['6am', '9am', '12pm', '3pm', '6pm', '8pm']);
+    });
+
+    it('colours the slider from the sky alone where the buildings are not mapped', () => {
+        const { slider } = top({ now: 14, cloud: hour => (hour >= 16 ? 100 : 10) });
+        assert.deepEqual(slider.track.map(part => part.tone), ['night', 'sun', 'hidden', 'night']);
+    });
+
+    it('has no headline without the wind to judge, and no answer without a day', () => {
+        const still = top({ now: 14, wind: () => null });
+        assert.equal(still.headline, null);
+        assert.equal(still.state, null);
+        assert.equal(still.line, 'In the sun until 8:05pm');
+        assert.equal(outsideAnswer(null, null), null);
     });
 });

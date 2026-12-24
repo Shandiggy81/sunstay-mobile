@@ -35,8 +35,10 @@ function formatDuration(minutes) {
  * @param {object|null} [props.forecast] today's deriveSunForecast() result. The
  *   total is clear-sky sun, so when the forecast gives less (or there is none
  *   to check) it reads "on a clear day" with the forecast's amount beneath.
+ * @param {React.ReactNode} [props.children] what the venue card puts between the
+ *   total and the moments, in place of `graph`: its own day's graph (DaySun.jsx)
  */
-export default function SunMomentsPanel({ daily, summary, timeZone, now, label = 'direct sun', dayLabel = 'today', compact = false, forecast = null, graph = true }) {
+export default function SunMomentsPanel({ daily, summary, timeZone, now, label = 'direct sun', dayLabel = 'today', compact = false, forecast = null, graph = true, children = null }) {
   const total = summary?.totalMinutes ?? 0;
   // The same sun-on-a-hill graph as the cafe and partner views. The flat bar
   // is only a fallback when the day can't be read.
@@ -66,6 +68,8 @@ export default function SunMomentsPanel({ daily, summary, timeZone, now, label =
           ? <div className="mb-3 mt-3"><SunWindowsGraph {...sun} weather={weather} now={now} sky={sky} showSummary={false} className={compact ? "ss-card-sun-graph ss-card-sun-graph--moments" : ""} /></div>
           : <SunDayTimeline daily={daily} timeZone={timeZone} now={now} label={label} />)}
       </div>
+
+      {children}
 
       <ul className={compact ? "ss-venue-moment-list" : "grid grid-cols-2 gap-2"} aria-label="Sun moments">
         {summary.moments.map((m) => {
