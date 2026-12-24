@@ -201,6 +201,7 @@ test('main buttons, second buttons and small actions look the same', async ({ pa
   await expectButton(report.getByRole('button', { name: 'Share', exact: true }), MAIN, 'Sun report, Share');
   await expectButton(report.getByRole('button', { name: 'Back', exact: true }), SECOND, 'Sun report, Back');
   await expectButton(report.getByRole('button', { name: 'Print', exact: true }), SECOND, 'Sun report, Print');
+  await expectButton(report.getByRole('button', { name: 'Today', exact: true }), SECOND, 'Sun report, Today');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
 

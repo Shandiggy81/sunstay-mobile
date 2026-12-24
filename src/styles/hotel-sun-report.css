@@ -147,7 +147,6 @@
 .ss-sun-report__outlook-head { justify-content: space-between; }
 .ss-sun-report__outlook-head > label { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; }
 .ss-sun-report__outlook-controls input { min-height: 44px; max-width: 100%; padding: 6px 10px; border: 1px solid #94a3b8; border-radius: var(--radius-control); background: white; color: var(--color-ink); font-size: var(--text-input); }
-.ss-sun-report__outlook-controls .ss-sun-report__button:disabled { cursor: default; }
 .ss-sun-report__outlook-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-warm-rule); }
 .ss-sun-report__outlook-row > img { flex: none; }
 .ss-sun-report__outlook-row h2 { font-size: var(--text-body); margin-bottom: 4px; }

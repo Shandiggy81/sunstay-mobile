@@ -136,7 +136,7 @@ function ReportOutlook({ venue, date, today, onChange, labelId }) {
             const next = reportDateKey(event.target.value);
             if (next) onChange(venue, next);
           }} />
-          <button type="button" className="ss-sun-report__button" disabled={date === today}
+          <button type="button" className="ss-action ss-action--secondary" disabled={date === today}
             onClick={() => onChange(venue, null)}>Today</button>
         </div>
       </div>
