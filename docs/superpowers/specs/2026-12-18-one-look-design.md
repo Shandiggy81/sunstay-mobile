@@ -96,7 +96,7 @@ the Sunny chat, and the Rain and Wind switches.
 **On a computer** the card is a 452 px panel between the list and the map. Both stay usable: pick another venue and the
 panel changes. Escape or the cross closes it. Under 1200 px wide it covers the list instead, so the map keeps its room.
 
-### Refreshed 24 December 2026: waiting for Shannon's OK
+### Refreshed 24 December 2026: approved the same day ("Build it")
 
 The card changed after the picture above was picked: the sun score went (#368), and the sun, best-time and tonight answers
 moved to the top (#382). Where this part and the list above differ, this part wins. Pictures:
