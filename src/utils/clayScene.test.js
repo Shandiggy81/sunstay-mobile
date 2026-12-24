@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcSlice, clayScene, sceneInputs, sceneKey, sceneLabel, sceneLook, sceneSpot, sceneStretches, sceneTitle, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
+import { arcSlice, clayScene, plainScene, sceneInputs, sceneKey, sceneLabel, sceneLook, sceneSpot, sceneStretches, sceneTitle, stretchLabels, stretchLayers, sunArc, sunOnArc } from './clayScene.js';
 import { venueIconName } from './clayIcons.js';
 import { outsideToday, shadeByHour } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
@@ -374,5 +374,23 @@ describe('clayScene', () => {
         assert.equal(clayScene(null, inputs()), null);
         const scene = clayScene({ ...dayModel({ now: 14 }), sunriseHour: null, sunsetHour: null }, inputs({ daily: null, forecast: null }));
         assert.deepEqual([scene.path, scene.gold, scene.ends, scene.sun, scene.title.text], [[], [], [], null, 'In the sun until 8pm']);
+    });
+});
+
+describe('plainScene', () => {
+    const courtyard = { id: 'v2', typeLabel: 'Courtyard Bar' };
+
+    it('is the venue’s own picture with no sun, no path and no times to read out', () => {
+        const scene = plainScene(courtyard);
+        assert.deepEqual([scene.spot.icon, scene.phase, scene.state, scene.label], ['courtyard-terrace', 'day', 'unknown', '']);
+        assert.deepEqual([scene.path, scene.clear, scene.gold, scene.ends, scene.skyIcons], [[], [], [], [], []]);
+        assert.equal(scene.sun, null);
+        assert.equal(plainScene({ id: 'v3', vibe: 'Cafe' }).spot.icon, sceneSpot({ id: 'v3', vibe: 'Cafe' }).icon);
+    });
+
+    it('has the night sky after dark', () => {
+        const scene = plainScene(courtyard, { night: true });
+        assert.deepEqual([scene.phase, scene.stars, scene.dim, scene.skyIcons], ['night', true, true, ['night']]);
+        assert.deepEqual([scene.path, scene.gold, scene.sun], [[], [], null]);
     });
 });

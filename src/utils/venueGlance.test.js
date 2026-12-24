@@ -40,6 +40,11 @@ describe('bestGlance', () => {
         assert.equal(bestGlance({ best: null, why: 'unknown' }), null, 'no wind forecast to judge by');
         assert.equal(bestGlance(null), null);
     });
+    it('sends guests to the holiday hours when today’s closing time isn’t known, not to bad weather', () => {
+        assert.deepEqual(bestGlance({ best: null, why: 'none' }, { hoursChecked: true, closingUnknown: true }),
+            { tone: 'none', label: 'Best time to visit', value: 'Check today’s hours', note: 'Holiday closing time isn’t confirmed' });
+        assert.equal(bestGlance({ best: { range: '1pm – 4pm', brief: null }, why: null }, { hoursChecked: true, closingUnknown: true }).value, '1pm – 4pm');
+    });
 });
 
 describe('listedComforts', () => {

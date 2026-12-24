@@ -39,14 +39,16 @@ export function sunGlance(condition) {
 /**
  * The best-time tile, from the wind section's good times. Most venues' hours are
  * plain text the app can't check against, so the tile promises only the weather;
- * with checked trading hours it can say when to visit.
+ * with checked trading hours it can say when to visit. On a holiday whose
+ * closing time isn't known there is no best time to give, whatever the weather.
  * @param {ReturnType<import('./windToday.js').goodTimes>|null} times
  * @returns {null | { tone: 'sun'|'none', label: string, value: string, note: string|null }} null when nothing can be judged
  */
-export function bestGlance(times, { hoursChecked = false } = {}) {
+export function bestGlance(times, { hoursChecked = false, closingUnknown = false } = {}) {
     if (!times) return null;
     const label = hoursChecked ? 'Best time to visit' : 'Best weather outside';
     if (times.best) return { tone: 'sun', label, value: times.best.range, note: times.best.brief };
+    if (closingUnknown) return { tone: 'none', label, value: 'Check today’s hours', note: 'Holiday closing time isn’t confirmed' };
     if (times.why === 'unknown') return null;
     return { tone: 'none', label, value: 'None left today', note: times.why === 'heat' ? 'Extreme heat forecast' : 'No calm, sunny hours to come' };
 }
