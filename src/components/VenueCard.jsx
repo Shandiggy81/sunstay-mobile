@@ -22,7 +22,7 @@ import { outdoorSunDay, roomsBySunToday, sunMomentsFromDay } from '../utils/sunM
 import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
 import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
-import { clayScene, sceneInputs } from '../utils/clayScene.js';
+import { clayScene, plainScene, sceneInputs } from '../utils/clayScene.js';
 import { dayModelSun } from '../utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
@@ -35,7 +35,7 @@ import {
   PartnerExtrasSection,
   HourByHour,
   TodaysSun,
-  VenueHero,
+  VenueToolbar,
   VenueInfoHeader,
   VenueOfferingsList,
   VenueSunNow,
@@ -47,6 +47,8 @@ import {
   MenuSection,
   SECTION_TITLE,
 } from './VenueCardSections';
+import VenuePicture from './VenuePicture.jsx';
+import ClayScene from './ClayScene.jsx';
 import ConditionCards from './ConditionCards.jsx';
 import { HappyHourSection, ListedComforts, LiveAreaUpdates, VenueGlance } from './VenueGlance.jsx';
 import { useOpenAQ } from '../hooks/useOpenAQ';
@@ -61,7 +63,6 @@ import { formatHour } from '../utils/sunForecastState';
 import { canUsePointerTilt } from '../utils/canUsePointerTilt';
 import { resolveOverviewScore } from '../utils/resolveOverviewScore';
 import { errorBoundaryRemountKey, resetVenueDetailScroller, venueOverlayPresenceKey } from '../utils/venueDetailTabs';
-import { venueIcon } from '../utils/clayIcons';
 import { venueStatTiles } from '../utils/venueStatTiles.js';
 import { AFTER_DARK, sunCondition } from '../utils/sunCondition.js';
 import { venueCardSunSection } from '../utils/venueCardSunFlow.js';
@@ -83,8 +84,8 @@ import { venueHoursView, verifiedHappyHour } from '../utils/venueHours';
 import { ESPY_HOURS_URL, venueVisitHours, visitSunDay } from '../utils/venueVisitHours.js';
 import { venueTypeLabel } from '../utils/venueTypeLabel';
 
-// Keep the name and sun condition visible once the compact top row scrolls away.
-const COMPACT_HEADER_AT = 140;
+// The header with the name and sun line takes over as the white panel reaches the buttons on the picture.
+const compactHeaderAt = picture => (picture ? picture.offsetHeight - 80 : 0);
 
 const finite = (value) => {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
@@ -284,19 +285,29 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   useEffect(() => {
     if (!stayMatch?.bestRoom) return;
     const frame = requestAnimationFrame(() => {
-      const target = scrollerRef.current?.querySelector('[data-matching-room="true"]');
-      if (target && scrollerRef.current) scrollerRef.current.scrollTo({ top: target.offsetTop - scrollerRef.current.offsetTop - 80, behavior: 'smooth' });
+      const scroller = scrollerRef.current;
+      const target = scroller?.querySelector('[data-matching-room="true"]');
+      // Just under the header, which is showing by then.
+      if (target) scroller.scrollTo({ top: scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 80, behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
   }, [venue?.id, stayMatch?.bestRoom]);
 
-  const handleScroll = useCallback((event) => {
-    const show = event.currentTarget.scrollTop > COMPACT_HEADER_AT;
+  const handleScroll = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const show = scroller.scrollTop > compactHeaderAt(scroller.querySelector('[data-venue-picture]'));
     if (show !== compactRef.current) {
       compactRef.current = show;
       setCompact(show);
     }
   }, []);
+
+  // Turning the phone changes the picture's height, not the scroll position.
+  useEffect(() => {
+    window.addEventListener('resize', handleScroll);
+    return () => window.removeEventListener('resize', handleScroll);
+  }, [handleScroll]);
 
   useLayoutEffect(() => {
     if (compact && document.activeElement?.closest('.ss-venue-toolbar')) compactCloseRef.current?.focus({ preventScroll: true });
@@ -364,7 +375,6 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     const type = venueTypeLabel(safeVenue.typeLabel || vibeText);
     return [type, String(suburb ?? '').trim()].filter(Boolean).join(' · ');
   }, [safeVenue.typeLabel, vibe, suburb]);
-  const icon = venueIcon(venue);
   const address = String(venue?.address ?? venue?.full_street_address ?? '').trim() || null;
   const mapsUrl = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null;
   const hasValidCoordinates = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
@@ -518,6 +528,8 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const scene = useMemo(() => outside ? clayScene(outside, sceneInputs({
     venue, lat, lng, daily: outdoorDay, forecast, dayKey: todayKey, timeZone: venueTimeZone,
   })) : null, [outside, venue, lat, lng, outdoorDay, forecast, todayKey, venueTimeZone]);
+  // With no sun path to draw (no hourly weather, no coordinates), the venue's own picture under a plain sky.
+  const picture = scene?.path.length > 1 ? scene : plainScene(venue, { night: nightAtScoreTime });
   // The same day as the shared sun graph, the forecast's cloud and rain included (utils/dayGraph.js).
   const daySun = useMemo(() => (outside ? dayModelSun(outside, {
     dayKey: todayKey, timeZone: venueTimeZone, windows: outdoorDay?.windows ?? null, forecast, now,
@@ -638,18 +650,22 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
             onScroll={handleScroll}
             className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white"
           >
-            <VenueHero
-              compact={compact}
-              onClose={onClose}
-              onShare={share.share}
-              shareLabel={share.shareLabel}
-              canShare={share.canShare}
-              saved={saved}
-              onToggleSave={toggleSaved}
-              onDragStart={preview ? undefined : (e) => dragControls.start(e)}
-            />
+            <VenuePicture key={venue?.id} dark={picture.dim} toolbar={(
+              <VenueToolbar
+                compact={compact}
+                onClose={onClose}
+                onShare={share.share}
+                shareLabel={share.shareLabel}
+                canShare={share.canShare}
+                saved={saved}
+                onToggleSave={toggleSaved}
+                onDragStart={preview ? undefined : (e) => dragControls.start(e)}
+              />
+            )}>
+              <ClayScene cover scene={picture} />
+            </VenuePicture>
 
-            <div className="relative z-[1] bg-white pb-4">
+            <div className="ss-venue-panel">
               <VenueDetailErrorBoundary
                 key={errorBoundaryRemountKey(venue?.id)}
                 venueId={venue?.id}
@@ -657,7 +673,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
               >
                 <div className="ss-venue-card-content">
                   {/* No score beside the name: the verdict and scene title just below say the sun and wind for the chosen hour. */}
-                  <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
+                  <VenueInfoHeader name={displayName} subtitle={subtitle} />
                   {details?.loading && <p className="ss-venue-sun-caption" role="status">Loading venue details…</p>}
                   {details?.error && <p className="ss-venue-sun-caption" role="alert">Venue details unavailable. <button type="button" className="min-h-11 underline" onClick={details.retry}>Try again</button></p>}
                   <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>

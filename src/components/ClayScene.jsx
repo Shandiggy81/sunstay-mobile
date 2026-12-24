@@ -36,16 +36,20 @@ function ClayBuildings({ fill, side }) {
     ));
 }
 
-export default function ClayScene({ scene }) {
+/** `cover` fills the top of a venue's card: sky and ground run to both edges behind the same drawing. */
+export default function ClayScene({ scene, cover = false }) {
     const id = `clay-${useId()}`;
     if (!scene) return null;
+    // Without a place on the path the icon sits up on the left, clear of the card's close button.
     const sun = scene.sun ? { x: xAt(scene.sun.x), y: yAt(scene.sun.y) }
-        : { x: 81, y: scene.phase === 'dawn' ? 121 : 57 };
+        : { x: cover ? 107 : 81, y: scene.phase === 'dawn' ? 121 : 57 };
     const beam = scene.light === 'full' || scene.light === 'half';
+    const words = scene.label ? { role: 'img', 'aria-label': scene.label } : { 'aria-hidden': true };
 
     return (
-        <div className="ss-clay-scene" role="img" aria-label={scene.label} data-clay-scene
+        <div className={`ss-clay-scene${cover ? ' ss-clay-scene--cover' : ''}`} {...words} data-clay-scene
             data-scene-state={scene.state} data-scene-phase={scene.phase}>
+            {cover && <span className="ss-clay-scene__ground" aria-hidden="true" />}
             <div className="ss-clay-scene__art" data-dim={scene.dim || undefined} aria-hidden="true">
                 <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="ss-clay-scene__drawing">
                     <defs>

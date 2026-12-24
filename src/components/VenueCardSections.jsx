@@ -3,7 +3,6 @@ import React, { useEffect, useId, useState } from 'react';
 import { PARTNER_PREVIEW_NOTE } from '../utils/partnerTools.js';
 import { X, Share2, Heart, ChevronRight, Camera, Store } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
-import VenueIcon from './common/VenueIcon';
 import LiveSunTimeline from './LiveSunTimeline';
 import { OFFERINGS_PREVIEW } from '../utils/venueOfferings';
 import { accessSourceLine, venueAccessibleToilet } from '../utils/venueAccess.js';
@@ -29,8 +28,8 @@ export function formatScore(score) {
 
 const roundButton = 'ss-venue-round-button';
 
-// The handle retains the card's existing drag-to-close gesture.
-export function VenueHero({ onClose, onShare, shareLabel, canShare, saved, onToggleSave, onDragStart, compact = false }) {
+// The buttons over the card's picture (VenuePicture.css). The handle keeps the card's drag-to-close gesture.
+export function VenueToolbar({ onClose, onShare, shareLabel, canShare, saved, onToggleSave, onDragStart, compact = false }) {
   return (
     <div className="ss-venue-toolbar" aria-hidden={compact || undefined}>
       <div className="ss-venue-drag-target" onPointerDown={onDragStart} style={{ touchAction: 'none' }} aria-hidden="true">
@@ -51,15 +50,11 @@ export function VenueHero({ onClose, onShare, shareLabel, canShare, saved, onTog
   );
 }
 
-export function VenueInfoHeader({ icon, name, subtitle, children }) {
+export function VenueInfoHeader({ name, subtitle }) {
   return (
     <div className="ss-venue-info">
-      <div className="ss-venue-icon-tile"><VenueIcon icon={icon} size={46} /></div>
-      <div className="min-w-0 flex-1">
-        <h2>{name}</h2>
-        {subtitle ? <p>{subtitle}</p> : null}
-      </div>
-      {children}
+      <h2>{name}</h2>
+      {subtitle ? <p>{subtitle}</p> : null}
     </div>
   );
 }

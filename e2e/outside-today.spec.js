@@ -1,79 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { weather } from './fixtures/weather.js';
-import { FAKE_SUPABASE_URL } from './fixtures/supabase.js';
+import { HORIZON, STAY, VENUE, boot, forecastWith, gale, melbourne, openStay, openVenue, positionInVenueCard, rainy } from './fixtures/venueCard.js';
 
 // The venue card's sun-and-wind block (src/components/OutsideToday.jsx):
 // one verdict, one clay scene for the day, and a slider that moves the app's time.
-
-// Melbourne daylight time on the fixture's day (UTC+11).
-const melbourne = (hour, minute = 0) => new Date(Date.UTC(2026, 9, 18, hour + 13, minute));
-// Buildings everywhere except the north (330°–30°): a short midday window.
-const HORIZON = Array.from({ length: 36 }, (_, i) => (i >= 33 || i < 3 ? 0 : 75));
-const VENUE = 'Wonderland Bar';
-const STAY = 'Pullman Melbourne City Centre';
-
-function forecastWith(change) {
-  const copy = structuredClone(weather);
-  change(copy);
-  return copy;
-}
-// Rain all day, in every forecast hour and the current reading.
-const rainy = forecastWith((w) => {
-  Object.assign(w.current, { precipitation: 1.6, weather_code: 63, cloud_cover: 100 });
-  for (const [key, value] of Object.entries({ precipitation_probability: 90, precipitation: 1.6, weather_code: 63, cloud_cover: 100 })) {
-    w.hourly[key] = w.hourly.time.map(() => value);
-  }
-});
-// A gale all day: 80 km/h in the open is very windy even in a beer garden.
-const gale = forecastWith((w) => {
-  Object.assign(w.current, { wind_speed_10m: 80, wind_gusts_10m: 110 });
-  w.hourly.wind_speed_10m = w.hourly.time.map(() => 80);
-  w.hourly.wind_gusts_10m = w.hourly.time.map(() => 110);
-});
-
-async function boot(page, baseURL, now, { horizon = null, forecast = weather } = {}) {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await page.clock.setFixedTime(now);
-  await page.context().routeWebSocket('**', socket => socket.close());
-  await page.route('**/*', async route => {
-    const url = new URL(route.request().url());
-    if (url.origin === baseURL) return route.continue();
-    if (url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') return route.fulfill({ json: forecast });
-    if (horizon && url.origin === FAKE_SUPABASE_URL && url.pathname.endsWith('/microclimate_profiles')) {
-      const row = { sun_horizon_deg: horizon };
-      const single = /vnd\.pgrst\.object/.test(route.request().headers().accept ?? '');
-      return route.fulfill({ json: single ? row : [row] });
-    }
-    // Venues stay on the demo list; nothing else leaves the browser.
-    return route.abort('blockedbyclient');
-  });
-  await page.goto('/');
-  await expect(page.getByText('23°', { exact: true })).toBeVisible();
-  return { errors };
-}
-
-async function openVenue(page, { defaultMode = 'Sun' } = {}) {
-  const modes = page.getByRole('group', { name: 'Home sheet mode', exact: true });
-  await expect(modes.getByRole('button', { name: defaultMode, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  if (defaultMode !== 'Sun') await modes.getByRole('button', { name: 'Sun', exact: true }).click();
-  await page.getByRole('button', { name: /Show venue list$/ }).click();
-  await page.getByRole('combobox', { name: 'Search venues', exact: true }).fill(VENUE);
-  await page.getByRole('combobox', { name: 'Search venues', exact: true }).press('Enter');
-  await page.locator('.ss-mobile-sheet').getByRole('button', { name: /^Venue: / }).filter({ hasText: VENUE }).first().tap();
-  await expect(page.getByRole('heading', { level: 2, name: VENUE, exact: true })).toBeVisible();
-  return page.getByRole('article', { name: VENUE });
-}
-
-async function positionInVenueCard(locator, fraction) {
-  await locator.evaluate((element, position) => {
-    const scroller = element.closest('[data-venue-card-scroller]');
-    const rect = element.getBoundingClientRect();
-    const center = rect.top - scroller.getBoundingClientRect().top + scroller.scrollTop + rect.height / 2;
-    // Scroll only the card content so its surrounding dialog stays in place.
-    scroller.scrollTo({ top: center - scroller.clientHeight * position, behavior: 'instant' });
-  }, fraction);
-}
 
 /** Text under 12px and touch targets under 44px inside one block of the card. */
 function phoneReport(block) {
@@ -341,18 +271,6 @@ test('after dark the verdict says so and offers no times; building shade shows i
   await expectPhoneReady(page, card);
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
-
-async function openStay(page) {
-  const list = page.locator('.ss-mobile-sheet');
-  await list.getByRole('button', { name: 'Stays', exact: true }).tap();
-  const search = page.getByRole('combobox', { name: 'Search venues', exact: true });
-  await search.fill(STAY);
-  await search.press('Enter');
-  await list.getByRole('button', { name: /^Venue: / }).filter({ hasText: STAY }).first().tap();
-  const card = page.getByRole('article', { name: STAY, exact: true });
-  await expect(card.locator('[data-stay-building-sun]')).toBeVisible();
-  return card;
-}
 
 async function expectStayPhoneReady(page, card) {
   const measurements = await card.evaluate(element => {

@@ -1,5 +1,6 @@
 .ss-clay-scene {
-    --ss-clay-sky: linear-gradient(#f9ead5, #fff7e8 72%, #f2dac0);
+    --ss-clay-sky-top: #f9ead5;
+    --ss-clay-sky: linear-gradient(var(--ss-clay-sky-top), #fff7e8 72%, #f2dac0);
     --ss-clay-ground-top: #efdbca;
     --ss-clay-ground-bottom: #ddc4b1;
     --ss-clay-path: #8d746a;
@@ -13,22 +14,26 @@
 }
 
 .ss-clay-scene[data-scene-phase='dawn'] {
-    --ss-clay-sky: linear-gradient(#263652, #666179 58%, #e8b09e);
+    --ss-clay-sky-top: #263652;
+    --ss-clay-sky: linear-gradient(var(--ss-clay-sky-top), #666179 58%, #e8b09e);
     --ss-clay-ground-top: #99848a;
     --ss-clay-ground-bottom: #716d80;
     --ss-clay-path: #eee0d4;
 }
 
 .ss-clay-scene[data-scene-phase='morning'] {
-    --ss-clay-sky: linear-gradient(#f6c6b3, #fff3df 77%, #efd4bb);
+    --ss-clay-sky-top: #f6c6b3;
+    --ss-clay-sky: linear-gradient(var(--ss-clay-sky-top), #fff3df 77%, #efd4bb);
 }
 
 .ss-clay-scene[data-scene-phase='evening'] {
-    --ss-clay-sky: linear-gradient(#e9a890, #f9ceb1 63%, #ffdfc0);
+    --ss-clay-sky-top: #e9a890;
+    --ss-clay-sky: linear-gradient(var(--ss-clay-sky-top), #f9ceb1 63%, #ffdfc0);
 }
 
 .ss-clay-scene[data-scene-phase='night'] {
-    --ss-clay-sky: linear-gradient(#14243f, #2b3b58 70%, #68657b);
+    --ss-clay-sky-top: #14243f;
+    --ss-clay-sky: linear-gradient(var(--ss-clay-sky-top), #2b3b58 70%, #68657b);
     --ss-clay-ground-top: #777b92;
     --ss-clay-ground-bottom: #545d77;
     --ss-clay-path: #c0bcc7;
@@ -108,4 +113,59 @@
     font-weight: 700;
     line-height: 1.45;
     white-space: nowrap;
+}
+
+/* The top of a venue's card (VenuePicture). The box is any shape; the drawing keeps its own,
+   as large as fits above the white panel that laps over its last 24px. */
+.ss-clay-scene--cover {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    aspect-ratio: auto;
+    overflow: visible;
+    border-radius: 0;
+    container-type: size;
+}
+
+/* More sky above, for when an iPhone pulls the card past its top. */
+.ss-clay-scene--cover::before {
+    content: '';
+    position: absolute;
+    inset: -50vh 0 100%;
+    background: var(--ss-clay-sky-top);
+}
+
+.ss-clay-scene--cover .ss-clay-scene__art,
+.ss-clay-scene__ground {
+    --ss-clay-w: min(100cqw, (100cqh - 24px) * 358 / 272);
+    --ss-clay-foot: 16px;
+}
+
+.ss-clay-scene--cover .ss-clay-scene__art {
+    inset: auto auto var(--ss-clay-foot) 50%;
+    width: var(--ss-clay-w);
+    height: calc(var(--ss-clay-w) * 272 / 358);
+    transform: translateX(-50%);
+    container-type: inline-size;
+}
+
+/* The drawing's own ground, carried out to both edges and under the panel. */
+.ss-clay-scene__ground {
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(var(--ss-clay-foot) + var(--ss-clay-w) * 56 / 358);
+    background: linear-gradient(var(--ss-clay-ground-top) calc(var(--ss-clay-w) * -3.8 / 358), var(--ss-clay-ground-bottom) calc(100% - var(--ss-clay-foot)));
+}
+
+/* After dark the whole picture dims, not only the drawing. */
+.ss-clay-scene--cover:is([data-scene-phase='dawn'], [data-scene-phase='night']) {
+    background: linear-gradient(rgb(15 23 42 / .14), rgb(15 23 42 / .14)), var(--ss-clay-sky);
+}
+
+.ss-clay-scene--cover .ss-clay-scene__art[data-dim] {
+    background: none;
+}
+
+.ss-clay-scene--cover:is([data-scene-phase='dawn'], [data-scene-phase='night']) .ss-clay-scene__ground {
+    filter: brightness(.8) saturate(.76);
 }
