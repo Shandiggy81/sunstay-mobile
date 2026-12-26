@@ -10,7 +10,7 @@
 import { headerWeatherSummary } from './headerWeatherSummary.js';
 import { presentWind } from './presentWind.js';
 import { citySkyNow } from './venueSun.js';
-import { EXTREME_HEAT_FEELS_C } from '../data/windIntelligence.js';
+import { extremeHeatNow } from './homeConditions.js';
 
 function finite(value) {
     if (value == null || value === '') return null;
@@ -51,7 +51,6 @@ export function sunnyAdvice(weather, { proTip = null, now = new Date() } = {}) {
     const sky = String(weather.weather?.[0]?.description || condition).toLowerCase();
     const cloud = finite(weather.clouds?.all);
     const wind = windView.speedKmh;
-    const feels = finite(weather.apparentTemp ?? weather.main?.feels_like);
     const rain = citySkyNow(weather, { now })?.rain ?? null;
     const rounded = Math.round(temp);
     // Same day/night signal the header uses for its moon icon, so Sunny never
@@ -66,7 +65,7 @@ export function sunnyAdvice(weather, { proTip = null, now = new Date() } = {}) {
         text = `${shown} and raining. ${cosy}`;
     } else if (rain === 'likely') {
         text = `${shown} with rain likely. ${cosy}`;
-    } else if (feels != null && feels >= EXTREME_HEAT_FEELS_C) {
+    } else if (extremeHeatNow(weather)) {
         text = `${shown} and very hot. Somewhere shaded or inside is the better pick.`;
     } else if (wind != null && wind >= 30) {
         text = `${shown} but windy. Look for wind-sheltered spots.`;

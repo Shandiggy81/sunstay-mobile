@@ -21,6 +21,16 @@ export const WINDY_GUSTS_KMH = 50;
 export const GREY_CLOUD_PCT = 85;
 
 /**
+ * Extreme heat while the sun is up: the list, the chat and Sunny's advice all
+ * turn to shade on this one rule. After dark there is no sun to hide from, so a
+ * hot night keeps the usual night order and words.
+ */
+export function extremeHeatNow(weather) {
+    const feels = finiteOrNull(weather?.apparentTemp ?? weather?.main?.feels_like);
+    return weather?.isDay !== false && feels != null && feels >= EXTREME_HEAT_FEELS_C;
+}
+
+/**
  * @param {object|null} weather WeatherContext weather
  * @param {{ now?: Date, sky?: ReturnType<typeof citySkyNow> }} [options] `sky` when the caller already has it
  * @returns {'wet'|'hot'|'cold'|'windy'|'grey'|'fair'|null}
@@ -38,7 +48,7 @@ export function homeConditions(weather, { now = new Date(), sky } = {}) {
     const verdict = sky === undefined ? citySkyNow(weather, { now }) : sky;
     if (verdict?.rain) return 'wet';
     // Before wind: a hot northerly is a reason for shade, not only for shelter.
-    if (feels != null && feels >= EXTREME_HEAT_FEELS_C) return 'hot';
+    if (extremeHeatNow(weather)) return 'hot';
     if (feels != null && feels <= COLD_FEELS_LIKE) return 'cold';
     if ((wind ?? 0) >= WINDY_KMH || (gusts ?? 0) >= WINDY_GUSTS_KMH) return 'windy';
     // A dull daytime sky: "0 in full sun" is true but reads like bad news.

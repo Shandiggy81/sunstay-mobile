@@ -137,6 +137,12 @@ describe('extreme heat', () => {
         assert.equal(shown[0].tag, 'Shaded');
     });
 
+    it('drops the shade chip and the heat answers after dark', () => {
+        const chips = buildQuickReplies({ ...heat, isDay: false, uvi: 0 }, 22);
+        assert.equal(chips.some(c => c.intent === 'shade'), false);
+        assert.equal(chips.some(c => /Very hot/.test(c.response)), false);
+    });
+
     it('still answers a typed sun ask, but says how hot it is first', () => {
         for (const [ask, hour] of [['sunny spots', 12], ['lunch', 12], ['rooftop bars', 12], ['coffee', 8], ['beer garden', 16]]) {
             const chip = chipForText(ask, buildQuickReplies(heat, hour));

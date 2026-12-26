@@ -186,6 +186,9 @@ describe('extreme heat', () => {
         assert.equal(homeConditions(heat({ apparentTemp: 33.9 }), at), 'fair');
         assert.equal(homeConditions(heat({ apparentTemp: 34 }), at), 'hot');
         assert.equal(homeConditions(heat({ windKmh: 45 }), at), 'hot');
+        // After dark there is no sun to hide from: a hot night keeps its usual order.
+        assert.equal(homeConditions(heat({ isDay: false }), at), 'fair');
+        assert.equal(homeConditions(heat({ isDay: false, windKmh: 45 }), at), 'windy');
         assert.equal(homeConditions(heat(), { sky: { rain: 'raining' } }), 'wet');
         assert.equal(homeConditions(heat({ apparentTemp: null, main: {} }), at), 'fair', 'a missing reading is not heat');
     });

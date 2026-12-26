@@ -185,8 +185,9 @@ function SiteCard({ item, date, hours }) {
 }
 
 /** What one table gets during its sitting: sun and wind outside, or the fire inside. */
-function TableConditions({ item, date, today, sun, sitting }) {
-  const { hourly } = useDateForecast(date, today);
+function TableConditions({ item, date, today, sun, sitting, forecast = null }) {
+  const live = useDateForecast(date, today);
+  const { hourly } = forecast ?? live;
   const during = item.fireside ? null : sunDuringHours(sun, tradingWindow(date, sitting));
   const spans = useMemo(() => hourly && sun ? dateForecastSpans({ weather: hourly, date, sunrise: sun.sunrise, sunset: sun.sunset, timeZone: TZ }) : null, [hourly, date, sun]);
   if (item.fireside) return <ul className="ss-book-preview__exposure">
@@ -258,10 +259,13 @@ function BookingActions({ confirmed, onConfirm, onClose }) {
 
 /** A table for one sitting. Changing the date, sitting or guests above closes it. */
 function TableReservation({ item, date, today, sun, sitting, guests, onClose }) {
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmed, setConfirmed] = useState(null);
   const { heading, panel } = useStepFocus(confirmed);
   const titleId = useId();
-  const { result, words } = useDateForecast(date, today, 'table');
+  const live = useDateForecast(date, today, 'table');
+  // Confirming keeps the forecast that was reviewed, as a stay does.
+  const forecast = confirmed ?? live;
+  const { result, words } = forecast;
   return <section ref={panel} className="ss-book-preview__booking" aria-labelledby={titleId}>
     <div className="ss-book-preview__booking-head"><ClayIcon name={item.icon} size={76} />
       <div><p className="ss-book-preview__kicker">{confirmed ? 'Simulation only' : 'Step 3 · Review'}</p>
@@ -275,8 +279,8 @@ function TableReservation({ item, date, today, sun, sitting, guests, onClose }) 
       <div data-wide><dt><ClayIcon name={result.status === 'forecast' ? weatherClayIcon(result.condition) : 'sun-cloud'} size={40} /> Forecast, {formatDate(date)}</dt><dd>{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}</dd></div>
     </dl>
     <h3>At your table</h3>
-    <TableConditions item={item} date={date} today={today} sun={sun} sitting={sitting} />
-    <BookingActions confirmed={confirmed} onConfirm={() => setConfirmed(true)} onClose={onClose} />
+    <TableConditions item={item} date={date} today={today} sun={sun} sitting={sitting} forecast={forecast} />
+    <BookingActions confirmed={confirmed} onConfirm={() => setConfirmed(forecast)} onClose={onClose} />
   </section>;
 }
 

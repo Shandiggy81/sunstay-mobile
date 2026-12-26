@@ -112,5 +112,7 @@ describe('extreme heat', () => {
     it('is about shade, even on a windy day', () => {
         const { text } = sunnyAdvice(live({ main: { temp: 38, feels_like: 37 }, apparentTemp: 37, windKmh: 45 }));
         assert.match(text, /very hot\. Somewhere shaded or inside/);
+        const night = sunnyAdvice(live({ main: { temp: 34, feels_like: 36 }, apparentTemp: 36, windKmh: 10, isDay: false }));
+        assert.match(night.text, /hot night/);
     });
 });

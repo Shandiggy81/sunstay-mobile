@@ -10,12 +10,13 @@
  * only with rain in the current reading, 'likely' when the reading is dry but
  * this hour's forecast is rain, otherwise null.
  *
- * `extremeHeat` is the home list's rule too: a feels-like at or over 34°.
+ * `extremeHeat` is the home list's rule too (extremeHeatNow): a feels-like at or
+ * over 34° while the sun is up.
  */
 
 import { chatWindKmh } from './windUnits.js';
 import { citySkyNow } from './venueSun.js';
-import { EXTREME_HEAT_FEELS_C } from '../data/windIntelligence.js';
+import { extremeHeatNow } from './homeConditions.js';
 
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
@@ -30,7 +31,6 @@ export function readChatWeather(weather, { now = new Date(), sky } = {}) {
   const temp = finite(weather.main?.temp) ?? finite(weather.temp);
   const uv = finite(weather.uvi) ?? finite(weather.uvIndex);
   const cloud = finite(weather.cloudCoverPct) ?? finite(weather.clouds?.all);
-  const feels = finite(weather.apparentTemp) ?? finite(weather.main?.feels_like);
   const verdict = sky === undefined ? citySkyNow(weather, { now }) : sky;
 
   return {
@@ -40,7 +40,7 @@ export function readChatWeather(weather, { now = new Date(), sky } = {}) {
     cloud,
     windKmh: chatWindKmh(weather),
     rain: verdict?.rain ?? null,
-    extremeHeat: feels != null && feels >= EXTREME_HEAT_FEELS_C,
+    extremeHeat: extremeHeatNow(weather),
   };
 }
 
