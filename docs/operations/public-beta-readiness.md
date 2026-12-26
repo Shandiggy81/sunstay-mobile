@@ -18,7 +18,7 @@ It updates the status in [`beta-readiness-audit.md`](beta-readiness-audit.md), w
 | Glowing map pins | Shipped (#382). They glow for all guests only once venues can publish (see blockers) |
 | Red heavy rain and a legend | Shipped (#382, #385) |
 | Partner live preview | Shipped (#372), on the partner's own phone only |
-| Stay dates | Real stays shipped (#343). The demo opened a week away: this branch |
+| Stay dates | Real stays shipped (#343). The demo now opens on today (#389) |
 | Analytics and feedback | Not built. Recommendation below |
 | Running costs | Below |
 
