@@ -9,7 +9,7 @@ It updates the status in [`beta-readiness-audit.md`](beta-readiness-audit.md), w
 
 | Priority | Status |
 | --- | --- |
-| Demo bookings | Hotels, short stays and properties shipped (#366, #369). Sunny and fireside tables: this branch |
+| Demo bookings | Hotels, short stays and properties shipped (#366, #369). Sunny and fireside tables shipped (#389) |
 | Weather order can be switched off | Shipped (#383). It only ever reorders; it hides nothing |
 | The Espy's hours | Shipped (#359). App, database and the venue's contact page agree. 45 of 1,087 venues have an hours-checked date; the rest have not been checked |
 | Extreme heat | Venue cards shipped (#361). Home list and Ask Sunny shipped (#389) |
