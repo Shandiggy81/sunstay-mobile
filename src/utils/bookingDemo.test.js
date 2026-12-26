@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bookingDemoHref, bookingDemoKind, clearDaySunLine, demoClock, demoOutdoorEvidence, demoSunDay, sunDuringHours, sunDuringHoursSentence,
-  sunDuringHoursTotals, tradingHours, tradingHoursLabel, tradingWindow, trafficExposure, windExposure,
+  sunDuringHoursTotals, TABLE_SITTINGS, openSitting, sittingStarted, tradingHours, tradingHoursLabel, tradingWindow, trafficExposure, windExposure,
 } from './bookingDemo.js';
 import { BOOKING_DEMO_KINDS, BOOKING_DEMO_LISTINGS } from '../data/bookingDemoListings.js';
 
@@ -19,6 +19,9 @@ test('the demo has two fictional listings of each kind, and every property seat 
     if (item.kind === 'property') {
       assert.equal(item.rate, undefined, 'properties compare, they are never priced or booked');
       for (const s of item.seats) assert.ok(windExposure(s.wind) && s.windNote, `${item.id}/${s.id}`);
+    } else if (item.kind === 'table') {
+      assert.equal(item.rate, undefined, 'a demo table takes no deposit');
+      assert.ok(item.outdoor && (item.fireside || windExposure(item.wind)), item.id);
     } else {
       assert.ok(item.rate > 0 && item.outdoor, item.id);
     }
@@ -121,4 +124,23 @@ test('traffic is an exposure estimate at every proposed seat, with no promise of
   }
   assert.equal(trafficExposure(seat('courtyard-lease', 'courtyard').traffic).word, 'Set back from the street');
   assert.equal(trafficExposure('nope'), null);
+});
+
+test('a table opens on the next sitting that has not started, in Melbourne time', () => {
+  const at = time => new Date(`2026-12-26T${time}:00+11:00`);
+  assert.equal(openSitting('2026-12-26', null, at('08:00')).key, 'brunch');
+  assert.equal(openSitting('2026-12-26', 'lunch', at('08:00')).key, 'lunch');
+  assert.equal(openSitting('2026-12-26', 'lunch', at('12:00')).key, 'afternoon', 'lunch has started');
+  assert.equal(openSitting('2026-12-26', 'lunch', at('18:01')), null, 'nothing left today');
+  assert.equal(openSitting('2026-12-27', null, at('23:00')).key, 'brunch');
+  assert.equal(sittingStarted('2026-12-26', TABLE_SITTINGS[3], at('17:59')), false);
+});
+
+test('the garden table gets lunch sun all year, and the fireside table claims none', () => {
+  for (const date of ['2026-12-28', '2027-07-15']) {
+    const lunch = sunDuringHours(demoSunDay(listing('golden-garden'), date), tradingWindow(date, TABLE_SITTINGS[1]));
+    assert.equal(sunDuringHoursSentence(lunch), 'Sun all through these hours', date);
+  }
+  assert.equal(listing('ember-room').facing, undefined);
+  assert.match(listing('ember-room').inputs[0], /no sun or wind/);
 });

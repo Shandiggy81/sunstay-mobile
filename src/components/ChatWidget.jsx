@@ -159,6 +159,11 @@ const ChatWidget = ({
     (venue) => venueDisplayScore(venue, { byId, todMinutes, calculateSunScore, now: new Date(scoreNow) }),
     [byId, todMinutes, calculateSunScore, scoreNow],
   );
+  // For "Shade right now": the least sunny first, unknown readings last.
+  const leastSunFor = (venue) => {
+    const score = scoreFor(venue);
+    return score == null ? null : 100 - score;
+  };
 
   const [messages, setMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -242,7 +247,7 @@ const ChatWidget = ({
 
   const suggestFor = (item) => {
     if (!item || item.suggest === false || item.tag === undefined) return Promise.resolve();
-    return addVenueCards(suggestVenuesForTag(venues, item.tag, scoreFor), { dog: item.tag === DOG_TAG });
+    return addVenueCards(suggestVenuesForTag(venues, item.tag, item.leastSun ? leastSunFor : scoreFor), { dog: item.tag === DOG_TAG });
   };
 
   const openVenue = (venue) => {

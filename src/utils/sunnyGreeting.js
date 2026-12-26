@@ -2,8 +2,8 @@
  * Sunny's greeting and the one weather line under "Ask Sunny".
  *
  * The line says the city weather once ("Melbourne now: 16°, mostly clear,
- * light breeze"), so the greeting doesn't repeat the temperature. Rain, high
- * UV and strong wind still change the greeting's advice. No emoji.
+ * light breeze"), so the greeting doesn't repeat the temperature. Rain, extreme
+ * heat, high UV and strong wind still change the greeting's advice. No emoji.
  *
  * Rain is the top bar's verdict (readChatWeather): "raining" only with rain in
  * the current reading, otherwise "rain likely", as on the home sheet.
@@ -29,6 +29,7 @@ export function sunnyGreeting(weather, options) {
     const cw = readChatWeather(weather, options);
     if (!cw.available) return `${HELLO} Live weather isn't available right now, but tell me what kind of spot you're after.`;
     if (cw.rain) return `${HELLO} ${RAIN_ADVICE[cw.rain]} ${ASK}`;
+    if (cw.extremeHeat) return `${HELLO} It's very hot out there, so I'd pick shade or somewhere inside. ${ASK}`;
     if ((cw.uv ?? 0) >= 8) return `${HELLO} UV is at ${cw.uv} right now, so I'd pick shade or cover. ${ASK}`;
     if ((cw.windKmh ?? 0) > 30) return `${HELLO} It's windy out there, so I'd pick somewhere sheltered. ${ASK}`;
     return `${HELLO} What kind of spot are you after?`;

@@ -1,6 +1,7 @@
-import test from 'node:test';
+import test, { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { homeConditions, venueComfort, comfortTier, rankForConditions, conditionsClause } from './homeConditions.js';
+import { homeConditions, venueComfort, comfortTier, comfortReason, comfortSortLabel, rankForConditions, conditionsClause, sunOrderScore } from './homeConditions.js';
+import { sortVenuesBySunstayScore } from './sortVenuesBySunstayScore.js';
 
 const wx = (over = {}) => ({ source: 'open-meteo', precipitation: 0, precipProbability: 10, apparentTemp: 18,
     windKmh: 10, windGusts: 20, weather: [{ main: 'Clouds' }], ...over });
@@ -174,4 +175,48 @@ test('row reason: shared objects, and left out when the live note already says i
     assert.equal(rowComfortReason(covered, 'wet', { fireplaceOn: true, heatersOn: true }), comfortReason(covered, 'wet'));
     assert.equal(rowComfortReason(fire, 'fair', { fireplaceOn: true }), null);
     assert.equal(rowComfortReason(fire, 'wet', { fireplaceOn: 'yes' }), comfortReason(fire, 'wet'));
+});
+
+// Extreme heat: the list used to stay "Sunniest first" on a 42° day.
+describe('extreme heat', () => {
+    const heat = (over = {}) => ({ source: 'open-meteo', apparentTemp: 38, windKmh: 10, windGusts: 15, weather: [{ main: 'Clear' }], ...over });
+    const at = { sky: null };
+
+    it('starts at a 34° feels-like, ahead of wind and behind rain', () => {
+        assert.equal(homeConditions(heat({ apparentTemp: 33.9 }), at), 'fair');
+        assert.equal(homeConditions(heat({ apparentTemp: 34 }), at), 'hot');
+        assert.equal(homeConditions(heat({ windKmh: 45 }), at), 'hot');
+        // After dark there is no sun to hide from: a hot night keeps its usual order.
+        assert.equal(homeConditions(heat({ isDay: false }), at), 'fair');
+        assert.equal(homeConditions(heat({ isDay: false, windKmh: 45 }), at), 'windy');
+        assert.equal(homeConditions(heat(), { sky: { rain: 'raining' } }), 'wet');
+        assert.equal(homeConditions(heat({ apparentTemp: null, main: {} }), at), 'fair', 'a missing reading is not heat');
+    });
+
+    it('puts air con, then indoor and shaded places first, and the least sun first within a tier', () => {
+        const venues = [
+            { id: 'blazing', sun: 95, tags: ['Sunny'] },
+            { id: 'fire', sun: 90, tags: ['Fireplace'] },
+            { id: 'shaded', sun: 60, tags: ['Shaded'] },
+            { id: 'dim', sun: 5, tags: [] },
+            { id: 'inside', sun: 80, tags: ['Indoor'] },
+            { id: 'cooled', sun: 85, tags: [] },
+            { id: 'unknown', sun: null, tags: [] },
+        ];
+        const features = { cooled: { activeKinds: ['aircon'] } };
+        const order = rankForConditions(sortVenuesBySunstayScore(venues, v => sunOrderScore(v.sun, 'hot')), 'hot', features);
+        assert.deepEqual(order.map(v => v.id), ['cooled', 'inside', 'shaded', 'dim', 'fire', 'blazing', 'unknown']);
+        assert.equal(sunOrderScore(60, 'fair'), 60);
+        assert.equal(sunOrderScore(null, 'fair'), undefined);
+    });
+
+    it('names the order, the count and the reason without promising a cool seat', () => {
+        const venues = [{ id: 'a', tags: ['Shaded'] }, { id: 'b', tags: ['Sunny'] }];
+        assert.equal(comfortSortLabel(venues, 'hot'), 'Shade first');
+        assert.equal(comfortSortLabel([venues[1]], 'hot'), 'Shade first', 'least sun still leads with nothing declared');
+        assert.equal(conditionsClause(venues, 'hot'), 'very hot · 1 with shade');
+        assert.equal(conditionsClause([venues[1]], 'hot'), 'very hot');
+        assert.equal(comfortReason(venues[0], 'hot')?.text, 'Shaded seating');
+        assert.equal(comfortReason({ tags: ['Fireplace'], heating: 'Indoor Only' }, 'hot'), null);
+    });
 });
