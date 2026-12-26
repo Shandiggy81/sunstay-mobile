@@ -1,5 +1,5 @@
 /**
- * The booking demo's six fictional Melbourne listings (BookingPreview, opened
+ * The booking demo's eight fictional Melbourne listings (BookingPreview, opened
  * with ?bookingPreview=1). Invented examples: not inventory, partners, real
  * listings or measured conditions. Every geometry and wind input below is
  * illustrative, and the page says so beside the results it produces.
@@ -14,11 +14,15 @@
  * hotel has confirmed the side and floors of; a hotel without one is a
  * building-side estimate. `view` is what the room looks out on, never sun on
  * the seats. A property seat's `wind` and `traffic` are layout estimates.
+ *
+ * A table is one table for one sitting. `fireside` is a table indoors beside a
+ * fireplace: it has no sun to model, and nobody has said its fire is lit.
  */
 
 export const BOOKING_DEMO_KINDS = Object.freeze([
   { key: 'hotel', label: 'Hotels', icon: 'hotel-views' },
   { key: 'stay', label: 'Short stays', icon: 'balcony-coffee' },
+  { key: 'table', label: 'Tables', icon: 'garden-table' },
   { key: 'property', label: 'Properties', icon: 'courtyard-terrace' },
 ]);
 
@@ -52,6 +56,20 @@ export const BOOKING_DEMO_LISTINGS = Object.freeze([
     outdoor: 'West-facing covered terrace', icon: 'sheltered-balcony', facing: 270, overhang: balconyRoof,
     pitch: 'Afternoon on the terrace', comfort: 'Illustrative: a roof gives shade, with sun toward the outer edge.', rate: 220,
     inputs: ['Terrace faces west', 'Roof 1.6 m deep, 2.4 m above a 2 m deep floor'],
+  },
+  {
+    id: 'golden-garden', kind: 'table', title: 'The Golden Garden', area: 'Fitzroy', space: 'Table 6 in the beer garden',
+    outdoor: 'North-facing garden table', icon: 'garden-table', facing: 0,
+    obstructions: [{ start: 90, end: 270, minAltitude: 25 }],
+    wind: 'partly', windNote: 'The pub’s back wall breaks wind from the south',
+    pitch: 'A long lunch in the sun', comfort: 'Illustrative: an open table with no umbrella.',
+    inputs: ['Table faces north', 'Walls about 2 storeys high to the east, south and west', 'No roof or umbrella over the table'],
+  },
+  {
+    id: 'ember-room', kind: 'table', title: 'The Ember Room', area: 'Carlton North', space: 'Table 2 in the front bar',
+    outdoor: 'Inside, beside the fireplace', icon: 'fireplace', fireside: true,
+    pitch: 'A cold night by the fire', comfort: 'Illustrative: a small table one step from the hearth.',
+    inputs: ['Table is inside, so it has no sun or wind to model', 'Wood fireplace in the same room'],
   },
   {
     id: 'corner-lease', kind: 'property', title: 'The Corner Lease', area: 'Windsor', space: 'Commercial lease example',

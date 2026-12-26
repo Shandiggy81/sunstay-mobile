@@ -1,7 +1,7 @@
 import './components/ExplorePresentation.css';
 import './components/MapFirstHome.css';
 import { homeSheetClause, mapHomeSummary } from './utils/mapHomeSummary.js';
-import { comfortSortLabel, homeConditions, rankForConditions, rowComfortReason } from './utils/homeConditions.js';
+import { comfortSortLabel, homeConditions, rankForConditions, rowComfortReason, sunOrderScore } from './utils/homeConditions.js';
 import React, { useState, useRef, useCallback, useMemo, useEffect, Suspense, lazy, memo } from 'react';
 import { WeatherProvider, useWeather } from './context/WeatherContext';
 import { MicroclimateProvider, MicroclimateReadingsProvider, useVenueMicroclimate, useMicroclimateActions, useMicroclimateState } from './context/MicroclimateContext';
@@ -1017,20 +1017,20 @@ const AppContent = () => {
             </button>
         </div>}
     </>;
-    // Wet, cold or windy right now: venues with declared warmth or shelter lead,
-    // sun order within each tier. Fine weather, Stays and an explicit Sunny
+    // Wet, very hot, cold or windy right now: venues with declared warmth, shade or
+    // shelter lead, sun order within each tier (least sun first in extreme heat). Fine weather, Stays and an explicit Sunny
     // filter keep the pure sun order.
     // The sky now (skyNow.js): the same rain verdict the header, list rows and cards word.
     const citySky = useMemo(() => citySkyNow(liveWeather, { now: new Date(homeNow) }), [liveWeather, homeNow]);
     const homeCondition = useMemo(() => homeConditions(liveWeather, { sky: citySky }), [liveWeather, citySky]);
     const listCondition = !autoWeather || staysActive || sunnyFilterActive ? null : homeCondition;
     const sortedVenues = useMemo(
-        () => staysActive ? includeNonStayResults(listVenues, rankedStays) : rankForConditions(sortVenuesBySunstayScore(listVenues, (venue) => venueDisplayScore(venue, {
+        () => staysActive ? includeNonStayResults(listVenues, rankedStays) : rankForConditions(sortVenuesBySunstayScore(listVenues, (venue) => sunOrderScore(venueDisplayScore(venue, {
             byId: microById,
             todMinutes: listTodMinutes,
             calculateSunScore,
             now: new Date(scoreNow),
-        })), listCondition, liveVenueFeatures),
+        }), listCondition)), listCondition, liveVenueFeatures),
         [staysActive, rankedStays, listVenues, calculateSunScore, previewMinutes, microById, listTodMinutes, listCondition, scoreNow, liveVenueFeatures]
     );
     const resultIdentity = useMemo(() => venueResultIdentity(sortedVenues), [sortedVenues]);
@@ -1263,7 +1263,7 @@ const AppContent = () => {
 
     const handleClearFilters = useCallback(() => {
         // A manual filter can mask the automatic sort. Don't revive it on clear.
-        if (['wet', 'windy', 'cold', 'grey'].includes(homeCondition)) setAutoWeather(false);
+        if (['wet', 'hot', 'windy', 'cold', 'grey'].includes(homeCondition)) setAutoWeather(false);
         setActiveFilters([]);
         setSearchQuery('');
         setAreaBounds(null);
@@ -1851,7 +1851,7 @@ const AppContent = () => {
                                 </div>
                                 {homeMode === 'after-dark' ? afterDarkPanel : <>
                                 <div className="ss-home-list-chips ss-swipe-row" onPointerDownCapture={e => e.stopPropagation()}>
-                                    {!staysActive && <span className="ss-explore-sort">{comfortSort ? <><ClayIcon name="indoor-warmth" size={22} />{comfortSort}</> : <><ClayIcon name="sun" size={22} />Sunniest first</>}</span>}
+                                    {!staysActive && <span className="ss-explore-sort">{comfortSort ? <><ClayIcon name={listCondition === 'hot' ? 'shaded' : 'indoor-warmth'} size={22} />{comfortSort}</> : <><ClayIcon name="sun" size={22} />Sunniest first</>}</span>}
                                     {experienceFinder}
                                     <QuickFilterChips activeFilters={activeFilters} onToggle={handleFilterToggle} onClear={handleClearFilters}
                                         showClear={canClear} />

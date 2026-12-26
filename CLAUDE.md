@@ -41,7 +41,7 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
 
 ## Entry points and data flow
 - `index.html` → `src/main.jsx`: Sentry init → `watchSessionCrashes` → `<App/>` in `StrictMode`.
-- `/?bookingPreview=1&kind=hotel|stay|property` renders `src/components/BookingPreview.jsx` in place of App (a full
+- `/?bookingPreview=1&kind=hotel|stay|table|property` renders `src/components/BookingPreview.jsx` in place of App (a full
   page load, so the map never loads). It is a demo of fictional listings (`src/data/bookingDemoListings.js`, helpers in
   `src/utils/bookingDemo.js`): no live inventory, booking or payment. Its one network read is the shared Melbourne
   forecast (its own `WeatherProvider`: once per page load, never per date or card). The home sheet's "Stays" and

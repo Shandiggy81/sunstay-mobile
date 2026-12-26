@@ -125,3 +125,30 @@ describe('chipForText', () => {
         assert.deepEqual(chipAskWords('puppies & families'), ['puppy', 'family']);
     });
 });
+
+// "Lunch in the sun" used to lead on a 42° day.
+describe('extreme heat', () => {
+    const heat = { ...clear, main: { temp: 39 }, apparentTemp: 38, uvi: 11, windKmh: 45 };
+
+    it('leads with shade, shows no sun chip, and keeps the least sunny first', () => {
+        const shown = buildQuickReplies(heat, 12).slice(0, SUNNY_CHIPS_SHOWN);
+        assert.deepEqual(shown.map((chip) => chip.intent), ['shade', 'dog', 'family', 'business']);
+        assert.equal(shown[0].leastSun, true);
+        assert.equal(shown[0].tag, 'Shaded');
+    });
+
+    it('still answers a typed sun ask, but says how hot it is first', () => {
+        for (const [ask, hour] of [['sunny spots', 12], ['lunch', 12], ['rooftop bars', 12], ['coffee', 8], ['beer garden', 16]]) {
+            const chip = chipForText(ask, buildQuickReplies(heat, hour));
+            assert.match(chip?.response ?? '', /^Very hot right now\. /, ask);
+        }
+        assert.equal(intentFor('shady spots', heat, 12), 'shade');
+        assert.equal(intentFor('shady spots', clear, 12), null, 'only offered while it is that hot');
+    });
+
+    it('lets rain win', () => {
+        const chips = buildQuickReplies({ ...heat, precipitation: 2 }, 12);
+        assert.equal(chips.some((chip) => chip.intent === 'shade'), false);
+        assert.match(chips[0].response, /^Raining right now\./);
+    });
+});

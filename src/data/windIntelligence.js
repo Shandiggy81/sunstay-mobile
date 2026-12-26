@@ -227,6 +227,9 @@ export function getWindChillImpact(tempC, windSpeedMs, shelterFactor = 0) {
 /** Feels-like temperatures (°C) where one comfort zone ends and the next begins. */
 export const COMFORT_ZONE_LIMITS = Object.freeze([10, 16, 22, 28, 34]);
 
+/** Feels-like °C from which SunStay stops suggesting a seat in the sun (the Extreme heat zone). */
+export const EXTREME_HEAT_FEELS_C = COMFORT_ZONE_LIMITS.at(-1);
+
 /**
  * Classify apparent temperature into a comfort zone.
  * Returns { level, label, advice, color, bgColor, icon }.

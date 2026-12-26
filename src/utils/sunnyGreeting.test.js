@@ -67,3 +67,10 @@ describe('sunnyGreeting', () => {
         }
     });
 });
+
+describe('extreme heat', () => {
+    it('comes before the UV and wind advice', () => {
+        const heat = { source: 'open-meteo', main: { temp: 38 }, apparentTemp: 37, uvi: 11, cloudCoverPct: 0, windKmh: 45, weather: [{ main: 'Clear' }] };
+        assert.match(sunnyGreeting(heat), /very hot out there, so I'd pick shade or somewhere inside/);
+    });
+});
