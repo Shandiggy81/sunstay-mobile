@@ -11,8 +11,8 @@ It updates the status in [`beta-readiness-audit.md`](beta-readiness-audit.md), w
 | --- | --- |
 | Demo bookings | Hotels, short stays and properties shipped (#366, #369). Sunny and fireside tables: this branch |
 | Weather order can be switched off | Shipped (#383). It only ever reorders; it hides nothing |
-| The Espy's hours | Shipped (#359). App, database and the venue's contact page agree. No other venue has checked hours |
-| Extreme heat | Venue cards shipped (#361). Home list and Ask Sunny: this branch |
+| The Espy's hours | Shipped (#359). App, database and the venue's contact page agree. 45 of 1,087 venues have an hours-checked date; the rest have not been checked |
+| Extreme heat | Venue cards shipped (#361). Home list and Ask Sunny shipped (#389) |
 | Evening slider | Tested: 8pm stays a preview until "Back to now", and an app left open past sunset turns to Night |
 | One sun graph, one wind graph | Shipped (#382), rules in `docs/agents/graphs.md` |
 | Glowing map pins | Shipped (#382). They glow for all guests only once venues can publish (see blockers) |
@@ -34,8 +34,9 @@ It updates the status in [`beta-readiness-audit.md`](beta-readiness-audit.md), w
 
 1. **Weather licence.** Open-Meteo's free service is non-commercial. Move to a paid plan first.
 2. **Rain and wind map allowance.** The free Xweather plan covers about 100 five-minute looks a month.
-3. **Venue facts are thin.** Of 1,087 live venues, 7 are tagged Shaded, 3 have a fireplace tag, 3 a heater tag and 2 covered
-   or indoor seating. "Shade first" and "Cosy first" can only be as good as that. For the launch venues, confirm shade,
+3. **Venue facts are thin.** Of 1,087 live venues, 7 are tagged Shaded and 2 covered or indoor seating. 12 record
+   a fireplace and 27 heated outdoor seating, counting both tags and the `heating` field the app also reads. None records
+   air con. "Shade first" and "Cosy first" can only be as good as that. For the launch venues, confirm shade,
    cover, fireplace, heaters, air con and opening hours with each venue.
 4. **Partners cannot publish.** Sign-in and a server-side write path are proposed in #314 and
    `docs/proposals/venue-area-reports.sql`, not live. Without them no guest sees "fireplace lit".
