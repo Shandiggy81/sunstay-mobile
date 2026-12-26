@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en-AU">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Join SunStay – Melbourne early access</title>
+  <meta name="description" content="Join the SunStay early access list. Find a Melbourne table in the sun, in the shade or by the fire." />
+  <!-- Remove when the sign-up list goes live. -->
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#fef3c7" />
+  <link rel="icon" type="image/jpeg" href="/sun-badge.jpg" />
+  <link rel="apple-touch-icon" href="/sunstay-logo.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SunStay" />
+  <meta property="og:title" content="Join SunStay early access" />
+  <meta property="og:description" content="Find a Melbourne table in the sun, in the shade or by the fire." />
+  <meta property="og:image" content="https://sunstayglobal30.netlify.app/og-image.jpg" />
+  <meta property="og:locale" content="en_AU" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+
+<body>
+  <main class="join">
+    <header class="join-hero">
+      <img class="join-logo" src="/src/assets/logo-header-hd.webp" width="136" height="110" alt="SunStay" />
+      <h1>Find the <em>sunny spot</em>, or the cosy one.</h1>
+      <p class="join-lead">SunStay matches Melbourne's pubs, cafes and rooftops to the weather. Join the list for early access.</p>
+      <ul class="join-moods">
+        <li><img src="/src/assets/clay/sun.webp" width="64" height="64" alt="" />Sun when it's mild</li>
+        <li><img src="/src/assets/clay/umbrella.webp" width="64" height="64" alt="" />Shade when it's hot</li>
+        <li><img src="/src/assets/clay/fireplace.webp" width="64" height="64" alt="" />A fire when it's cold</li>
+      </ul>
+    </header>
+
+    <section class="join-card" aria-labelledby="join-title">
+      <div id="join-panel">
+        <h2 id="join-title">Join early access</h2>
+        <form id="join-form" novalidate>
+          <fieldset class="join-kind">
+            <legend>I'm joining as</legend>
+            <label><input type="radio" name="kind" value="guest" checked /><span>A guest</span></label>
+            <label><input type="radio" name="kind" value="venue" /><span>A venue</span></label>
+          </fieldset>
+
+          <div class="join-field" id="venue-field" hidden>
+            <label for="venue">Venue name</label>
+            <input id="venue" name="venue" type="text" autocomplete="organization" maxlength="120" aria-describedby="venue-error" />
+            <p class="join-error" id="venue-error" hidden></p>
+          </div>
+
+          <div class="join-field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" aria-describedby="email-error" />
+            <p class="join-error" id="email-error" hidden></p>
+          </div>
+
+          <div class="join-field">
+            <label for="suburb">Suburb <span class="join-optional">(optional)</span></label>
+            <input id="suburb" name="suburb" type="text" autocomplete="address-level2" maxlength="80" />
+          </div>
+
+          <!-- Left empty by people; bots tend to fill it. -->
+          <div class="join-trap" aria-hidden="true">
+            <label for="website">Website</label>
+            <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div class="join-field">
+            <label class="join-consent">
+              <input id="consent" name="consent" type="checkbox" aria-describedby="consent-error" />
+              <span>Email me about SunStay early access and launch news. I can unsubscribe any time.</span>
+            </label>
+            <p class="join-error" id="consent-error" hidden></p>
+          </div>
+
+          <button class="join-submit" type="submit">Join the list</button>
+          <p class="join-error" id="form-error" role="alert"></p>
+        </form>
+      </div>
+
+      <div id="join-done" hidden>
+        <img src="/src/assets/clay/sun.webp" width="88" height="88" alt="" />
+        <h2 id="done-title" tabindex="-1"></h2>
+        <p id="done-text"></p>
+      </div>
+    </section>
+
+    <footer class="join-foot">
+      <h2>Your privacy</h2>
+      <p>We keep what you enter here only to run the early access list, and we don't sell it. To see or delete your details, email <a href="mailto:sunstayglobal@gmail.com">sunstayglobal@gmail.com</a>.</p>
+    </footer>
+  </main>
+  <script type="module" src="/src/join/main.js"></script>
+</body>
+
+</html>
