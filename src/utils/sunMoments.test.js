@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { horizonToObstructions, outdoorSunDay, sunMomentsFromDay, SUN_MOMENTS } from './sunMoments.js';
+import { horizonToObstructions, outdoorSunDay, sunMomentAnswer, sunMomentsFromDay, SUN_MOMENTS } from './sunMoments.js';
 
 const LAT = -37.8136, LNG = 144.9631;
 const open = Array(36).fill(0);
@@ -71,4 +71,37 @@ test('rooms are listed sunniest first, with a pinned room on top', () => {
     const broken = { id: 'x', orientation: 'nowhere' };
     assert.deepEqual(roomsBySunToday([south, broken, north], venue, '2026-06-21').map((r) => r.id), ['n', 's', 'x']);
     assert.deepEqual(roomsBySunToday([south, north], venue, '2026-06-21', south).map((r) => r.id), ['s', 'n']);
+});
+
+test('each moment gives one short answer on the venue’s clock', () => {
+    const at = (h, m = 0) => new Date(Date.UTC(2026, 9, 14, h - 11 + 24, m)); // 15 Oct, Melbourne (UTC+11)
+    const lunch = (windows, sky = 'sun', mixed = false) => sunMomentAnswer({
+        mixed, available: windows.length > 0, sky, from: at(12), to: at(14, 30), windows: windows.map(([start, end]) => ({ start, end })),
+    });
+    assert.deepEqual(lunch([[at(12), at(14, 30)]]), { tone: 'sun', text: 'Sun throughout', span: '12–2:30pm' });
+    assert.equal(lunch([[at(12, 55), at(14, 30)]]).text, 'Sun from 12:55pm');
+    assert.equal(lunch([[at(12), at(14)]]).text, 'Sun until 2pm');
+    assert.equal(lunch([[at(13), at(13, 40)]]).text, 'Sun 1–1:40pm');
+    assert.equal(lunch([[at(12), at(12, 30)], [at(14), at(14, 30)]]).text, 'Sun on and off');
+    assert.deepEqual([lunch([]).tone, lunch([]).text], ['shade', 'Shade']);
+    // Cloud for part of it: some sun, never sun throughout.
+    assert.equal(lunch([[at(12), at(14, 30)]], 'sun', true).text, 'Some sun');
+    assert.equal(lunch([[at(12), at(12, 30)], [at(14), at(14, 30)]], 'sun', true).text, 'Some sun');
+    assert.equal(lunch([[at(12, 55), at(14, 30)]], 'sun', true).text, 'Some sun from 12:55pm');
+    // The forecast decides over a clear day's sun.
+    assert.equal(lunch([[at(12), at(14, 30)]], 'cloud').text, 'Cloud forecast');
+    assert.equal(lunch([[at(12), at(14, 30)]], 'rain').text, 'Rain forecast');
+    // No forecast: the clear-day times still stand.
+    assert.equal(lunch([[at(12), at(14)]], null).text, 'Sun until 2pm');
+    assert.deepEqual(sunMomentAnswer({ available: null, windows: [], sky: null, from: null, to: null }), { tone: 'shade', text: 'Not today', span: null });
+    assert.equal(sunMomentAnswer({ available: false, windows: [], sky: null, from: at(6), to: at(10) }).span, '6–10am');
+});
+
+test('a moment knows when only part of its sun is forecast', () => {
+    const daily = outdoorSunDay({ lat: LAT, lng: LNG, horizon: open, date: '2026-10-15' });
+    const hours = kindAt => ({ hasHourly: true, hours: Array.from({ length: 24 }, (_, hour) => ({ kind: kindAt(hour) })) });
+    const lunch = forecast => sunMomentsFromDay({ daily, forecast }).moments.find(m => m.key === 'lunch');
+    assert.equal(sunMomentAnswer(lunch(hours(() => 'sun'))).text, 'Sun throughout');
+    assert.equal(sunMomentAnswer(lunch(hours(hour => (hour === 13 ? 'cloud' : 'sun')))).text, 'Some sun');
+    assert.equal(sunMomentAnswer(lunch(hours(() => 'cloud'))).text, 'Cloud forecast');
 });

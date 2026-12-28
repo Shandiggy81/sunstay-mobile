@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    comfortScale, feelsLikeGap, freshMicroclimate, rowWindKmh, windFactorView,
+    comfortScale, feelsLikeGap, freshMicroclimate, rowWindKmh, shelterLine, windFactorView,
 } from './windComfortView.js';
 import {
     calculateApparentTemp, generateHourlyForecast, getComfortZone, getVenueWindExposure,
@@ -106,6 +106,18 @@ test('microclimate rows are only trusted for the wind factor while their weather
     assert.equal(freshMicroclimate(row('2026-10-14T02:59:00Z'), now), null);
     assert.equal(freshMicroclimate(row('2026-10-14T06:00:00Z'), now), null, 'a row from the future is not trusted');
     for (const bad of [null, {}, row(null), row('yesterday')]) assert.equal(freshMicroclimate(bad, now), null);
+});
+
+test('the shelter sentence compares here with the open in plain words', () => {
+    const line = (openKmh, hereKmh) => shelterLine({ openKmh, hereKmh, share: 'About 85% of the open-air wind reaches here' });
+    assert.equal(line(21, 18), 'A bit calmer than out in the open: 18 km/h here now, 21 km/h out there.');
+    assert.match(line(20, 10), /^Calmer than/);
+    assert.match(line(20, 5), /^Much calmer than/);
+    assert.match(line(20, 30), /^Windier than/);
+    assert.equal(line(20, 18), 'About the same as out in the open: 18 km/h here now.');
+    assert.equal(line(4, 1), 'Hardly any wind right now: 1 km/h here.');
+    // A missing speed is never read as calm.
+    for (const pair of [[null, 5], [20, null], [undefined, undefined]]) assert.equal(line(...pair), 'About 85% of the open-air wind reaches here.');
 });
 
 test('the wind factor is explained in plain words with its source', () => {

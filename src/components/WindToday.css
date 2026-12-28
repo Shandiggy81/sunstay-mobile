@@ -1,10 +1,11 @@
 .ss-wind-today { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 18px; border-top: 1px solid var(--color-warm-rule); color: #475569; font-size: var(--text-body); line-height: 1.5; }
 .ss-wind-today h3, .ss-wind-today h4 { color: #0f172a; font-size: var(--text-section); font-weight: 800; line-height: 1.3; }
-.ss-wind-today__head, .ss-wind-today__shelter-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.ss-wind-today__head > div, .ss-wind-today__shelter-head > div { flex: 1; min-width: 0; }
-.ss-wind-today__head img, .ss-wind-today__shelter-head img { flex: none; }
+.ss-wind-today__head, .ss-wind-today__shelter, .ss-wind-today__best-head, .ss-wind-today__none { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ss-wind-today__head > div, .ss-wind-today__shelter > div, .ss-wind-today__best-head > div { flex: 1; min-width: 0; }
+.ss-wind-today__head img, .ss-wind-today__shelter img, .ss-wind-today__best-head img, .ss-wind-today__none img { flex: none; }
 
-.ss-wind-today__readout { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(180deg, #f3f9fe, #fffaf0); }
+.ss-wind-today__panel { padding: 14px 14px 10px; border-radius: 18px; background: #f0f7fd; }
+.ss-wind-today__readout { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ss-wind-today__words { min-width: 0; }
 .ss-wind-today__when, .ss-wind-today__detail, .ss-wind-today__direction { font-size: var(--text-secondary); font-weight: 600; }
 .ss-wind-today__direction::first-letter { text-transform: uppercase; }
@@ -12,47 +13,29 @@
 .ss-wind-today__speed strong { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ss-wind-today__speed span { font-size: var(--text-secondary); }
 
-.ss-wind-today__columns { display: grid; grid-template-columns: repeat(var(--ss-wind-today-cols), minmax(0, 1fr)); padding-top: 2px; border-radius: 14px 14px 0 0; background: linear-gradient(180deg, var(--ss-graph-sky-top), var(--ss-graph-sky-low)); }
-.ss-wind-today__column { position: relative; min-width: 0; padding: 26px 0 0; border-radius: 8px; }
-.ss-wind-today__column[data-chosen] { background: rgba(255, 255, 255, 0.75); box-shadow: inset 0 0 0 2px #0f172a; }
-/* Fade what's in the hour, not the hour itself, so the chosen hour's ring stays sharp. */
-.ss-wind-today__column[data-past] > *, .ss-wind-today__column[data-night] > * { opacity: 0.6; }
-.ss-wind-today__column[data-estimated] > * { opacity: 0.45; }
-.ss-wind-today__arrow { position: absolute; top: 6px; left: 50%; display: grid; width: min(16px, 100%); height: 16px; place-items: center; color: #0f172a; transform: translateX(-50%); }
-.ss-wind-today__arrow svg { max-width: 100%; }
-.ss-wind-today__plot { position: relative; height: 104px; border-bottom: 2px solid #cbd5e1; }
-.ss-wind-today__bar, .ss-wind-today__gust { position: absolute; right: 2px; bottom: 0; left: 2px; border-radius: 6px 6px 0 0; }
-.ss-wind-today__bar { box-shadow: inset 0 3px 3px rgba(255, 255, 255, 0.35); }
-.ss-wind-today__gust { border: 1.5px dashed #64748b; border-bottom: 0; background: rgba(255, 255, 255, 0.7); }
-.ss-wind-today__open { position: absolute; right: 0; left: 0; z-index: 1; border-top: 2px dashed var(--ss-graph-open); filter: drop-shadow(0 0 1px #fff); }
+/* The slider's thumb is 28px wide, so its hours run from 14px in to 14px from the end. */
+.ss-wind-today__ticks { position: relative; height: 18px; margin: -6px 14px 0; font-size: var(--text-caption); font-weight: 600; line-height: 18px; white-space: nowrap; }
+.ss-wind-today__ticks span { position: absolute; left: calc(var(--ss-wind-today-at) * 100%); transform: translateX(-50%); }
 
-.ss-wind-today__ticks { position: relative; height: 18px; margin-top: 4px; font-size: var(--text-caption); font-weight: 600; line-height: 18px; white-space: nowrap; container-type: inline-size; }
-.ss-wind-today__ticks span { position: absolute; transform: translateX(-50%); }
-/* Centred on its hour, but never past the chart's edge: the first and last labels shift inwards. */
-@supports (width: 1cqw) {
-    .ss-wind-today__ticks span { transform: translateX(clamp(calc(var(--ss-wind-today-at) * -100cqw), -50%, calc((1 - var(--ss-wind-today-at)) * 100cqw - 100%))); }
-}
+.ss-wind-today__parts { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ss-wind-today__parts li { display: flex; flex-direction: column; min-width: 0; padding: 10px 4px; border-radius: 14px; background: #f0f7fd; font-size: var(--text-caption); font-weight: 600; text-align: center; }
+.ss-wind-today__parts span { white-space: nowrap; }
+.ss-wind-today__parts strong { color: #0f172a; font-size: var(--text-body); font-weight: 800; }
 
 .ss-wind-today__note { color: #475569; font-size: var(--text-caption); font-weight: 600; }
 .ss-wind-today__stamp { display: inline-block; padding: 0 7px; border: 1.5px dashed #b45309; border-radius: 999px; background: #fffbeb; color: #78350f; font-weight: 700; }
 .ss-wind-today__block { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--color-warm-rule); }
 
-.ss-wind-today__best { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, #fef3c7, #fffbeb); }
-.ss-wind-today__best p { font-size: var(--text-secondary); font-weight: 600; }
-.ss-wind-today__best img { flex: none; }
-.ss-wind-today__best strong { display: block; color: #0f172a; font-size: var(--text-title); font-weight: 800; line-height: 1.3; }
-.ss-wind-today__pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ss-wind-today__pills button { min-width: 44px; min-height: 44px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: var(--radius-pill); background: #fff; color: #0f172a; font-size: var(--text-body); white-space: nowrap; }
-.ss-wind-today__pills button[data-best] { border-color: #fcd34d; background: #fef3c7; }
-.ss-wind-today__pills button[aria-pressed='true'] { border-color: #0f172a; }
-.ss-wind-today__pills button:focus-visible { outline: 2px solid #075985; outline-offset: 2px; }
-.ss-wind-today__pills span { color: #475569; font-size: var(--text-caption); font-weight: 600; }
+.ss-wind-today__best { padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #fef3c7, #fffbeb); }
+.ss-wind-today__best-head p { font-size: var(--text-secondary); font-weight: 600; }
+.ss-wind-today__best-head strong { display: block; color: #0f172a; font-size: 26px; font-weight: 800; line-height: 1.2; }
+.ss-wind-today__best dl { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; margin: 12px 0 0; }
+.ss-wind-today__best dl > div { min-width: 0; padding: 8px 6px; border-radius: 12px; background: rgba(255, 255, 255, 0.8); text-align: center; }
+.ss-wind-today__best dt { font-size: var(--text-caption); font-weight: 600; }
+.ss-wind-today__best dd { margin: 0; color: #0f172a; font-size: var(--text-body); font-weight: 800; }
+.ss-wind-today__none { padding: 12px 14px; border-radius: 18px; background: #fbf6ec; font-weight: 600; }
+.ss-wind-today__also strong { color: #0f172a; font-weight: 800; }
 
-.ss-wind-today__shelter[data-illustrative] { opacity: 0.88; }
-.ss-wind-today__compare { display: grid; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 18px; background: #fbf6ec; }
-.ss-wind-today__compare dt { font-size: var(--text-caption); font-weight: 700; }
-.ss-wind-today__compare dd { display: flex; align-items: center; gap: 10px; margin: 0; color: #0f172a; font-size: var(--text-body); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ss-wind-today__compare dd i { flex: 1; height: 14px; border-radius: 8px; background: #fff; }
-.ss-wind-today__compare dd b { display: block; height: 100%; border-radius: 8px; box-shadow: inset 0 3px 3px rgba(255, 255, 255, 0.35); }
-.ss-wind-today__compare dd span { min-width: 64px; text-align: right; }
+.ss-wind-today__shelter { padding: 14px; border-radius: 18px; background: #f0f7fd; }
+.ss-wind-today__block[data-illustrative] { opacity: 0.88; }
 .ss-wind-today__tunnel { padding: 8px 12px; border-radius: 12px; background: #fff1e6; color: #7c2d12; font-size: var(--text-secondary); font-weight: 700; }

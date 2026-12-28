@@ -32,10 +32,9 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
       const windHour = wind.getByRole('slider', { name: 'Wind hour', exact: true });
       const timeOfDay = card.getByRole('slider', { name: 'Time of day', exact: true });
       const when = wind.locator('[data-wind-when]');
-      // One bar per hour of the day, gusts above the bars, and an arrow for where the wind goes.
-      await expect(wind.locator('[data-wind-gust]').first()).toBeVisible();
-      await expect(wind.locator('[data-wind-arrow]').first()).toBeVisible();
-      expect(await wind.locator('[data-wind-col]').count()).toBeGreaterThan(10);
+      // The wind now, in words, and what is left of the day in tiles.
+      await expect(wind.locator('[data-wind-readout]')).toContainText(/from the/);
+      await expect(wind.locator('[data-wind-parts] li')).toHaveCount(3);
       await expect(when).toHaveText('Now · 11am');
       await expect(windHour).toHaveValue('11');
       await expect(windHour).toHaveAttribute('aria-valuetext', /^Now · 11am: \d+ km\/h here/);
@@ -51,12 +50,9 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
       await timeOfDay.fill('15');
       await expect(windHour).toHaveValue('15');
       await expect(when).toHaveText('3pm');
-      // The Now pill brings both back.
-      const nowPill = wind.getByRole('button', { name: /^Now/ });
-      await nowPill.click();
+      await card.getByRole('button', { name: 'Back to now', exact: true }).click();
       await expect(windHour).toHaveValue('11');
       await expect(timeOfDay).toHaveValue('11');
-      await expect(nowPill).toHaveAttribute('aria-pressed', 'true');
 
       const fit = await wind.evaluate((element) => {
         const small = [];
@@ -66,8 +62,8 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
           const size = parseFloat(getComputedStyle(node.parentElement).fontSize);
           if (size < 12) small.push(node.textContent.trim());
         }
-        // An edge label may run a little past the chart, but never off the screen.
-        const outside = [...element.querySelectorAll('[data-wind-arrow], [data-wind-ticks] > span')]
+        // An edge label may run a little past the slider, but never off the screen.
+        const outside = [...element.querySelectorAll('[data-wind-parts] li, [data-wind-ticks] > span')]
           .filter(child => { const rect = child.getBoundingClientRect(); return rect.left < 0 || rect.right > window.innerWidth; })
           .map(child => child.textContent.trim() || child.getAttribute('class') || child.tagName);
         const smallTargets = [...element.querySelectorAll('button, input')]
@@ -76,7 +72,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
         return { small, outside, smallTargets };
       });
       expect(fit.small, 'Wind section text must be at least 12px').toEqual([]);
-      expect(fit.outside, 'Arrows and hour labels stay on screen').toEqual([]);
+      expect(fit.outside, 'Tiles and hour labels stay on screen').toEqual([]);
       expect(fit.smallTargets, 'Touch targets at least 44px tall').toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(errors, 'Unhandled browser errors').toEqual([]);
