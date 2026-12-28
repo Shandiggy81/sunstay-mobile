@@ -28,7 +28,7 @@ test('sign-ups are off unless switched on and configured with a public key', () 
     assert.equal(joinEndpoint({}), null);
     assert.equal(joinEndpoint({ ...env, VITE_JOIN_SIGNUPS: '0' }), null);
     assert.equal(joinEndpoint({ ...env, VITE_SUPABASE_ANON_KEY: 'sb_secret_x' }), null);
-    assert.equal(joinEndpoint(env).url, 'https://x.supabase.co/rest/v1/early_access_signups');
+    assert.equal(joinEndpoint(env).url, 'https://x.supabase.co/functions/v1/join-early-access');
 });
 
 test('reports saved only when the save worked', async () => {
@@ -36,9 +36,8 @@ test('reports saved only when the save worked', async () => {
     const calls = [];
     const fetcher = status => async (url, options) => { calls.push(JSON.parse(options.body)); return { ok: status < 300, status }; };
     assert.equal(await sendSignup(signup, null, fetcher(201)), false);
-    assert.equal(await sendSignup({ ...signup, trap: 'spam' }, joinEndpoint(env), fetcher(201)), true);
     assert.equal(calls.length, 0);
     assert.equal(await sendSignup(signup, joinEndpoint(env), fetcher(201)), true);
-    assert.deepEqual(calls[0], { email: 'a@b.co', kind: 'guest', venue_name: null, suburb: null, consent: true });
-    await assert.rejects(sendSignup(signup, joinEndpoint(env), fetcher(500)));
+    assert.deepEqual(calls[0], { email: 'a@b.co', kind: 'guest', venue_name: null, suburb: null, consent: true, website: '' });
+    await assert.rejects(sendSignup(signup, joinEndpoint(env), fetcher(429)), { status: 429 });
 });

@@ -11,3 +11,6 @@ verify_jwt = true
 
 [functions.weather]
 verify_jwt = true
+
+[functions.join-early-access]
+verify_jwt = true

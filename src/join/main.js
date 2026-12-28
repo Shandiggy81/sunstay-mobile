@@ -50,8 +50,10 @@ form.addEventListener('submit', async event => {
     button.textContent = 'Joining…';
     try {
         showDone(await sendSignup(signup, endpoint));
-    } catch {
-        formError.textContent = "That didn't go through, so you're not on the list yet. Please try again.";
+    } catch (error) {
+        formError.textContent = error?.status === 429
+            ? "We're getting a lot of sign-ups, so you're not on the list yet. Please try again later."
+            : "That didn't go through, so you're not on the list yet. Please try again.";
         button.disabled = false;
         button.textContent = 'Join the list';
     }
