@@ -8,7 +8,8 @@ function preconnect() {
     return {
         name: 'sunstay-preconnect',
         configResolved(config) { env = config.env },
-        transformIndexHtml: () => preconnectTags(env),
+        // The /join page has no map or venues, so it needs neither connection.
+        transformIndexHtml: (html, { path }) => (path === '/join.html' ? [] : preconnectTags(env)),
     }
 }
 
@@ -28,6 +29,7 @@ export default defineConfig({
     },
     build: {
         rollupOptions: {
+            input: { index: 'index.html', join: 'join.html' }, // join.html is served at /join
             output: {
                 manualChunks(id) {
                     if (id.includes('node_modules/react-dom/') || id.includes('node_modules/react/')) return 'vendor';

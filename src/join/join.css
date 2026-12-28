@@ -1,0 +1,88 @@
+/* The /join page. Uses the app's colours (src/index.css @theme) without loading its stylesheet. */
+:root {
+  --ink: #0f172a;
+  --muted: #475569;
+  --accent: #f59e0b;
+  --gold: #fbbf24;
+  --gold-text: #92400e;
+  --error: #b91c1c;
+  --rule: #94a3b8;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: linear-gradient(160deg, #fcf9f2 0%, #fef3c7 60%, #fde68a 100%);
+  color: var(--ink);
+  font: 400 16px/1.5 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, p, ul, fieldset { margin: 0; padding: 0; }
+
+.join {
+  display: grid;
+  gap: 24px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(20px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
+}
+
+.join-logo { display: block; width: 104px; height: auto; border-radius: 20px; }
+.join h1 { margin-top: 20px; font-size: clamp(32px, 9.5vw, 48px); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
+.join h1 em { color: #b45309; font-style: normal; }
+.join-lead { margin-top: 12px; color: #334155; font-size: 17px; }
+
+.join-moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; list-style: none; }
+.join-moods li { font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; }
+.join-moods img { display: block; width: 64px; height: 64px; margin: 0 auto 6px; }
+
+.join-card { padding: 24px 20px; border-radius: 28px; background: #fff; box-shadow: 0 8px 24px rgb(15 23 42 / 0.16); }
+.join-card h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.join-card form { display: grid; gap: 18px; margin-top: 16px; }
+
+.join-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; border: 0; }
+.join-kind legend, .join-field > label:not(.join-consent) { display: block; margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
+.join-optional { color: var(--muted); font-weight: 400; }
+.join-kind label { position: relative; }
+.join-kind input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.join-kind span { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--rule); border-radius: 12px; font-weight: 600; }
+.join-kind input:checked + span { border-color: var(--gold-text); background: #fef3c7; box-shadow: inset 0 0 0 1px var(--gold-text); }
+
+.join-field input:not([type='checkbox']) { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+.join-field input[aria-invalid='true'] { border-color: var(--error); }
+.join-consent { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; font-size: 14px; cursor: pointer; }
+.join-consent input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--gold-text); }
+.join-error { color: var(--error); font-size: 14px; font-weight: 600; }
+.join-field .join-error { margin-top: 6px; }
+#form-error:empty { display: none; }
+.join-trap { position: absolute; left: -9999px; }
+
+.join-submit { min-height: 52px; border: 0; border-radius: 999px; background: var(--gold); color: var(--ink); font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+.join-submit:disabled { cursor: progress; }
+
+.join :is(input, button, a):focus-visible, .join-kind input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+#join-done { padding: 16px 0; text-align: center; }
+#join-done h2 { margin-top: 8px; outline: none; }
+#join-done p { margin-top: 8px; color: var(--muted); }
+
+.join-foot { color: #334155; font-size: 14px; }
+.join-foot h2 { font-size: 14px; font-weight: 800; }
+.join-foot a { color: inherit; font-weight: 600; }
+
+@media (hover: hover) { .join-submit:hover:not(:disabled) { background: var(--accent); } }
+
+@media (min-width: 900px) {
+  .join { grid-template-columns: 1fr 440px; gap: 32px 64px; align-content: center; align-items: center; max-width: 1080px; min-height: 100dvh; }
+  .join-logo { width: 136px; }
+  .join h1 { font-size: 56px; }
+  .join-lead { max-width: 30em; font-size: 19px; }
+  .join-moods { max-width: 460px; }
+  .join-moods img { width: 80px; height: 80px; }
+  .join-card { padding: 32px; }
+  .join-foot { grid-column: 1 / -1; max-width: 60em; }
+}
