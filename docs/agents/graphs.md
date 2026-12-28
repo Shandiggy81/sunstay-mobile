@@ -6,7 +6,7 @@ Every sun and wind graph uses the same parts, so a change in one place shows eve
 | --- | --- | --- |
 | Sun hill (full, `bare`, `mini`) | `src/components/SunWindowsGraph.jsx`, drawn from `src/utils/sunWindowsGraph.js` | List rows, venue cards, stays and rooms, booking demo, partner preview |
 | Inputs for a day | `src/utils/dayGraph.js` | `dayModelSun` (the card's day model), `forecastSpans` (cloud and rain), `windRibbon` (list rows) |
-| Wind chart, legend, wind scale, compass | `src/components/WindToday.jsx`, `src/components/graphs/GraphParts.jsx` | Venue cards, partner preview, the wind map's key |
+| Legend, compass | `src/components/graphs/GraphParts.jsx` | The sun hill, `src/components/WindToday.jsx` |
 | Colours | `src/components/graphs/graphs.css` (`--ss-graph-*`), `src/utils/weatherScales.js` (wind and rain) | All of them |
 
 What the sun hill says:
@@ -16,7 +16,9 @@ What the sun hill says:
 - **Rooflines**: daylight with no direct sun, because buildings block it. The shapes are a picture, not the real skyline.
 - **Dusk blue**: before sunrise and after sunset.
 
-Wind bars use the wind map's five bands. Dashed caps are gusts and the dashed line is the regional wind in the open.
+The card's wind section (`WindToday.jsx`) has no chart, at the owner's request: one reading with its hour slider, the day
+in three parts, the best time to sit outside, and how sheltered the spot is in words (`shelterLine`). Sun moments give one
+short answer each (`sunMomentAnswer`). Don't bring back the bars. The list row's wind ribbon uses the wind map's five bands.
 Speeds at a venue are estimates from that forecast, so keep the "Estimate" stamp beside them.
 
 Don't draw a new strip or gradient for sun or wind. Add a prop or a variant to these parts instead.

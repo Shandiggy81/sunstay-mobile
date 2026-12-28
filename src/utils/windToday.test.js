@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { outsideToday, rowsForLocalDay, shadeByHour, venueDayWind } from './outsideToday.js';
 import { deriveSunForecast, formatHour } from './sunForecastState.js';
 import { goodTimes, windTodayChart, windTodayInputs, windTodayLine } from './windToday.js';
-import { windBand } from './venueConditionChips.js';
+import { windBand, windWord } from './venueConditionChips.js';
 import { generateHourlyForecast, measuredWindOptions } from '../data/windIntelligence.js';
 
 // Melbourne daylight-saving time (UTC+11).
@@ -51,15 +51,6 @@ describe('windTodayChart', () => {
         }
     });
 
-    it('scales the bars to the day’s strongest gust or open wind, with a 45 km/h floor', () => {
-        const gale = dayFor({ hourly: hourlyBlock({ wind: () => 70, gusts: () => 120 }) });
-        const chart = windTodayChart(gale.model, { rows: gale.rows });
-        assert.equal(Math.max(...chart.columns.map(c => Math.max(c.gustLevel, c.openLevel))), 1);
-        for (const column of chart.columns) assert.equal(column.level, round3(column.kmh / chart.scaleKmh), column.label);
-        const calm = dayFor({ hourly: hourlyBlock({ wind: () => 5 }) });
-        assert.equal(windTodayChart(calm.model, { rows: calm.rows }).scaleKmh, 45);
-    });
-
     it('takes now’s column from the live reading', () => {
         const { model, rows } = dayFor();
         const chart = windTodayChart(model, { rows, now: { kmh: 7, gustKmh: 19, direction: 180, feelsLike: 17 } });
@@ -76,7 +67,7 @@ describe('windTodayChart', () => {
         const late = chart.columns.filter(c => c.hour >= 15);
         assert.ok(late.length > 0);
         for (const column of late) {
-            assert.deepEqual([column.kmh, column.level, column.gustLevel, column.towards], [null, 0, 0, null], column.label);
+            assert.deepEqual([column.kmh, column.towards], [null, null], column.label);
         }
         assert.equal(chart.readout.sentence, '4pm: no wind forecast for this hour.');
     });
@@ -85,7 +76,6 @@ describe('windTodayChart', () => {
         const { model, rows } = dayFor({ hourly: hourlyBlock({ gusts: null }) });
         const chart = windTodayChart(model, { rows });
         assert.ok(chart.columns.every(c => c.gustKmh === null));
-        assert.deepEqual(chart.legend.map(entry => entry.key), ['open']);
         assert.doesNotMatch(chart.readout.detail, /Gusts/);
         assert.doesNotMatch(chart.readout.sentence, /gusts/);
     });
@@ -125,28 +115,34 @@ describe('windTodayChart', () => {
         assert.doesNotMatch(chart.readout.detail, /Estimate/);
     });
 
-    it('gives every bar its wind word’s band, and draws the open wind only when the spot changes it', () => {
+    it('gives every hour its wind word’s band', () => {
         const { model, rows } = dayFor();
-        const chart = windTodayChart(model, { rows });
-        for (const column of chart.columns) assert.equal(column.band, windBand(column.kmh), column.label);
-        // The regional forecast is 20 km/h all day; this bar's own shelter is what makes the bars shorter.
-        assert.ok(chart.columns.some(c => c.openKmh === 20 && c.kmh < c.openKmh));
-        assert.equal(chart.legend.at(-1).key, 'open');
-        for (const column of chart.columns) assert.equal(column.openLevel, round3((column.openKmh ?? 0) / chart.scaleKmh), column.label);
-        // A spot as open as the forecast has no second line to draw.
-        const open = windTodayChart(model, { rows: rows.map(row => ({ ...row, wind: null })) });
-        assert.ok(open.columns.every(c => c.openKmh === null && c.openLevel === 0));
-        assert.ok(!open.legend.some(entry => entry.key === 'open'));
+        for (const column of windTodayChart(model, { rows }).columns) assert.equal(column.band, windBand(column.kmh), column.label);
     });
 
-    it('labels every third hour over its column', () => {
+    it('sums up what is left of the morning, afternoon and evening by the windiest hour', () => {
+        const wind = hour => (hour < 11 ? 90 : hour < 12 ? 10 : hour === 14 ? 60 : hour < 17 ? 20 : 4);
+        const { model, rows } = dayFor({ hourly: hourlyBlock({ wind }) });
+        const { columns: hours, parts } = windTodayChart(model, { rows });
+        assert.deepEqual(parts.map(part => part.label), ['Morning', 'Afternoon', 'Evening']);
+        // The gale before 11am is over, so it isn't in this morning's figure.
+        assert.equal(parts[0].kmh, hours.find(c => c.hour === 11).kmh);
+        assert.equal(parts[1].kmh, hours.find(c => c.hour === 14).kmh);
+        for (const part of parts) assert.equal(part.word, windWord(part.kmh));
+        const evening = dayFor({ hour: 18 });
+        assert.deepEqual(windTodayChart(evening.model, { rows: evening.rows }).parts.map(part => part.key), ['evening']);
+        const gap = dayFor({ hourly: hourlyBlock({ wind: hour => (hour >= 12 && hour < 17 ? null : 10) }) });
+        assert.deepEqual(windTodayChart(gap.model, { rows: gap.rows }).parts.map(part => part.key), ['morning', 'evening']);
+    });
+
+    it('labels every third hour where the slider’s thumb sits for it', () => {
         const { model, rows } = dayFor();
         const chart = windTodayChart(model, { rows });
         assert.deepEqual(chart.ticks.map(t => [t.hour, t.label]),
             model.lanes.filter(lane => lane.hour % 3 === 0).map(lane => [lane.hour, lane.label]));
         for (const tick of chart.ticks) {
             const index = chart.columns.findIndex(column => column.hour === tick.hour);
-            assert.ok(Math.abs(tick.at - (index + 0.5) / chart.columns.length) < 0.001);
+            assert.ok(Math.abs(tick.at - index / (chart.columns.length - 1)) < 0.001);
         }
     });
 
@@ -159,7 +155,7 @@ describe('windTodayChart', () => {
 
 // A chart with only the fields the sentence and good times read: [hour, kmh, gust, feels-like].
 const NULL_FIELDS = Object.freeze({
-    level: null, gustLevel: null, from: null, towards: null, estimated: null, pattern: null, past: null, night: null, chosen: null, sun: null,
+    from: null, towards: null, estimated: null, pattern: null, past: null, night: null, chosen: null, sun: null,
 });
 const columns = list => ({
     columns: list.map(([hour, kmh = null, gust = null, feels = null]) => ({
@@ -211,52 +207,49 @@ describe('goodTimes', () => {
     it('picks the longest run of good hours', () => {
         const times = goodTimes(modelWith(slotsGoodAt([12, 13, 15, 16, 17])), ALL_DAY);
         assert.equal(times.best.range, '3pm – 6pm');
-        assert.deepEqual(times.pills.map(pill => pill.label), ['Now', '12pm', '1pm', '3pm', '4pm', '5pm']);
-        assert.deepEqual(times.pills.map(pill => pill.best), [false, false, false, true, true, true]);
+        assert.deepEqual(times.also, ['12pm – 2pm']);
         assert.equal(times.empty, null);
     });
 
     it('takes the earlier of two equal runs', () => {
-        assert.equal(goodTimes(modelWith(slotsGoodAt([12, 13, 15, 16])), ALL_DAY).best.range, '12pm – 2pm');
+        const times = goodTimes(modelWith(slotsGoodAt([12, 13, 15, 16])), ALL_DAY);
+        assert.equal(times.best.range, '12pm – 2pm');
+        assert.deepEqual(times.also, ['3pm – 5pm']);
     });
 
-    it('says so when no hour is good, and keeps the Now pill', () => {
+    it('says so when no hour is good', () => {
         const times = goodTimes(modelWith(slotsGoodAt([])), columns([[11, 4]]));
         assert.equal(times.best, null);
-        assert.deepEqual(times.pills, [{ hour: 11, label: 'Now', kmh: 4, best: false, pressed: true }]);
+        assert.deepEqual(times.also, []);
         assert.equal(times.empty, 'No more hours in today’s forecast are sunny and not too windy.');
     });
 
     it('runs from now when every hour is good', () => {
         const times = goodTimes(modelWith(slotsGoodAt([11, 12, 13, 14, 15, 16, 17])), ALL_DAY);
         assert.equal(times.best.range, 'Now – 6pm');
-        assert.ok(times.pills.every(pill => pill.best));
+        assert.deepEqual(times.also, []);
+        // A good hour now that isn't the best stretch is still offered as now.
+        assert.deepEqual(goodTimes(modelWith(slotsGoodAt([11, 13, 14])), ALL_DAY).also, ['Now – 12pm']);
     });
 
-    it('says why the best stretch is best', () => {
+    const factsOf = times => times.best.facts.map(fact => `${fact.label} ${fact.value}`);
+
+    it('gives the best stretch’s temperature, wind and gusts', () => {
         const model = modelWith(slotsGoodAt([14, 15, 16]));
-        assert.equal(goodTimes(model, columns([[14, 8, 20, 15], [15, 9, 29, 16], [16, 12, 25, 16]])).best.why,
-            'Sunny and light wind, gusts near 30 km/h. Feels like 15–16°C.');
-        assert.equal(goodTimes(model, columns([[14, 8, null, 15], [15, 9, null, 16], [16, 12, null, 16]])).best.why,
-            'Sunny and light wind. Feels like 15–16°C.');
+        assert.deepEqual(factsOf(goodTimes(model, columns([[14, 8, 20, 15], [15, 9, 29, 16], [16, 12, 25, 16]]))),
+            ['Feels like 15–16°C', 'Wind Light', 'Gusts near 30 km/h']);
+        assert.deepEqual(factsOf(goodTimes(model, columns([[14, 8, null, 15], [15, 9, null, 16], [16, 12, null, 16]]))),
+            ['Feels like 15–16°C', 'Wind Light']);
     });
 
-    it('words the gusts as the sentence does, and leaves small ones out', () => {
+    it('gives the gusts as the sentence does, and leaves small ones out', () => {
         const model = modelWith(slotsGoodAt([11, 12, 13]));
         const gusty = columns([[11, 8, 12, 15], [12, 9, 33, 16], [13, 10, 20, 16]]);
         assert.match(windTodayLine(model, gusty), /, with gusts near 35 km\/h\.$/);
-        assert.match(goodTimes(model, gusty).best.why, /, gusts near 35 km\/h\./);
+        assert.equal(factsOf(goodTimes(model, gusty)).at(-1), 'Gusts near 35 km/h');
         const still = modelWith(slotsGoodAt([14, 15]));
-        assert.equal(goodTimes(still, columns([[14, 2, 3, 15], [15, 3, 5, 15]])).best.why, 'Sunny and calm. Feels like 15°C.');
-        assert.equal(goodTimes(still, columns([[14, 8, 18, 15], [15, 9, 19, 16]])).best.why, 'Sunny and light wind. Feels like 15–16°C.');
-    });
-
-    it('presses the chosen hour, or Now', () => {
-        const slots = slotsGoodAt([12, 13, 15, 16, 17]);
-        const chosen = goodTimes(modelWith(slots, { isNow: false, selectedHour: 15 }), ALL_DAY);
-        assert.deepEqual(chosen.pills.filter(pill => pill.pressed).map(pill => pill.label), ['3pm']);
-        const now = goodTimes(modelWith(slots), ALL_DAY);
-        assert.deepEqual(now.pills.filter(pill => pill.pressed).map(pill => pill.label), ['Now']);
+        assert.deepEqual(factsOf(goodTimes(still, columns([[14, 2, 3, 15], [15, 3, 5, 15]]))), ['Feels like 15°C', 'Wind Calm']);
+        assert.deepEqual(factsOf(goodTimes(still, columns([[14, 8, 18, 15], [15, 9, 19, 16]]))), ['Feels like 15–16°C', 'Wind Light']);
     });
 
     it('has nothing to judge without wind', () => {
@@ -266,15 +259,15 @@ describe('goodTimes', () => {
     it('offers no good time after dark', () => {
         const { model, rows } = dayFor({ hour: 21 });
         const times = goodTimes(model, windTodayChart(model, { rows }));
-        assert.equal(times.pills.length, 1);
-        assert.equal(times.pills[0].label, 'Now');
+        assert.equal(times.best, null);
+        assert.deepEqual(times.also, []);
         assert.equal(times.empty, 'No more hours in today’s forecast are sunny and not too windy.');
     });
 
     it('looks past six hours for the best stretch', () => {
         const { model, rows } = dayFor({ hour: 8, hourly: hourlyBlock({ wind: () => 8 }) });
         const times = goodTimes(model, windTodayChart(model, { rows }));
-        assert.ok(times.pills.at(-1).hour >= 15, `last pill ${times.pills.at(-1).label}`);
+        assert.ok(times.best.end >= 16, times.best.range);
     });
 
     // An hour without a wind forecast (#338) is a gap in the day, not its end.
@@ -287,14 +280,13 @@ describe('goodTimes', () => {
     it('looks past an hour without a wind forecast, and does not run the best stretch across it', () => {
         const { times } = gappy(h => (h === 13 ? null : 10));
         assert.equal(times.best.range, '2pm – 8pm');
-        assert.deepEqual(times.pills.map(pill => pill.label), ['Now', '12pm', '2pm', '3pm', '4pm', '5pm', '6pm', '7pm']);
+        assert.deepEqual(times.also, ['Now – 1pm']);
     });
 
     it('still finds the good hours when now has no wind forecast', () => {
         const { times } = gappy(h => (h === 11 ? null : 10));
         assert.equal(times.best.range, '12pm – 8pm');
         assert.equal(times.empty, null);
-        assert.deepEqual(times.pills[0], { hour: 11, label: 'Now', kmh: null, best: false, pressed: true });
     });
 
     it('agrees with the sentence when the wind eases after a gap', () => {
@@ -311,7 +303,7 @@ describe('goodTimes', () => {
         const model = outsideToday({ forecast, windRows: rows, live: { windKmh: 8, feelsLike: 19, windFrom: 225 } });
         const times = goodTimes(model, windTodayChart(model, { rows, now: { kmh: 8, direction: 225, feelsLike: 19 } }));
         assert.equal(times.best, null);
-        assert.deepEqual(times.pills.map(pill => [pill.label, pill.kmh, pill.best]), [['Now', 8, false]]);
+        assert.deepEqual(times.also, []);
         assert.equal(times.empty, 'No wind forecast for later today.');
     });
 });
@@ -349,7 +341,7 @@ describe('extreme heat in visit advice', () => {
         const hot = modelWith(slotsGoodAt([11, 12, 13, 14, 15, 16, 17]), { extremeHeatHours: [11, 14] });
         const advice = goodTimes(hot, ALL_DAY);
         assert.equal(advice.best.range, '3pm – 6pm');
-        assert.deepEqual(advice.pills.map(pill => pill.hour), [12, 13, 15, 16, 17]);
+        assert.deepEqual(advice.also, ['12pm – 2pm']);
     });
 
     it('gives a heat explanation only when it rules out otherwise good trading hours', () => {
@@ -357,7 +349,7 @@ describe('extreme heat in visit advice', () => {
         const open = goodTimes(hot, ALL_DAY, { minuteNow: 11 * 60, windows: [{ start: 720, end: 1020 }] });
         assert.equal(open.best, null);
         assert.match(open.empty, /extreme heat/i);
-        assert.deepEqual(open.pills, []);
+        assert.deepEqual(open.also, []);
         const closed = goodTimes(hot, ALL_DAY, { minuteNow: 11 * 60, windows: [{ start: 1080, end: 1380 }] });
         assert.equal(closed.best, null);
         assert.doesNotMatch(closed.empty, /extreme heat/i);
