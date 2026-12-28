@@ -1,8 +1,8 @@
 // Saves a sign-up from the /join page. The browser has no access to the table:
 // this function checks the sign-up, limits how fast one client can send them, and
 // saves through join_early_access, which also holds the daily cap
-// (docs/proposals/early-access-signups.sql). It fails closed: until that SQL is
-// applied, or if the database is down, it answers 503 and nothing is saved.
+// (migration 20261228213000). It fails closed: if the database is down, it
+// answers 503 and nothing is saved.
 // Never log an email, a name or an IP address here.
 
 export const MAX_BODY_CHARS = 4096;
