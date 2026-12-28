@@ -36,6 +36,7 @@ describe('bestGlance', () => {
             { tone: 'sun', label: 'Best weather outside', value: '1pm – 4pm', note: '21°C · light wind' });
         assert.equal(bestGlance({ best: { range: '1pm – 4pm', brief: null }, why: null }, { hoursChecked: true }).label, 'Best time to visit');
         assert.equal(bestGlance({ best: null, why: 'heat' }).note, 'Extreme heat forecast');
+        assert.equal(bestGlance({ best: null, why: 'gusts' }).note, 'Strong gusts forecast');
         assert.equal(bestGlance({ best: null, why: 'none' }).value, 'None left today');
         assert.equal(bestGlance({ best: null, why: 'unknown' }), null, 'no wind forecast to judge by');
         assert.equal(bestGlance(null), null);

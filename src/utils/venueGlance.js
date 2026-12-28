@@ -48,7 +48,7 @@ export function bestGlance(times, { hoursChecked = false } = {}) {
     const label = hoursChecked ? 'Best time to visit' : 'Best weather outside';
     if (times.best) return { tone: 'sun', label, value: times.best.range, note: times.best.brief };
     if (times.why === 'unknown') return null;
-    return { tone: 'none', label, value: 'None left today', note: times.why === 'heat' ? 'Extreme heat forecast' : 'No calm, sunny hours to come' };
+    return { tone: 'none', label, value: 'None left today', note: times.why === 'heat' ? 'Extreme heat forecast' : times.why === 'gusts' ? 'Strong gusts forecast' : 'No calm, sunny hours to come' };
 }
 
 // What a venue can list, in the order guests ask about it. `kinds` are the

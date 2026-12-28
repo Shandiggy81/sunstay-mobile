@@ -317,7 +317,7 @@ describe('windTodayInputs', () => {
         const dayWind = dayWindFor(VENUE);
         const inputs = windTodayInputs({ dayWind, windNow: { kmh: 6 }, feelsLike: 18, venue: VENUE });
         assert.equal(inputs.rows, dayWind.rows);
-        assert.deepEqual(inputs.now, { kmh: 6, openKmh: dayWind.openAirKmh, gustKmh: dayWind.gustKmh, direction: dayWind.direction, feelsLike: 18 });
+        assert.deepEqual(inputs.now, { kmh: 6, openKmh: dayWind.openAirKmh, gustKmh: dayWind.gustKmh, direction: dayWind.direction, feelsLike: 18, warningLevel: dayWind.warning.level });
         assert.equal(inputs.shelter.openKmh, dayWind.openAirKmh);
         assert.equal(inputs.shelter.hereKmh, 6);
         assert.match(inputs.shelter.share, /open-air wind/);
@@ -353,5 +353,36 @@ describe('extreme heat in visit advice', () => {
         const closed = goodTimes(hot, ALL_DAY, { minuteNow: 11 * 60, windows: [{ start: 1080, end: 1380 }] });
         assert.equal(closed.best, null);
         assert.doesNotMatch(closed.empty, /extreme heat/i);
+    });
+});
+
+describe('gusts in visit advice', () => {
+    const gustsAt = (...hours) => ({ columns: ALL_DAY.columns.map(column => ({ ...column, tooGusty: hours.includes(column.hour) })) });
+
+    it('leaves out the hours that are too gusty and says so when none is left', () => {
+        const slots = slotsGoodAt([11, 12, 13, 14, 15, 16, 17]);
+        const split = goodTimes(modelWith(slots), gustsAt(11, 14));
+        assert.equal(split.best.range, '3pm – 6pm');
+        assert.deepEqual(split.also, ['12pm – 2pm']);
+        const none = goodTimes(modelWith(slots), gustsAt(11, 12, 13, 14, 15, 16, 17));
+        assert.deepEqual([none.best, none.why], [null, 'gusts']);
+        assert.match(none.empty, /^Too gusty/);
+        // Gusts outside trading hours aren't the reason there is no time to visit.
+        const shut = goodTimes(modelWith(slots), gustsAt(11, 12, 13, 14, 15, 16, 17), { minuteNow: 11 * 60, windows: [{ start: 1080, end: 1380 }] });
+        assert.equal(shut.why, 'none');
+    });
+
+    it('marks an hour the card warns about, or with gusts of 50 km/h here, at any venue', () => {
+        const { model, rows } = dayFor({ hourly: hourlyBlock({ wind: () => 10, gusts: () => 15 }) });
+        const markedWith = (change, now) => windTodayChart(model, { rows: rows.map(row => (row.hour === 14 ? { ...row, ...change } : row)), now })
+            .columns.filter(column => column.tooGusty).map(column => column.hour);
+        const gust = kmh => ({ windExposure: { effectiveGustMs: kmh / 3.6 } });
+        assert.deepEqual(markedWith({}), []);
+        assert.deepEqual(markedWith(gust(49)), []);
+        assert.deepEqual(markedWith(gust(50)), [14]);
+        assert.deepEqual(markedWith({ windWarning: { level: 'orange' } }), [14]);
+        // Now follows the warning the card is showing.
+        assert.deepEqual(markedWith({}, { kmh: 12, gustKmh: 35, warningLevel: 'orange' }), [model.nowHour]);
+        assert.deepEqual(markedWith({}, { kmh: 12, gustKmh: 35, warningLevel: 'yellow' }), []);
     });
 });

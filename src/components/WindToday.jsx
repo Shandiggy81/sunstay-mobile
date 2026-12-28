@@ -63,7 +63,7 @@ function GoodTimes({ times }) {
                 </div>
             ) : (
                 <div className="ss-wind-today__none">
-                    <ClayIcon name={times.why === 'heat' ? 'thermometer' : 'clock'} size={44} />
+                    <ClayIcon name={times.why === 'heat' ? 'thermometer' : times.why === 'gusts' ? 'windsock' : 'clock'} size={44} />
                     <p data-wind-times-empty>{times.empty}</p>
                 </div>
             )}

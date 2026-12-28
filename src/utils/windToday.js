@@ -22,9 +22,13 @@ import { getWindProfile } from '../data/windIntelligence.js';
 const GUSTS_WORTH_SAYING_KMH = 20;
 // The levels getWindWarning gives advice worth repeating for.
 const ADVICE_LEVELS = new Set(['orange', 'red']);
+// "Too gusty to sit outside comfortably" starts at 14 m/s (WIND_LEVELS). getWindWarning reads gusts only for
+// venues with their own wind profile, so good times hold every venue's gusts to it.
+const TOO_GUSTY_KMH = 50;
 const NO_WIND_NOW = 'Wind forecast unavailable here now.';
 const NO_GOOD_TIME = 'No more hours in today’s forecast are sunny and not too windy.';
 const EXTREME_HEAT = 'Too hot to suggest a time in the sun today. Extreme heat is forecast for the sunny, calmer hours.';
+const TOO_GUSTY = 'Too gusty to suggest a time in the sun today. Strong gusts are forecast for the sunny hours.';
 const NO_FORECAST_LATER = 'No wind forecast for later today.';
 
 const round3 = value => Math.round(value * 1000) / 1000;
@@ -37,12 +41,12 @@ const gustsNear = gust => (gust != null && gust >= GUSTS_WORTH_SAYING_KMH ? Math
  * The wind section's hours, the chosen hour read out, and the day in three parts.
  *
  * @param {ReturnType<typeof import('./outsideToday.js').outsideToday>} model the card's day model (lanes, now and the chosen hour)
- * @param {{ rows?: object[], now?: { kmh?: number|null, gustKmh?: number|null, direction?: number|null, feelsLike?: number|null }|null }} [options]
+ * @param {{ rows?: object[], now?: { kmh?: number|null, gustKmh?: number|null, direction?: number|null, feelsLike?: number|null, warningLevel?: string|null }|null }} [options]
  *   `rows` are the venue's wind rows for the day (venueDayWind().rows), for gusts, direction and feels-like;
  *   `now` is the live reading the card's tiles show, which replaces the current hour's figures when it has a speed;
  * @returns {null | {
  *   columns: Array<{ hour: number, label: string, kmh: number|null, band: number|null, gustKmh: number|null,
- *     from: string|null, towards: number|null, feelsLike: number|null, estimated: boolean, pattern: boolean,
+ *     from: string|null, towards: number|null, feelsLike: number|null, estimated: boolean, pattern: boolean, tooGusty: boolean, (never a good time to sit outside)
  *     past: boolean, night: boolean, chosen: boolean }>,
  *   ticks: Array<{ hour: number, label: string, at: number }>,
  *   readout: { hour: number, when: string, kmh: number|null, gustKmh: number|null, from: string|null, fromText: string|null,
@@ -78,12 +82,13 @@ export function windTodayChart(model, { rows = [], now = null } = {}) {
             estimated: live ? false : kmh != null && Boolean(lane.estimated),
             // From the usual daily pattern because the forecast stops short, rather than a shelter figure for another wind.
             pattern: !live && row?.source === 'estimate',
+            tooGusty: kmh != null && (ADVICE_LEVELS.has(live?.warningLevel ?? row?.windWarning?.level) || (gust != null && Math.round(gust) >= TOO_GUSTY_KMH)),
         };
     });
     if (!hours.some(hour => hour.kmh != null)) return null;
 
     // Tall enough for the strongest gust, so no bar or ghost is cut off.
-    const columns = hours.map(({ lane, direction, kmh, gustKmh, feelsLike, estimated, pattern }) => ({
+    const columns = hours.map(({ lane, direction, kmh, gustKmh, feelsLike, estimated, pattern, tooGusty }) => ({
         hour: lane.hour,
         timestamp: rowByHour.get(lane.hour)?.time?.getTime?.() ?? null,
         regionalKmh: toWindKmh(rowByHour.get(lane.hour)?.wind),
@@ -96,6 +101,7 @@ export function windTodayChart(model, { rows = [], now = null } = {}) {
         feelsLike,
         estimated,
         pattern,
+        tooGusty,
         past: lane.hour < model.nowHour,
         night: lane.sky === 'night',
         chosen: lane.hour === model.selectedHour,
@@ -211,7 +217,8 @@ export function windTodayLine(model, chart, warning = null) {
 
 /**
  * Good times to sit outside: the day model's slots from now to the end of the
- * day (full sun, a comfortable wind and no extreme heat), the longest run of
+ * day (full sun, a comfortable wind, no extreme heat, and no gusts the card
+ * warns about), the longest run of
  * them as the best stretch (the earlier one when two tie), and the other runs
  * as also good. When now is the only hour it can judge and
  * later daylight hours have no wind forecast, it names no best stretch and
@@ -223,7 +230,7 @@ export function windTodayLine(model, chart, warning = null) {
  *   best: null | { start: number, end: number, range: string, facts: Array<{ key: string, label: string, value: string }>, brief: string|null },
  *   also: string[], the other good stretches ("12pm – 2pm")
  *   empty: string|null,
- *   why: null | 'unknown' | 'heat' | 'none', why there is no best stretch
+ *   why: null | 'unknown' | 'heat' | 'gusts' | 'none', why there is no best stretch
  * }} null without a chart: with no wind at all there is nothing to judge by
  */
 export function goodTimes(model, chart, visitHours = null) {
@@ -233,11 +240,13 @@ export function goodTimes(model, chart, visitHours = null) {
     const slots = Array.isArray(model.slots) ? model.slots : [];
     const extremeHeat = new Set(model.extremeHeatHours);
     const sunnyAndLessWindy = slots.filter(slot => slot?.good && Number.isInteger(slot.hour));
-    const good = sunnyAndLessWindy.filter(slot => !extremeHeat.has(slot.hour));
+    const tooGusty = hour => Boolean(byHour.get(hour)?.tooGusty);
+    const good = sunnyAndLessWindy.filter(slot => !extremeHeat.has(slot.hour) && !tooGusty(slot.hour));
     const withinVisitHours = (start, end) => !visitHours || visitHours.windows.some(w =>
         end * 60 > w.start && start * 60 < w.end && end * 60 > visitHours.minuteNow);
     const heatBlocked = sunnyAndLessWindy.some(({ hour }) =>
         extremeHeat.has(hour) && withinVisitHours(hour, hour + 1));
+    const gustBlocked = sunnyAndLessWindy.some(({ hour }) => tooGusty(hour) && withinVisitHours(hour, hour + 1));
     // Nothing after now to compare with, while the day still has daylight hours
     // with no wind forecast: "best" and "none" would both speak for hours it can't see.
     const blind = !slots.some(slot => slot?.hour > nowHour)
@@ -285,9 +294,9 @@ export function goodTimes(model, chart, visitHours = null) {
         };
     }
 
-    const none = best ? null : blind ? 'unknown' : heatBlocked ? 'heat' : 'none';
+    const none = best ? null : blind ? 'unknown' : heatBlocked ? 'heat' : gustBlocked ? 'gusts' : 'none';
     const also = longest ? candidates.filter(run => run !== longest).map(rangeOf) : [];
-    return { best, also, why: none, empty: blind ? NO_FORECAST_LATER : !best && heatBlocked ? EXTREME_HEAT : !visitHours
+    return { best, also, why: none, empty: blind ? NO_FORECAST_LATER : !best && heatBlocked ? EXTREME_HEAT : !best && gustBlocked ? TOO_GUSTY : !visitHours
         ? (good.length ? null : NO_GOOD_TIME)
         : (visitHours.unknownClose ? 'Check the venue’s website for today’s holiday hours.'
             : 'No more sunny, comfortable times within today’s trading hours.') };
@@ -306,7 +315,7 @@ export function goodTimes(model, chart, visitHours = null) {
  * @param {object|null} [input.venue]
  * @returns {null | {
  *   rows: object[],
- *   now: { kmh: number|null, openKmh: number|null, gustKmh: number|null, direction: number|null, feelsLike: number|null },
+ *   now: { kmh: number|null, openKmh: number|null, gustKmh: number|null, direction: number|null, feelsLike: number|null, warningLevel: string|null },
  *   shelter: null | (ReturnType<typeof windFactorView> & { openKmh: number|null, hereKmh: number|null, tunnel: string|null }),
  *   warning: object|null,
  * }} null without the day's wind
@@ -321,7 +330,8 @@ export function windTodayInputs({ dayWind, windNow = null, feelsLike = null, ven
     }) : null;
     return {
         rows: Array.isArray(dayWind.rows) ? dayWind.rows : [],
-        now: { kmh: hereKmh, openKmh: finite(dayWind.openAirKmh), gustKmh: finite(dayWind.gustKmh), direction: finite(dayWind.direction), feelsLike: finite(feelsLike) },
+        now: { kmh: hereKmh, openKmh: finite(dayWind.openAirKmh), gustKmh: finite(dayWind.gustKmh), direction: finite(dayWind.direction), feelsLike: finite(feelsLike),
+            warningLevel: dayWind.warning?.level ?? null },
         shelter: factor ? {
             ...factor,
             openKmh: finite(dayWind.openAirKmh),

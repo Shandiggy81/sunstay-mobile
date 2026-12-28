@@ -537,6 +537,22 @@ test('Espy shows its outdoor weather before opening but starts visit advice at n
   expect(errors).toEqual([]);
 });
 
+test('strong gusts: the wind warning and the best time never disagree', async ({ page, baseURL }) => {
+  // Steady wind stays comfortable; only the gusts are strong, until 3pm.
+  const gusty = forecastWith(w => {
+    Object.assign(w.current, { wind_speed_10m: 21, wind_gusts_10m: 40 });
+    w.hourly.wind_speed_10m.fill(21);
+    w.hourly.wind_gusts_10m = w.hourly.time.map(stamp => (Number(stamp.slice(11, 13)) < 15 ? 40 : 24));
+  });
+  const { errors } = await boot(page, baseURL, melbourne(11), { horizon: Array(36).fill(0), forecast: gusty });
+  await page.goto('/?venue=dv-11');
+  const card = page.getByRole('article', { name: 'Good Heavens Rooftop', exact: true });
+  await expect(card.locator('[data-wind-today-line]')).toContainText('Sheltered or indoor tables are the better pick.');
+  await expect(card.locator('[data-wind-best] strong')).toHaveText(/^3pm – /);
+  await expect(card.locator('[data-glance="best"]')).toContainText('3pm – ');
+  expect(errors).toEqual([]);
+});
+
 function heatForecast(isHot) {
   return forecastWith(w => {
     Object.assign(w.current, { wind_speed_10m: 4, wind_gusts_10m: 6 });
