@@ -2,7 +2,7 @@
  * The early access form at /join: reading, checking and sending a sign-up.
  * Sending stays off until VITE_JOIN_SIGNUPS is '1'. Until then the page says
  * plainly that nothing was saved. The Edge Function join-early-access saves it
- * and holds the spam limits; the table is in docs/proposals/early-access-signups.sql.
+ * and holds the spam limits; the table is early_access_signups.
  */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TIMEOUT_MS = 15000;

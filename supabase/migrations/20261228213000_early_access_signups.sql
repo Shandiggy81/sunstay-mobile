@@ -1,8 +1,19 @@
--- Review only. Not applied. Kept out of supabase/migrations so a merge cannot push it.
--- The list behind the /join page. The browser never touches it: only the Edge Function
+-- ============================================================
+-- Migration: early access sign-ups from the /join page
+-- Created:   2026-12-28
+-- ============================================================
+
+-- The browser never touches this list: only the Edge Function
 -- supabase/functions/join-early-access can save a row, through join_early_access.
--- To go live: move this into a migration, apply it with the owner's approval, then set
--- VITE_JOIN_SIGNUPS=1 on Netlify and remove the noindex tag from join.html.
+-- Sign-ups are read in the Supabase dashboard.
+--
+-- Additive only: one new table and one new function; nothing existing changes.
+-- This project's default privileges grant new public tables and functions to
+-- anon and authenticated by name, so both are revoked here. RLS is on with no
+-- policies.
+--
+-- Merging this to main lets the Supabase GitHub integration apply it to
+-- production. Until it exists, the function answers 503 and saves nothing.
 begin;
 
 create table public.early_access_signups (
