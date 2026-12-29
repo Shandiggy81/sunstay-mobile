@@ -1,7 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapVenuePreview, dismissPreviewSwipe, isPreviewMapDrag } from './mapVenuePreview.js';
+import { mapVenuePreview, previewSun, dismissPreviewSwipe, isPreviewMapDrag } from './mapVenuePreview.js';
 import { venueConditionChips } from './venueConditionChips.js';
+import { venueSunForecast } from './venueSun.js';
+import { outsideToday, shadeByHour } from './outsideToday.js';
+import { sunCondition } from './sunCondition.js';
+import { outdoorSunDay } from './sunMoments.js';
 
 describe('mapVenuePreview', () => {
     it('prefers an imported photo and keeps a clean type/suburb subtitle', () => {
@@ -60,5 +64,40 @@ describe('preview dismissal gestures', () => {
         assert.equal(isPreviewMapDrag(start, { pointerId: 2, x: 140, y: 100 }), false);
         assert.equal(isPreviewMapDrag(null, start), false);
         assert.equal(isPreviewMapDrag(start, { pointerId: 1, x: NaN, y: 100 }), false);
+    });
+});
+
+describe('previewSun', () => {
+    // A clear Melbourne summer day: sunset 8:46pm, a low rise on the horizon ends the sun sooner.
+    const timeZone = 'Australia/Melbourne';
+    const date = '2026-12-29';
+    const now = new Date('2026-12-28T23:50:00Z'); // 10:50am
+    const venue = { lat: -37.8901, lng: 144.9842, timeZone };
+    const horizon = Array(36).fill(1.2);
+    const forecast = venueSunForecast({ venue, now, weather: {
+        hourly: { time: Array.from({ length: 24 }, (_, h) => `${date}T${String(h).padStart(2, '0')}:00`), cloud_cover: Array(24).fill(0),
+            precipitation_probability: Array(24).fill(0), precipitation: Array(24).fill(0), weather_code: Array(24).fill(0) },
+    } });
+    const chip = venueConditionChips({ venue, forecast }).find(c => c.key === 'sun');
+
+    it('gives the time the buildings end the sun, as the venue card does, not sunset', () => {
+        const windows = outdoorSunDay({ ...venue, horizon, date, timeZone }).windows;
+        const card = sunCondition(outsideToday({ forecast, shade: shadeByHour({ windows, curve: null, timeZone }), windRows: [], live: { sunKind: 'sun' } }), { windows, timeZone });
+        const sun = previewSun({ venue, forecast, horizon, now });
+        assert.match(chip.text, /until 8:46pm$/);
+        assert.match(sun.text, /^In the sun until 8:3\dpm$/);
+        assert.equal(sun.text, card.text);
+        assert.equal(sun.tone, 'sun');
+        assert.deepEqual(mapVenuePreview(venue, forecast, sun).sun, sun);
+    });
+
+    it('holds the time back while the buildings load, and follows the open sky without them', () => {
+        assert.equal(previewSun({ venue, forecast, loading: true, now }).text, 'In the sun');
+        assert.match(previewSun({ venue, forecast, now }).text, /^In the sun until 8:46pm$/);
+        assert.equal(previewSun({ venue, forecast: null, horizon, now }), null);
+    });
+
+    it('follows the time control', () => {
+        assert.equal(previewSun({ venue, forecast, horizon, now, selectedMinutes: 23 * 60 }).text, 'After dark');
     });
 });
