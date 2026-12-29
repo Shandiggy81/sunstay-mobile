@@ -702,7 +702,7 @@ export const demoVenues = [
         vibe: "Iconic Pub",
         typeCategory: "Bar",
         typeLabel: "Iconic Pub",
-        tags: ["Live Music", "Views", "Rooftop", "Beer Garden", "Wheelchair Accessible"],
+        tags: ["Live Music", "Views", "Rooftop", "Beer Garden", "Wheelchair Accessible", "Pet Friendly"],
         heating: "fireplace",
         opening_hours: "Sun–Thu 12pm–11pm; Fri–Sat 12pm–3am.",
         hoursVerifiedAt: "2026-10-14",
