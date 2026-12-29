@@ -70,6 +70,7 @@ import {
 } from '../../utils/mapMarkerLifecycle';
 import { clusterSourceFeatures, heatmapSourceData } from '../../utils/mapVenueSources';
 import { webglRecoveryView } from '../../utils/webglRecoveryView';
+import { initialFitTarget, initialFitOptions } from '../../utils/initialMapFit';
 import {
     mapRecoveryControl,
     noteContextLost,
@@ -642,6 +643,7 @@ const VenueMap = forwardRef(({
     weatherLayerCovered = false, // something hides the map, so moving wind can stop
     onWeatherLayerTime = null, // ({ layer, at: Date } | null) => void: the moment the layer shows, for the key
     onWeatherLayerStatus = null, // ('loading' | 'ready' | 'failed' | 'paused' | 'unavailable') => void, for the key
+    focusVenues       = null,   // Ask Sunny's "Show on map" picks while shown, or null: the first fit frames these
 }, ref) => {
     const mapContainer     = useRef(null);
     const map              = useRef(null);
@@ -1403,30 +1405,22 @@ const VenueMap = forwardRef(({
     }, [mapLoaded, safeVenues, filteredIdSet, comfortMapOn, weather, calculateSunstayScore, microById, clusterTodMinutes, scoreNow, sunMomentsById]);
 
     // ── fitBounds once ──────────────────────────────────────────────
+    // Sunny's picks (focusVenues) take this fit when they're showing at load:
+    // a "Show on map" tapped before the map existed or loaded is framed here,
+    // and this fit can't overtake it. Otherwise it is the usual first fit.
     useEffect(() => {
         if (!mapLoaded || !map.current || hasFlownToBounds.current) return;
-        if (safeVenues.length <= 2) return;
-
-        const [[minLng, minLat], [maxLng, maxLat]] = MAX_BOUNDS;
-        const melbourneVenues = safeVenues.filter((venue) => {
-            const lng = Number(venue.lng);
-            const lat = Number(venue.lat);
-            return lng >= minLng && lng <= maxLng && lat >= minLat && lat <= maxLat;
-        });
-
-        const bounds = getBoundsFromVenues(melbourneVenues) || getBoundsFromVenues(safeVenues);
+        const target = initialFitTarget({ venues: safeVenues, focusVenues, maxBounds: MAX_BOUNDS });
+        if (!target) return;
+        const bounds = getBoundsFromVenues(target.venues);
         if (!bounds) return;
         try {
-            map.current.fitBounds(bounds, {
-                padding:   { top: 100, bottom: 200, left: 50, right: 50 },
-                duration:  2000,
-                essential: false,
-            });
+            map.current.fitBounds(bounds, initialFitOptions(target.kind));
             hasFlownToBounds.current = true;
         } catch (e) {
             console.warn('[VenueMap] fitBounds failed:', e?.message);
         }
-    }, [mapLoaded, safeVenues]);
+    }, [mapLoaded, safeVenues, focusVenues]);
 
     // ── fitBounds when the filtered pin set changes (not on first load) ──
     useEffect(() => {

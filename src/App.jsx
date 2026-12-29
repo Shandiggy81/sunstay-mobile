@@ -17,6 +17,7 @@ import { homesEmptyState, includeNonStayResults } from './utils/propertyResults.
 import { FOOD_TYPE_FILTERS, isFoodTypeFilter, matchesFoodTypeFilters } from './utils/venueFoodType';
 import { venueTypeLabel } from './utils/venueTypeLabel';
 import { filterChoiceKey } from './utils/filterRefit';
+import { sunnyMapVenues } from './utils/sunnyMapVenues.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from './utils/balconySunEngine';
 import { outsideToday, shadeByHour, venueDayWind } from './utils/outsideToday.js';
 import { dayModelSun, windRibbon } from './utils/dayGraph.js';
@@ -980,10 +981,27 @@ const AppContent = () => {
     const [areaBounds, setAreaBounds] = useState(null);
     useEffect(() => { setAreaBounds(null); }, [activeFilters, settledSearchQuery]);
     const handleShowAllAreas = useCallback(() => setAreaBounds(null), []);
-    const listVenues = useMemo(
-        () => (areaBounds ? filteredVenues.filter((venue) => venueInBounds(venue, areaBounds)) : filteredVenues),
-        [filteredVenues, areaBounds]
+    // The map refits to the results only when this changes (see utils/filterRefit).
+    // A looked-up place counts as a new search, so the map flies to it.
+    const mapFilterKey = useMemo(
+        () => filterChoiceKey(activeFilters, placeForQuery ? `${settledSearchQuery}@${placeForQuery.lat},${placeForQuery.lng}` : settledSearchQuery),
+        [activeFilters, settledSearchQuery, placeForQuery]
     );
+    // Ask Sunny's "Show on map": while set, the map and the sheet show exactly
+    // these venue ids, in Sunny's order, whatever the filters, search and area
+    // (none of which change). A new filter or search, Clear all, or opening
+    // Sunny again brings the usual results back. The picks lapse in the same
+    // render as that change (not an effect later), so the map's first fit can
+    // never frame stale picks; the effects further down then drop the state.
+    const [sunnyMap, setSunnyMap] = useState(null); // { ids, filterKey } | null
+    const sunnyMapIds = sunnyMap && !isChatOpen && sunnyMap.filterKey === mapFilterKey ? sunnyMap.ids : null;
+    const listVenues = useMemo(() => {
+        if (sunnyMapIds) {
+            const byId = new Map(stayRooms.rows.map((venue) => [String(venue.id), venue]));
+            return sunnyMapIds.map((id) => byId.get(String(id))).filter(Boolean);
+        }
+        return areaBounds ? filteredVenues.filter((venue) => venueInBounds(venue, areaBounds)) : filteredVenues;
+    }, [sunnyMapIds, stayRooms.rows, filteredVenues, areaBounds]);
     const areaEmpty = !!areaBounds && listVenues.length === 0 && filteredVenues.length > 0;
 
     // Filter first, then rank by the same score each card's badge shows:
@@ -1129,14 +1147,13 @@ const AppContent = () => {
         <EmptyVenueState {...emptyCopy} announce onClearFilters={() => handleClearFilters()} />
     ) : null;
     const stableFilteredIds = filteredVenueIds;
-    // The map refits to the results only when this changes (see utils/filterRefit).
-    // A looked-up place counts as a new search, so the map flies to it.
-    const mapFilterKey = useMemo(
-        () => filterChoiceKey(activeFilters, placeForQuery ? `${settledSearchQuery}@${placeForQuery.lat},${placeForQuery.lng}` : settledSearchQuery),
-        [activeFilters, settledSearchQuery, placeForQuery]
-    );
 
     useEffect(() => { setPreviewVenue(null); }, [mapFilterKey]);
+
+    // Sunny's map picks (sunnyMap, above) have already lapsed by these renders;
+    // drop them so a filter toggled off again, or a closed chat, can't revive them.
+    useEffect(() => { setSunnyMap(null); }, [mapFilterKey]);
+    useEffect(() => { if (isChatOpen) setSunnyMap(null); }, [isChatOpen]);
 
     const handlePinSelect = useCallback((venue) => {
         if (!venue) return;
@@ -1267,6 +1284,7 @@ const AppContent = () => {
         setActiveFilters([]);
         setSearchQuery('');
         setAreaBounds(null);
+        setSunnyMap(null);
     }, [homeCondition]);
 
     const handleExperienceSelect = (id) => {
@@ -1316,15 +1334,19 @@ const AppContent = () => {
         setTimeout(() => setIsChatOpen(false), 1500);
     }, [handleVenueSelect, venues]);
 
-    // Chat "Show on map": keep the filters, close the chat and frame the
-    // current results on the map.
-    const handleShowOnMap = useCallback(() => {
+    // Chat "Show on map": close the chat, pin only the places from that Sunny
+    // recommendation that match a live venue and can be mapped, and frame them.
+    // Filters and search stay as they are but don't hide or add pins here.
+    const handleShowOnMap = useCallback((recommended) => {
+        const picks = sunnyMapVenues(recommended, venues);
+        if (picks.length === 0) return;
         setSelectedVenue(null);
         setVenueCardLowered(false);
         setMobileSheetState('peek');
         setIsChatOpen(false);
-        mapRef.current?.fitVenues?.(filteredVenues);
-    }, [filteredVenues]);
+        setSunnyMap({ ids: picks.map(venue => venue.id), filterKey: mapFilterKey });
+        mapRef.current?.fitVenues?.(picks);
+    }, [venues, mapFilterKey]);
 
     const handleSunnySetFilters = useCallback((tags) => {
         setActiveFilters(Array.isArray(tags) ? tags : []);
@@ -1637,6 +1659,7 @@ const AppContent = () => {
                                         highlightedVenueId={highlightedVenueId}
                                         onVenueHover={handleVenueHover}
                                         filteredVenueIds={stableFilteredIds}
+                                        focusVenues={sunnyMapIds ? listVenues : null}
                                         activeSunMoment={wantedSunMoments[0] ?? null}
                                         sunMomentsById={sunMomentsById}
                                         filterKey={mapFilterKey}

@@ -15,6 +15,39 @@ describe('interpretVenueResponse', () => {
         assert.equal(result.error, null);
     });
 
+    it('marks a missing coordinate, alone or together, without changing the normalized values', async () => {
+        const { sunnyMapVenues } = await import('../utils/sunnyMapVenues.js');
+        const { rows } = interpretVenueResponse({
+            data: [
+                { id: 'no-lat', lat: null, lng: 144.9 },
+                { id: 'no-lng', lat: -37.8, lng: null },
+                { id: 'neither', lat: null, lng: null },
+                { id: 'blank', lat: ' ', lng: '' },
+                { id: 'absent' },
+                { id: 'zero-lng', lat: -37.8, lng: 0 },
+                { id: 'zero-text', lat: '0', lng: '144.9' },
+                { id: 'ok', lat: '-37.8', lng: '144.9' },
+            ],
+            error: null,
+        });
+        // Values stay as before (Number(), so a missing one is 0 or NaN): the list,
+        // Sunny's picks and Clear all see the same rows they always did.
+        const coords = Object.fromEntries(rows.map((r) => [r.id, [r.lat, r.lng]]));
+        assert.deepEqual(coords['no-lat'], [0, 144.9]);
+        assert.deepEqual(coords['no-lng'], [-37.8, 0]);
+        assert.deepEqual(coords.neither, [0, 0]);
+        assert.deepEqual(coords.blank, [0, 0]);
+        assert.deepEqual(coords.absent, [NaN, NaN]);
+        assert.deepEqual(coords['zero-lng'], [-37.8, 0]);
+        assert.deepEqual(coords['zero-text'], [0, 144.9]);
+        // Only rows whose raw lat or lng was missing are marked; real zeros are not.
+        const marked = rows.filter((r) => r.missingCoordinates === true).map((r) => r.id);
+        assert.deepEqual(marked, ['no-lat', 'no-lng', 'neither', 'blank', 'absent']);
+        assert.equal('missingCoordinates' in rows.find((r) => r.id === 'ok'), false);
+        // So Sunny's "Show on map" offers only places with real coordinates, zeros included.
+        assert.deepEqual(sunnyMapVenues(rows, rows).map((r) => r.id), ['zero-lng', 'zero-text', 'ok']);
+    });
+
     it('keeps the existing fallback when Supabase errors or returns no rows', () => {
         const failed = interpretVenueResponse({ data: null, error: { message: 'timeout' } });
         assert.equal(failed.ok, false);
