@@ -85,7 +85,7 @@ import FeatureMedallion from './components/common/FeatureMedallion.jsx';
 import VenueIcon from './components/common/VenueIcon';
 import { SEARCH_DEBOUNCE_MS } from './utils/debounce';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
-import { columnRowLocation } from './utils/columnRowLocation';
+import { columnRowScroll } from './utils/columnRowScroll';
 import { Virtuoso } from 'react-virtuoso';
 import sunBadgeImg from './assets/sun-badge.jpg';
 import fireIconImg from './assets/fire-icon.jpg';
@@ -1412,7 +1412,16 @@ const AppContent = () => {
         if (pairedVenueId == null || searchQuery !== settledSearchQuery) return undefined;
         const index = renderedVenuesRef.current.findIndex((v) => v.id === pairedVenueId);
         if (index < 0) return undefined;
-        sidebarVirtuosoRef.current?.scrollIntoView?.({ index, behavior: sidebarMotion, calculateViewLocation: columnRowLocation(sidebar?.clientHeight) });
+        const row = sidebar?.querySelector(`#${CSS.escape(`venue-list-${pairedVenueId}`)}`);
+        if (row) {
+            const { top: rowTop, bottom: rowBottom } = row.getBoundingClientRect();
+            const columnTop = sidebar.getBoundingClientRect().top;
+            const move = columnRowScroll({ rowTop, rowBottom, columnTop, columnBottom: columnTop + sidebar.clientHeight, behavior: sidebarMotion });
+            if (move) sidebar.scrollBy(move);
+        } else {
+            // Too far down the list to be on the page yet.
+            sidebarVirtuosoRef.current?.scrollToIndex?.({ index, align: 'start', behavior: 'instant' });
+        }
         mobileVirtuosoRef.current?.scrollIntoView?.({ index, behavior: 'smooth' });
         return undefined;
     }, [pairedVenueId, settledSearchQuery]);
