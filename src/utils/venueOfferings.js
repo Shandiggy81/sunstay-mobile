@@ -4,6 +4,9 @@
  * for tags with no icon yet, which the card draws as a neutral dot.
  */
 
+/** A venue's own rule on dogs. It sits beside its "Pet Friendly" tag, so filters still find it, and is shown in that tag's place. */
+export const DOGS_OUTSIDE_ONLY = 'Dogs outside only';
+
 // Order is display order. Keys are normalised tags (see normaliseTag).
 const OFFERINGS = Object.freeze([
     { keys: ['beer garden'], label: 'Beer garden', icon: 'garden-table' },
@@ -13,6 +16,7 @@ const OFFERINGS = Object.freeze([
     { keys: ['fireplace'], label: 'Fireplace', icon: 'fireplace' },
     { keys: ['live music'], label: 'Live music', icon: 'live-music' },
     { keys: ['pet friendly', 'dog friendly'], label: 'Dog friendly', icon: 'brucey' },
+    { keys: ['dogs outside only'], label: DOGS_OUTSIDE_ONLY, icon: 'brucey' },
     { keys: ['wheelchair accessible'], label: 'Wheelchair accessible', icon: 'wheelchair' },
     { keys: ['smoking area'], label: 'Smoking area', icon: 'smoking-area' },
     { keys: ['24h license', '24h licence'], label: '24-hour bottleshop', icon: 'bottle-shop' },
@@ -74,6 +78,11 @@ export function normaliseTag(tag) {
         .trim();
 }
 
+/** True when the venue allows dogs in its outdoor areas only. */
+export function dogsOutsideOnly(venue) {
+    return Array.isArray(venue?.tags) && venue.tags.some((tag) => normaliseTag(tag) === normaliseTag(DOGS_OUTSIDE_ONLY));
+}
+
 function displayLabel(tag) {
     const words = normaliseTag(tag);
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
@@ -91,7 +100,7 @@ export function venueOfferings(venue) {
 
     const known = [];
     const unknown = [];
-    const seen = new Set();
+    const seen = new Set(dogsOutsideOnly(venue) ? ['Dog friendly'] : []);
     for (const tag of tags) {
         const key = normaliseTag(tag);
         if (!key || SKIP.has(key)) continue;

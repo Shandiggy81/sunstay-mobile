@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     BRUCEY_LINE,
     MAX_SUGGESTIONS,
+    bruceyLine,
     forecastSummary,
     isDogIntent,
     resolveSuggestedVenues,
@@ -104,6 +105,15 @@ describe('isDogIntent and Brucey', () => {
         for (const t of ['hotdog stand', 'a sunny rooftop', '', null]) assert.equal(isDogIntent(t), false, String(t));
         assert.equal(BRUCEY_LINE, "Brucey's sniffed these out 🐾");
     });
+    it('names the picks that allow dogs outside only', () => {
+        const pub = (venueName, ...tags) => ({ venueName, tags: ['Pet Friendly', ...tags] });
+        const outside = 'Dogs Outside Only';
+        assert.equal(bruceyLine([pub('Howler')]), BRUCEY_LINE);
+        assert.equal(bruceyLine([pub('Howler'), pub('The Espy', outside)]), `${BRUCEY_LINE} Dogs are welcome outside only at The Espy.`);
+        assert.equal(bruceyLine([pub('The Espy', outside), pub('Hopscotch', outside), pub('Imperial Hotel', outside)]),
+            `${BRUCEY_LINE} Dogs are welcome outside only at The Espy, Hopscotch and Imperial Hotel.`);
+        assert.equal(bruceyLine(null), BRUCEY_LINE);
+    });
 });
 
 describe('timeOfDayChip', () => {
@@ -187,6 +197,12 @@ describe('buildSunnyContext with forecast and sun windows', () => {
         assert.equal(ctx.visibleVenues[0].type, 'Food Truck Park');
         assert.equal(ctx.visibleVenues[0].sun_hour_fraction, undefined, 'the 24-slot curve is not posted');
         assert.equal(ctx.activeVenue.sunWindow, '10am–2pm');
+    });
+
+    it('tells Sunny once when dogs are welcome outside only', () => {
+        const visibleById = { 'dv-21': { id: 'dv-21', name: 'The Espy', lat: -37.86, lng: 144.97 } };
+        const { tags } = buildSunnyContext({ visibleById, venues: demoVenues, now: NOW }).visibleVenues[0];
+        assert.deepEqual(tags.filter((t) => /dog|pet/i.test(t)), ['Dogs outside only']);
     });
 
     it('stays inside the chat-sunny size limit at its largest', () => {
