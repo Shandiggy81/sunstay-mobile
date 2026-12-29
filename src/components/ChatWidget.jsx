@@ -26,6 +26,7 @@ import { sunnyFocusVenues } from '../utils/venueAmenities';
 import { sunnyWarmthAnswer } from '../utils/sunnyWarmth';
 import { venuesNamedInText, withNamedVenues } from '../utils/venueNameMatch.js';
 import { sunnyMapVenues } from '../utils/sunnyMapVenues.js';
+import { asksForFoodOrDrink, noMatchReply, sunnyMaySpeakOfSun } from '../utils/sunnyAsk.js';
 import { citySkyNow, venueSunForecast } from '../utils/venueSun';
 import {
   bruceyLine,
@@ -302,6 +303,8 @@ const ChatWidget = ({
     }
 
     setIsTyping(true);
+    const askText = [...history].reverse().find((m) => m?.type === 'user')?.text;
+    const sunForecast = venueSunForecast({ venue: CBD, weather: forecastWeather });
     // sunnyContext is POST-only — never appended to the on-screen transcript.
     const result = await postChatSunny({
       supabaseUrl,
@@ -312,16 +315,17 @@ const ChatWidget = ({
         timeOfDay: todMinutes,
         activeVenue: selectedVenue,
         visibleById: byId,
-        forecast: venueSunForecast({ venue: CBD, weather: forecastWeather }),
+        forecast: sunForecast,
         weather: forecastWeather,
+        // A lunch or a drink never gets a gallery or a square, and Sunny gets
+        // no sun times at night, for tonight or without today's forecast.
+        foodOrDrink: asksForFoodOrDrink(askText),
+        withSun: sunnyMaySpeakOfSun(askText, sunForecast),
         venues,
         sunMomentsById,
         // "Sunny near 3141?" / "…in South Yarra?": send that place's venues too,
         // and any venue the guest named ("Wonderland bar"), wherever the map is.
-        place: withNamedVenues(
-          sunnyFocusVenues([...history].reverse().find((m) => m?.type === 'user')?.text, venues),
-          venuesNamedInText([...history].reverse().find((m) => m?.type === 'user')?.text, venues),
-        ),
+        place: withNamedVenues(sunnyFocusVenues(askText, venues), venuesNamedInText(askText, venues)),
       }),
     });
     if (!result.ok) {
@@ -382,6 +386,14 @@ const ChatWidget = ({
     const chip = chipForText(text, quickReplies);
     if (chip) {
       await answerQuickReply(chip);
+      return;
+    }
+
+    // Nothing listed has every feature asked for ("pram-friendly bar in
+    // Fitzroy"): say so, rather than offer venues without them.
+    const noMatch = venuesNamedInText(text, venues).length ? null : noMatchReply(sunnyFocusVenues(text, venues));
+    if (noMatch) {
+      await addBotMsg(noMatch);
       return;
     }
 

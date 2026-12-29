@@ -18,6 +18,7 @@ import { chatUvText, readChatWeather } from './chatWeather.js';
 import { foldSearchText } from './searchText.js';
 import { skyLeadSentence } from './skyNow.js';
 import { timeOfDayChip } from './sunnySuggestions.js';
+import { citySkyNow } from './venueSun.js';
 
 export const DOG_TAG = 'Pet Friendly';
 export const SUNNY_CHIPS_SHOWN = 4;
@@ -43,9 +44,22 @@ const HEAT_ANSWERS = Object.freeze({
     rooftop: 'Here are some rooftops for when it cools down.',
 });
 
-const forSky = (chip, { rain, extremeHeat }) => {
-    const answer = chip && (rain ? RAIN_ANSWERS : extremeHeat ? HEAT_ANSWERS : null)?.[chip.intent];
-    return answer ? { ...chip, response: `${rain ? skyLeadSentence({ rain }) : 'Very hot right now.'} ${answer}` } : chip;
+// The answers that say "getting the best sun right now", and what they say
+// instead when the top bar's sky-now verdict has no sun to show: cloud, night,
+// or a sky it can't call (no hourly forecast). Rain and extreme heat come first.
+const BEST_SUN_NOW = 'These are getting the best sun right now.';
+const SUN_INTENTS = new Set(['sunny', 'lunch']);
+const NIGHT_ANSWER = "The sun's down for today. These get the best sun tomorrow.";
+const UNKNOWN_ANSWER = 'Here are a few spots worth a look.';
+
+const forSky = (chip, { rain, extremeHeat }, sky) => {
+    if (!chip) return chip;
+    const answer = (rain ? RAIN_ANSWERS : extremeHeat ? HEAT_ANSWERS : null)?.[chip.intent];
+    if (answer) return { ...chip, response: `${rain ? skyLeadSentence({ rain }) : 'Very hot right now.'} ${answer}` };
+    if (rain || !SUN_INTENTS.has(chip.intent) || sky?.kind === 'sun') return chip;
+    if (sky?.kind === 'cloud') return { ...chip, response: `${skyLeadSentence(sky)} ${RAIN_ANSWERS[chip.intent]}` };
+    if (sky?.kind === 'night') return { ...chip, response: NIGHT_ANSWER };
+    return { ...chip, response: chip.response.replace(BEST_SUN_NOW, UNKNOWN_ANSWER) };
 };
 
 /**
@@ -57,8 +71,9 @@ const forSky = (chip, { rain, extremeHeat }) => {
  * @param {number} hour Melbourne wall-clock hour, 0–23
  * @param {{ now?: Date, sky?: object|null }} [options] readChatWeather() options
  */
-export function buildQuickReplies(weather, hour, options) {
-    const cw = readChatWeather(weather, options);
+export function buildQuickReplies(weather, hour, options = {}) {
+    const sky = options.sky !== undefined ? options.sky : citySkyNow(weather, { now: options.now });
+    const cw = readChatWeather(weather, { ...options, sky });
     const all = [
         { intent: 'sunny',      icon: 'sun',           text: 'Sunny outdoor spots',   tag: null,                    response: `Ripper! ${chatUvText(cw)}. These are getting the best sun right now.`, action: 'onFindSunny' },
         { intent: 'cloudy',     icon: 'umbrella',      text: 'Covered and cosy',      tag: 'Indoor Warmth',         response: 'Smart move. Here are some covered, cosy spots.',                       action: 'onFindIndoor' },
@@ -88,7 +103,7 @@ export function buildQuickReplies(weather, hour, options) {
     // A chip for this part of the day (morning coffee, lunch, after-work, sunset) leads.
     // In extreme heat it goes last: it still answers when typed.
     const timeChip = timeOfDayChip(hour);
-    return (hot ? [...ordered, timeChip] : [timeChip, ...ordered]).filter(Boolean).map((chip) => forSky(chip, cw));
+    return (hot ? [...ordered, timeChip] : [timeChip, ...ordered]).filter(Boolean).map((chip) => forSky(chip, cw, sky));
 }
 
 // "dogs" and "dog", "puppies" and "puppy": both sides go through this.

@@ -15,6 +15,7 @@
 import { canonicalFilterId } from './filterIds.js';
 import { forecastSummary, topTags, venueSunWindowToday } from './sunnySuggestions.js';
 import { SUN_MOMENTS } from './sunMoments.js';
+import { isVisitOnlyPlace } from './sunnyAsk.js';
 import { keyAmenities } from './venueAmenities.js';
 import { normaliseTag } from './venueOfferings.js';
 import { venueTypeLabel } from './venueTypeLabel.js';
@@ -252,6 +253,10 @@ function slimVenue(row) {
  *       "sunny near 3141?" and "pram-friendly cafe in Elwood?" work wherever
  *       the map is
  *   now?: Date,
+ *   foodOrDrink?: boolean,  the ask is for somewhere to eat or drink (asksForFoodOrDrink): galleries,
+ *       museums and squares (isVisitOnlyPlace) are left out, so they can't fill a lunch answer
+ *   withSun?: boolean,      sunnyMaySpeakOfSun(): false leaves out sunWindow and sunMoments, so
+ *       Sunny has no sun to promise at night, for tonight, or without today's forecast
  * }} input
  */
 export function buildSunnyContext({
@@ -264,7 +269,14 @@ export function buildSunnyContext({
     sunMomentsById = null,
     place = null,
     now = new Date(),
+    foodOrDrink = false,
+    withSun = true,
 } = {}) {
+    const fullById = new Map(
+        (Array.isArray(venues) ? venues : []).filter((v) => v?.id != null).map((v) => [String(v.id), v]),
+    );
+    // Bbox rows carry no type, so the full venue row decides.
+    const fits = (row) => !(foodOrDrink && isVisitOnlyPlace(fullById.get(String(row?.id)) ?? row));
     const momentsFor = (id) => (sunMomentsById instanceof Map ? sunMomentsById.get(String(id)) : null);
     const allRows = Array.isArray(visibleById) ? visibleById : Object.values(visibleById || {});
     const rowById = new Map(allRows.filter((r) => r?.id != null).map((r) => [String(r.id), r]));
@@ -272,20 +284,17 @@ export function buildSunnyContext({
     // when that venue has it), then venues with a sun moment, so the cap below
     // never drops them.
     const placeRows = (Array.isArray(place?.venues) ? place.venues : [])
-        .filter((v) => v?.id != null)
+        .filter((v) => v?.id != null && fits(v))
         .map((v) => ({ ...v, ...(rowById.get(String(v.id)) ?? {}) }));
     const placeIds = new Set(placeRows.map((r) => String(r.id)));
-    const rest = allRows.filter((r) => !(r?.id != null && placeIds.has(String(r.id))));
+    const rest = allRows.filter((r) => !(r?.id != null && placeIds.has(String(r.id))) && fits(r));
     const rows = [
         ...placeRows,
         ...rest.filter((r) => r?.id != null && momentsFor(r.id)?.length),
         ...rest.filter((r) => !(r?.id != null && momentsFor(r.id)?.length)),
     ];
-    const fullById = new Map(
-        (Array.isArray(venues) ? venues : []).filter((v) => v?.id != null).map((v) => [String(v.id), v]),
-    );
     const enrich = (row, slim) => {
-        const window = venueSunWindowToday(row.sun_hour_fraction, forecast);
+        const window = withSun ? venueSunWindowToday(row.sun_hour_fraction, forecast) : null;
         if (window) slim.sunWindow = window;
         const full = fullById.get(slim.id) ?? row;
         // Key amenities (wheelchair, pram, dog, hidden gem) always make the
@@ -305,7 +314,7 @@ export function buildSunnyContext({
         if (type) slim.type = type.slice(0, 32);
         const suburb = String(full?.suburb ?? row?.suburb ?? '').trim();
         if (suburb) slim.suburb = suburb;
-        const moments = (momentsFor(slim.id) ?? []).map((key) => MOMENT_TITLES.get(key)).filter(Boolean);
+        const moments = withSun ? (momentsFor(slim.id) ?? []).map((key) => MOMENT_TITLES.get(key)).filter(Boolean) : [];
         if (moments.length) slim.sunMoments = moments;
         return slim;
     };
