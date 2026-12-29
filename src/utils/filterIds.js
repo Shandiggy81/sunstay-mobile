@@ -19,7 +19,8 @@
  */
 import { FILTER_CATEGORIES } from '../data/demoVenues.js';
 import { SUN_MOMENT_FILTERS } from './sunMomentFilters.js';
-import { KEY_AMENITIES } from './venueAmenities.js';
+import { amenityForFilter, KEY_AMENITIES } from './venueAmenities.js';
+import { DOGS_OUTSIDE_ONLY } from './venueOfferings.js';
 
 export const FILTER_COZY = 'cozy-mode';
 export const FILTER_SUNNY = 'sunny-mode';
@@ -40,6 +41,8 @@ for (const id of [...APP_FILTER_IDS, ...AMENITY_FILTER_IDS]) {
     const key = id.toLowerCase();
     if (!CANONICAL.has(key)) CANONICAL.set(key, id);
 }
+// Sunny also sees this label on venues. It names the same filter as "Dog friendly".
+CANONICAL.set(DOGS_OUTSIDE_ONLY.toLowerCase(), amenityForFilter(DOGS_OUTSIDE_ONLY).label);
 
 /**
  * The app's spelling of a filter id, matched without regard to case or

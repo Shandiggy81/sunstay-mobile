@@ -176,21 +176,23 @@ const TOILET_LEAD = {
 // Getting in and around: only stated facts; unknown says so plainly. The venue's
 // own toilets and public ones nearby are separate cards with their own art, and
 // only the National Public Toilet Map's accessible listings are called accessible.
-export function AccessSection({ access, publicToilet = null }) {
+export function AccessSection({ access, waiting = null, publicToilet = null }) {
   const headingId = useId();
   if (!access) return null;
+  // Details a partner typed on this device don't depend on the venue's record.
+  const wait = access.source === 'partner_preview' ? null : waiting;
   return (
     <section aria-labelledby={headingId} className="ss-access">
       <h3 id={headingId} className={SECTION_TITLE}>Getting in and around</h3>
       <div className="ss-access-card">
         <h4>Inside the venue</h4>
-        {access.facts.length ? <>
+        {access.facts.length && !wait ? <>
           <ul>{access.facts.map(fact => <li key={fact.key} data-tone={fact.tone}>
             <ClayIcon name={fact.icon} size={44} /><span>{fact.tone === 'heads-up' ? <span className="sr-only">Heads-up: </span> : null}{fact.text}</span>
           </li>)}</ul>
           {venueAccessibleToilet(access) === 'unknown' ? <p>On-site wheelchair-accessible toilet not confirmed.</p> : null}
           <p className="ss-venue-fact-source">{accessSourceLine(access)}</p>
-        </> : <div className="ss-access-unknown"><ClayIcon name="toilet" size={44} /><p>Steps, lifts and toilets aren't confirmed for this venue yet. Worth a quick call before you go.</p></div>}
+        </> : <div className="ss-access-unknown"><ClayIcon name="toilet" size={44} /><p>{wait ?? "Steps, lifts and toilets aren't confirmed for this venue yet. Worth a quick call before you go."}</p></div>}
       </div>
       <div className="ss-access-card ss-access-card--public">
         <h4>Public toilets nearby</h4>
@@ -225,11 +227,11 @@ export function AccessSection({ access, publicToilet = null }) {
   );
 }
 
-export function AboutAndHours({ description, hours, websiteUrl }) {
+export function AboutAndHours({ description, hours, waiting = null, websiteUrl }) {
   return <>
     {description ? <p className="ss-venue-description">{description}</p> : null}
     <div className="ss-venue-fact"><ClayIcon name="clock" size={40} />
-      <span>{hours.verified ? hours.text : hours.note}</span>
+      <span>{hours.verified ? hours.text : waiting ?? hours.note}</span>
       {websiteUrl ? <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary" aria-label="Check today’s hours on their website">Website</a> : null}
     </div>
   </>;

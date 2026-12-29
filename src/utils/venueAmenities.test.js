@@ -19,6 +19,14 @@ describe('keyAmenities', () => {
         assert.deepEqual(keyAmenities({ tags: 'nope' }), []);
         assert.deepEqual(keyAmenities(null), []);
     });
+    it('says dogs are welcome outside only, with or without the dog friendly tag beside it', () => {
+        for (const tags of [['Pet Friendly', 'Dogs Outside Only'], ['dogs-outside-only']]) {
+            const [dogs, ...rest] = keyAmenities({ tags });
+            assert.deepEqual([dogs.key, dogs.label, dogs.short, dogs.icon, rest.length], ['pet', 'Dogs outside only', 'Dogs outside only', 'brucey', 0]);
+            assert.equal(venueMatchesAmenityFilter({ tags }, 'Pet Friendly'), true, 'the filter still finds it');
+        }
+        assert.equal(keyAmenities(elwoodPub)[0].label, 'Dog friendly', 'other venues keep their wording');
+    });
 });
 
 describe('isBarVenue', () => {

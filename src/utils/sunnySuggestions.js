@@ -4,7 +4,7 @@
  * context posted to chat-sunny.
  */
 
-import { normaliseTag } from './venueOfferings.js';
+import { dogsOutsideOnly, normaliseTag } from './venueOfferings.js';
 import { formatHour } from './sunForecastState.js';
 import { rainClauseWord, skyNow } from './skyNow.js';
 import { venueSubtitle } from './venueSubtitle.js';
@@ -88,6 +88,12 @@ export function isDogIntent(text) {
 }
 
 export const BRUCEY_LINE = "Brucey's sniffed these out 🐾";
+
+/** Brucey's line above his picks. It names any that allow dogs outside only, so nobody plans to sit inside with theirs. */
+export function bruceyLine(venues) {
+    const outside = (Array.isArray(venues) ? venues : []).filter(dogsOutsideOnly).map((venue) => suggestionCardDetails(venue).name);
+    return outside.length ? `${BRUCEY_LINE} Dogs are welcome outside only at ${new Intl.ListFormat('en-AU').format(outside)}.` : BRUCEY_LINE;
+}
 
 // One chip per part of the day, each with a clay icon and the filter it applies.
 const TIME_CHIPS = Object.freeze([

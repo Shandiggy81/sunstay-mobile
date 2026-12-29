@@ -27,7 +27,7 @@ import { sunnyWarmthAnswer } from '../utils/sunnyWarmth';
 import { venuesNamedInText, withNamedVenues } from '../utils/venueNameMatch.js';
 import { citySkyNow, venueSunForecast } from '../utils/venueSun';
 import {
-  BRUCEY_LINE,
+  bruceyLine,
   isDogIntent,
   resolveSuggestedVenues,
   suggestionCardDetails,
@@ -241,7 +241,7 @@ const ChatWidget = ({
       if (dog) await addBotMsg("Brucey couldn't sniff out a dog-friendly spot nearby right now.", 400, { avatar: 'brucey' });
       return;
     }
-    if (dog) await addBotMsg(BRUCEY_LINE, 450, { avatar: 'brucey', venues: picked });
+    if (dog) await addBotMsg(bruceyLine(picked), 450, { avatar: 'brucey', venues: picked });
     else await addBotMsg('', 450, { venues: picked });
   };
 

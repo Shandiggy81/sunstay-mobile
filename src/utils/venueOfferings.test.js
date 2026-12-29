@@ -24,3 +24,10 @@ test('a beer garden or rooftop tile replaces the tag row that repeats it', () =>
     assert.deepEqual(offeringsBesideCafeFacts(rows, ['rooftop', 'wind-sheltered']).map((row) => row.label), ['Beer garden', 'Outdoor seating', 'Craft beer']);
     assert.deepEqual(offeringsBesideCafeFacts(rows, ['heaters', 'covered']), rows);
 });
+
+test('"Dogs outside only" takes the place of "Dog friendly"', () => {
+    const labels = (tags) => venueOfferings({ tags }).map((row) => row.label);
+    assert.deepEqual(labels(['Pet Friendly', 'Beer Garden', 'Dogs Outside Only']), ['Beer garden', 'Dogs outside only']);
+    assert.deepEqual(labels(['Pet Friendly', 'Beer Garden']), ['Beer garden', 'Dog friendly']);
+    assert.equal(venueOfferings({ tags: ['Dogs Outside Only'] })[0].icon, 'brucey');
+});

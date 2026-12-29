@@ -6,13 +6,13 @@
  *
  * Only tags a venue actually carries count. Nothing here guesses.
  */
-import { normaliseTag } from './venueOfferings.js';
+import { DOGS_OUTSIDE_ONLY, dogsOutsideOnly, normaliseTag } from './venueOfferings.js';
 import { placeVenuesInText } from './locationSearch.js';
 
 export const KEY_AMENITIES = Object.freeze([
     { key: 'wheelchair', label: 'Wheelchair accessible', short: 'Accessible', icon: 'wheelchair', tags: ['wheelchair accessible', 'step free', 'accessible'] },
     { key: 'pram', label: 'Pram friendly', short: 'Pram friendly', icon: 'pram', tags: ['pram friendly'] },
-    { key: 'pet', label: 'Dog friendly', short: 'Dog friendly', icon: 'brucey', tags: ['pet friendly', 'dog friendly'] },
+    { key: 'pet', label: 'Dog friendly', short: 'Dog friendly', icon: 'brucey', tags: ['pet friendly', 'dog friendly', 'dogs outside only'] },
     { key: 'hidden', label: 'Hidden gem', short: 'Hidden gem', icon: 'hidden', tags: ['hidden', 'hidden gem', 'hidden bar', 'speakeasy'] },
 ]);
 
@@ -26,7 +26,8 @@ function tagSet(venue) {
 export function keyAmenities(venue) {
     const tags = tagSet(venue);
     if (!tags.size) return [];
-    return KEY_AMENITIES.filter((a) => a.tags.some((t) => tags.has(t)));
+    return KEY_AMENITIES.filter((a) => a.tags.some((t) => tags.has(t)))
+        .map((a) => (a.key === 'pet' && dogsOutsideOnly(venue) ? { ...a, label: DOGS_OUTSIDE_ONLY, short: DOGS_OUTSIDE_ONLY } : a));
 }
 
 /** A pub, wine bar, cocktail bar or anything else whose type or tags say bar. */

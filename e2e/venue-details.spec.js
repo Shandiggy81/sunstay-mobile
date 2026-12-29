@@ -49,6 +49,41 @@ test('a shared card retries independently and reuses details when reopened from 
     expect(requests.map(r => r.id)).toEqual([null, 'eq.test-stay', 'eq.test-stay']);
 });
 
+test("a card never says the venue hasn't confirmed something it is still loading, or couldn't load", async ({ page, baseURL }) => {
+    let answer;
+    const held = new Promise(resolve => { answer = resolve; });
+    await start(page, baseURL, 'about:blank');
+    await page.route(url => url.origin === FAKE_SUPABASE_URL && url.searchParams.get('id') === 'eq.' + brief.id, async route => {
+        await held;
+        return route.fulfill({ status: 503, json: { message: 'offline' } });
+    }, { times: 1 });
+    await page.goto('/?venue=test-stay');
+    const card = page.getByRole('article', { name: brief.venueName, exact: true });
+    const unconfirmed = card.getByText(/(not yet|aren't|not) confirmed/);
+    await expect(card.getByText('Checking opening hours…', { exact: true })).toBeAttached();
+    await expect(card.getByText('Checking access details…', { exact: true })).toBeAttached();
+    await expect(unconfirmed).toHaveCount(0);
+    answer();
+    await expect(card.getByText('We couldn’t load opening hours.', { exact: true })).toBeAttached();
+    await expect(card.getByText('We couldn’t load access details.', { exact: true })).toBeAttached();
+    await expect(unconfirmed).toHaveCount(0);
+    await card.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(card.getByText(details.opening_hours, { exact: true }).last()).toBeAttached();
+    await expect(card.getByText('Step-free entry', { exact: true })).toBeAttached();
+    await expect(card.getByText(/^(Checking|We couldn’t load)/)).toHaveCount(0);
+});
+
+test('access details a partner typed on this device stay up when the venue record fails to load', async ({ page, baseURL }) => {
+    await page.addInitScript(id => localStorage.setItem('ss-partner-tools',
+        JSON.stringify({ [id]: { access: { access_lift: true }, updatedAt: '2026-10-01T00:00:00Z' } })), brief.id);
+    await start(page, baseURL, '/?venue=test-stay', { failFirst: true });
+    const card = page.getByRole('article', { name: brief.venueName, exact: true });
+    await expect(card.getByText('We couldn’t load opening hours.', { exact: true })).toBeAttached();
+    await expect(card.getByText('Lift to every guest area', { exact: true })).toBeAttached();
+    await expect(card.getByText('From the partner preview on this device', { exact: true })).toBeAttached();
+    await expect(card.getByText('We couldn’t load access details.', { exact: true })).toHaveCount(0);
+});
+
 test('a direct hotel report waits for the requested room profile without opening a card', async ({ page, baseURL }) => {
     const requests = await start(page, baseURL, '/?report=test-stay');
     const report = page.getByRole('dialog', { name: brief.venueName, exact: true });
