@@ -25,6 +25,7 @@ import { venueIcon } from '../utils/clayIcons';
 import { sunnyFocusVenues } from '../utils/venueAmenities';
 import { sunnyWarmthAnswer } from '../utils/sunnyWarmth';
 import { venuesNamedInText, withNamedVenues } from '../utils/venueNameMatch.js';
+import { sunnyMapVenues } from '../utils/sunnyMapVenues.js';
 import { citySkyNow, venueSunForecast } from '../utils/venueSun';
 import {
   bruceyLine,
@@ -422,8 +423,15 @@ const ChatWidget = ({
   };
 
   const latestRows = messages.findLastIndex(message => message.venues?.length);
-  const mapAction = hasActed && onShowOnMap && (
-    <button type="button" className="ss-sunny-map-action" onClick={onShowOnMap}>Show on map</button>
+  // "Show on map" maps exactly the latest recommendation's places that match a
+  // live venue and can be pinned; with none, there is no button. Once a newer
+  // message follows it (a later ask, or an answer with no places), the older
+  // picks are no longer offered.
+  const mapPicks = latestRows < 0 || latestRows !== messages.length - 1
+    ? []
+    : sunnyMapVenues(messages[latestRows].venues, venues);
+  const mapAction = hasActed && onShowOnMap && mapPicks.length > 0 && (
+    <button type="button" className="ss-sunny-map-action" onClick={() => onShowOnMap(mapPicks)}>Show on map</button>
   );
 
   return createPortal(
@@ -478,7 +486,6 @@ const ChatWidget = ({
             </div>
           ))}
           {isTyping && <TypingIndicator reducedMotion={reducedMotion} />}
-          {latestRows < 0 && mapAction}
         </div>
 
         <div className="ss-sunny-composer">
