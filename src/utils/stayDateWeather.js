@@ -48,12 +48,12 @@ export function stayDateWeather({ venue, date, today, weather, unavailable, load
 
 /**
  * What a guest reads for a stayDateWeather result: a short line and an
- * optional detail. The hotel sun report and the booking demo both use it, so
+ * optional detail. `spot` is what the forecast isn't for. The hotel sun report and the booking demo both use it, so
  * a model, typical climate and a forecast never swap words.
  */
-export function stayForecastText(result) {
+export function stayForecastText(result, spot = 'balcony') {
   switch (result?.status) {
-    case 'forecast': return { text: `${result.condition} · ${result.min}–${result.max}°C`, detail: 'Central Melbourne, whole day. Not a balcony forecast.' };
+    case 'forecast': return { text: `${result.condition} · ${result.min}–${result.max}°C`, detail: `Central Melbourne, whole day. Not a ${spot} forecast.` };
     case 'future': return { text: 'Too early for a forecast', detail: 'Check closer to the date.' };
     case 'later': {
       const lead = result.leadDays;

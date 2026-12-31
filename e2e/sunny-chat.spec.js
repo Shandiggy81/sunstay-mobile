@@ -124,6 +124,20 @@ test('Sunny replies locally to chip and fireplace asks and sends only the detail
   await expect(launcher(page)).toBeFocused();
 });
 
+test("Brucey says which dog picks are outside only, and so does that pub's card", async ({ page, baseURL }) => {
+  const posts = await boot(page, baseURL);
+  const dialog = await openChat(page);
+  const log = dialog.getByRole('log');
+  await dialog.getByRole('textbox', { name: 'Message Sunny' }).fill('dog friendly fireplace in St Kilda');
+  await dialog.getByRole('textbox', { name: 'Message Sunny' }).press('Enter');
+  await expect(log.getByText(/^Brucey's sniffed these out/)).toContainText('Dogs are welcome outside only at The Espy.');
+  expect(posts).toHaveLength(0);
+  await log.getByRole('button', { name: /^Open The Espy\./ }).tap();
+  const card = page.getByRole('article', { name: 'The Espy', exact: true });
+  await expect(card.getByText('Dogs outside only', { exact: true })).toBeAttached();
+  await expect(card.getByText('Dog friendly', { exact: true })).toHaveCount(0);
+});
+
 for (const [width, height] of [[390, 844], [320, 568]]) {
   test.describe(`Sunny at the daily Gemini cap, ${width}x${height}`, () => {
     test.use({ viewport: { width, height } });

@@ -8,7 +8,7 @@
  * bars and cafes pass the 36-sector building horizon stored on their
  * microclimate profile (sun_horizon_deg) and no facing.
  */
-import { calculateBalconySunDay } from './balconySunEngine.js';
+import { calculateBalconySunDay, formatGuestTime } from './balconySunEngine.js';
 import { venueHour, venueTimeAt } from './venueTime.js';
 
 const HOUR = 3600 * 1000;
@@ -54,7 +54,14 @@ function localHour(instant, timeZone) {
  * a forecast for today.
  */
 function skyFor(windows, forecast, timeZone) {
-    if (!forecast?.hasHourly || !Array.isArray(forecast.hours) || windows.length === 0) return null;
+    const kinds = skyKinds(windows, forecast, timeZone);
+    if (kinds.includes('sun')) return 'sun';
+    return kinds.find((k) => k === 'rain' || k === 'cloud') ?? null;
+}
+
+/** The forecast kind at each half hour of the windows; empty without a forecast. */
+function skyKinds(windows, forecast, timeZone) {
+    if (!forecast?.hasHourly || !Array.isArray(forecast.hours)) return [];
     const kinds = [];
     for (const w of windows) {
         for (let t = w.start.getTime(); t < w.end.getTime(); t += HOUR / 2) {
@@ -63,8 +70,7 @@ function skyFor(windows, forecast, timeZone) {
             if (kind) kinds.push(kind);
         }
     }
-    if (kinds.includes('sun')) return 'sun';
-    return kinds.find((k) => k === 'rain' || k === 'cloud') ?? null;
+    return kinds;
 }
 
 /**
@@ -72,7 +78,7 @@ function skyFor(windows, forecast, timeZone) {
  * @param {object} input.daily calculateBalconySunDay() result
  * @param {object|null} [input.forecast] deriveSunForecast() result for the same day (optional)
  * @param {string} [input.timeZone]
- * @returns {{ totalMinutes: number, windows: Array<{start: Date, end: Date}>, moments: Array<{ key: string, title: string, icon: string, available: boolean|null, windows: Array<{start: Date, end: Date}>, sky: string|null }> }}
+ * @returns {{ totalMinutes: number, windows: Array<{start: Date, end: Date}>, moments: Array<{ key: string, title: string, icon: string, available: boolean|null, windows: Array<{start: Date, end: Date}>, sky: string|null, mixed?: boolean, from: Date|null, to: Date|null }> }}
  */
 export function sunMomentsFromDay({ daily, forecast = null, timeZone = 'Australia/Melbourne' }) {
     const windows = daily?.windows ?? [];
@@ -85,16 +91,53 @@ export function sunMomentsFromDay({ daily, forecast = null, timeZone = 'Australi
         } else if (dayStart != null) {
             range = [venueTimeAt(daily.dayStart, m.from, timeZone).getTime(), venueTimeAt(daily.dayStart, m.to, timeZone).getTime()];
         }
-        if (!range) return { key: m.key, title: m.title, icon: m.icon, available: null, windows: [], sky: null };
+        if (!range) return { key: m.key, title: m.title, icon: m.icon, available: null, windows: [], sky: null, from: null, to: null };
         const hits = overlap(windows, range[0], range[1]);
         return {
             key: m.key, title: m.title, icon: m.icon,
             available: hits.length > 0,
             windows: hits,
             sky: hits.length ? skyFor(hits, forecast, timeZone) : null,
+            // Cloud or rain is forecast for some of the sun, so it can't be promised whole.
+            mixed: skyKinds(hits, forecast, timeZone).some((kind) => kind !== 'sun'),
+            from: new Date(range[0]), to: new Date(range[1]),
         };
     });
     return { totalMinutes: daily?.totalMinutes ?? 0, windows, moments };
+}
+
+// The venue's own clock, without a time zone name: the card says "Melbourne time" once.
+const clock = (instant, timeZone) => formatGuestTime(instant, timeZone, timeZone).replace(':00', '');
+const clockRange = (from, to, timeZone) => {
+    const start = clock(from, timeZone), end = clock(to, timeZone);
+    return `${start.slice(-2) === end.slice(-2) ? start.slice(0, -2) : start}–${end}`;
+};
+// Sun that starts or stops this close to the moment's edge covers the edge.
+const EDGE_MS = 5 * 60 * 1000;
+
+/**
+ * One moment as one short answer, for a row that can be read at a glance:
+ * "Sun from 12:55pm", "Sun on and off", "Shade", "Cloud forecast". It says "Some sun" when only part
+ * of that sun is forecast to get through.
+ * `span` is the hours the moment covers ("12–2:30pm").
+ * @returns {{ tone: 'sun'|'shade'|'cloud'|'rain', text: string, span: string|null }}
+ */
+export function sunMomentAnswer(moment, timeZone = 'Australia/Melbourne') {
+    const { available, windows = [], sky, mixed = false, from, to } = moment;
+    const span = from && to ? clockRange(from, to, timeZone) : null;
+    if (available === null) return { tone: 'shade', text: 'Not today', span };
+    if (!available) return { tone: 'shade', text: 'Shade', span };
+    if (sky === 'cloud') return { tone: 'cloud', text: 'Cloud forecast', span };
+    if (sky === 'rain') return { tone: 'rain', text: 'Rain forecast', span };
+    const sun = mixed ? 'Some sun' : 'Sun';
+    if (windows.length > 1) return { tone: 'sun', text: mixed ? sun : 'Sun on and off', span };
+    const [{ start, end }] = windows;
+    const fromStart = start - from <= EDGE_MS, toEnd = to - end <= EDGE_MS;
+    const text = fromStart && toEnd ? (mixed ? sun : 'Sun throughout')
+        : fromStart ? `${sun} until ${clock(end, timeZone)}`
+            : toEnd ? `${sun} from ${clock(start, timeZone)}`
+                : `${sun} ${clockRange(start, end, timeZone)}`;
+    return { tone: 'sun', text, span };
 }
 
 /**

@@ -38,6 +38,7 @@ describe('canonicalFilterId', () => {
         assert.deepEqual(AMENITY_FILTER_IDS, ['Wheelchair accessible', 'Pram friendly', 'Dog friendly', 'Hidden gem']);
         assert.equal(canonicalFilterId('hidden gem'), 'Hidden gem');
         assert.equal(canonicalFilterId('Dog friendly'), 'Dog friendly');
+        assert.equal(canonicalFilterId('Dogs outside only'), 'Dog friendly');
         assert.equal(canonicalFilterId('Wheelchair accessible'), 'Wheelchair Accessible');
     });
 

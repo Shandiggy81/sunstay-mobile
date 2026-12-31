@@ -338,7 +338,7 @@ test('on Christmas Day, with no closing time to go by, the strip sends you to th
 
 // ── The wind, shorter ──
 
-test('the shelter row opens to the bars and where the estimate comes from', async ({ page, baseURL }) => {
+test('the shelter row opens to the wind here and where the estimate comes from', async ({ page, baseURL }) => {
   const { errors } = await boot(page, baseURL, melbourne(11));
   const card = await openVenue(page);
   await settled(card);
@@ -358,9 +358,7 @@ test('the shelter row opens to the bars and where the estimate comes from', asyn
   await page.keyboard.press('Enter');
   await expect(row).toHaveAttribute('aria-expanded', 'true');
   const panel = shelter.locator(`[id="${await row.getAttribute('aria-controls')}"]`);
-  await expect(panel.getByText(/^About \d+% of the open-air wind reaches here\.$/)).toBeVisible();
-  await expect(panel.locator('dt')).toHaveText(['In the open now', 'Here now']);
-  await expect(panel.locator('dd')).toHaveText([/^\d+ km\/h$/, /^\d+ km\/h$/]);
+  await expect(panel.locator('[data-wind-shelter-line]')).toHaveText(/out in the open: \d+\skm\/h here now|Hardly any wind right now|out there\.$/);
   await expect(panel.getByText('Estimate Estimated from the kind of venue (beer garden). Not measured on site.', { exact: true })).toBeVisible();
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
@@ -379,7 +377,9 @@ test('a stay keeps its good times and the open shelter with its wind', async ({ 
   await card.getByRole('button', { name: 'UV, air quality and wind comfort', exact: true }).click();
   const wind = card.locator('[data-wind-today]');
   await expect(wind.getByRole('heading', { name: 'Good times to sit outside', exact: true })).toBeVisible();
-  await expect(wind.locator('[data-wind-shelter]').getByText('In the open now', { exact: true })).toBeVisible();
+  await expect(wind.locator('[data-wind-best] strong')).toHaveText(/^(Now|\d{1,2}[ap]m) – \d{1,2}pm$/);
+  await expect(wind.locator('[data-wind-fact="feels"]')).toHaveText(/^Feels like\s*\d+(–\d+)?°C$/);
+  await expect(wind.locator('[data-wind-shelter-line]')).toBeVisible();
   await expect(wind.getByRole('button', { name: /^How sheltered is this spot\?/ })).toHaveCount(0);
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });

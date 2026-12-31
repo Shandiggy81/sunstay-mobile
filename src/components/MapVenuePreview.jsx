@@ -5,7 +5,12 @@ import ClayIcon from './common/ClayIcon';
 import VenueIcon from './common/VenueIcon';
 import { venueIcon } from '../utils/clayIcons';
 import { venueSunForecast } from '../utils/venueSun';
-import { mapVenuePreview, dismissPreviewSwipe } from '../utils/mapVenuePreview';
+import { mapVenuePreview, previewSun, dismissPreviewSwipe } from '../utils/mapVenuePreview';
+import { useVenueSunProfile } from '../hooks/useVenueSunProfile';
+import { useMinuteNow } from '../hooks/useCafeRowSun.js';
+import { useMicroclimateState } from '../context/MicroclimateContext';
+import { lookupMicroclimateEntry } from '../utils/microclimate';
+import { checkIsAccommodation } from '../utils/accommodation';
 import './ExploreMapPresentation.css';
 
 export default function MapVenuePreview({ venue, weather, onOpen, onClose, mapExpanded = false }) {
@@ -13,8 +18,20 @@ export default function MapVenuePreview({ venue, weather, onOpen, onClose, mapEx
     const reducedMotion = useReducedMotion();
     const dragged = useRef(false);
     const openButton = useRef(null);
-    const forecast = useMemo(() => venueSunForecast({ venue, weather }), [venue, weather]);
-    const view = useMemo(() => mapVenuePreview(venue, forecast), [venue, forecast]);
+    // The sun line reads the same buildings, reading, time control and minute as the
+    // card it opens, so the two can't give different times.
+    const stay = checkIsAccommodation(venue);
+    const { horizon, loading } = useVenueSunProfile(stay ? null : venue?.id);
+    const { byId, todMinutes } = useMicroclimateState();
+    const microclimate = useMemo(() => lookupMicroclimateEntry(byId, venue?.id), [byId, venue?.id]);
+    const minute = useMinuteNow();
+    const view = useMemo(() => {
+        const now = new Date(minute);
+        const forecast = venueSunForecast({ venue, weather, now });
+        return mapVenuePreview(venue, forecast, stay ? undefined : previewSun({
+            venue, forecast, horizon, loading, microclimate, selectedMinutes: todMinutes, now,
+        }));
+    }, [venue, weather, stay, horizon, loading, microclimate, todMinutes, minute]);
     useEffect(() => { openButton.current?.focus({ preventScroll: true }); }, []);
 
     return (

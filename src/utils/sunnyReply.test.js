@@ -88,3 +88,18 @@ describe('chat-sunny uses the tidy-up', () => {
         assert.match(src, /Never write ids, links or markdown/);
     });
 });
+
+describe('chat-sunny is told to say when little fits', () => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../supabase/functions/chat-sunny/index.ts'), 'utf8')
+        .replace(/\s+/g, ' ');
+    // Checks the instructions are there, not how Gemini follows them.
+    it('treats three as a limit, and says so when only one or two fit', () => {
+        assert.match(src, /Three is a limit, not a target/);
+        assert.match(src, /only one or two fit, recommend those and say that's all you can see that fits/);
+        assert.match(src, /If none fit, say so and don't call panToVenue/);
+    });
+    it('knows the suburb asked for, and no longer pads an amenity ask', () => {
+        assert.match(src, /placeAsked: the suburb or postcode the guest named/);
+        assert.doesNotMatch(src, /then offer the closest venues/);
+    });
+});

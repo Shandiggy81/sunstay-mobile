@@ -29,7 +29,7 @@ export function homeSunClause(summary, forecastKind) {
 }
 
 /** Clay icon beside each weather condition's clause (homeConditions kinds). */
-export const CONDITION_CLAUSE_ICONS = Object.freeze({ wet: 'rain', cold: 'jacket', windy: 'windsock', grey: 'cloud' });
+export const CONDITION_CLAUSE_ICONS = Object.freeze({ wet: 'rain', hot: 'thermometer', cold: 'jacket', windy: 'windsock', grey: 'cloud' });
 
 /**
  * The home sheet's clause and the clay icon beside it, picked together so the

@@ -9,13 +9,16 @@
  *
  * Rain is the top bar's verdict (readChatWeather). While it says rain, the
  * rain chip leads and no answer promises sun: those lead with the cards'
- * sentence, "Raining right now." or "Rain likely right now.".
+ * sentence, "Raining right now." or "Rain likely right now.". In extreme heat
+ * "Shade right now" leads, the time-of-day chip steps back, and the answers
+ * that promise sun say how hot it is first.
  */
 
 import { chatUvText, readChatWeather } from './chatWeather.js';
 import { foldSearchText } from './searchText.js';
 import { skyLeadSentence } from './skyNow.js';
 import { timeOfDayChip } from './sunnySuggestions.js';
+import { citySkyNow } from './venueSun.js';
 
 export const DOG_TAG = 'Pet Friendly';
 export const SUNNY_CHIPS_SHOWN = 4;
@@ -32,21 +35,45 @@ const RAIN_ANSWERS = Object.freeze({
     morning: 'Here are a few good coffee spots.',
 });
 
-const forSky = (chip, rain) => (rain && chip && RAIN_ANSWERS[chip.intent]
-    ? { ...chip, response: `${skyLeadSentence({ rain })} ${RAIN_ANSWERS[chip.intent]}` }
-    : chip);
+// The same for extreme heat. Rain wins when there is both.
+const HEAT_ANSWERS = Object.freeze({
+    sunny: 'These get the most sun, so save them for when it cools down.',
+    lunch: 'These get the most sun, so ask about a table inside.',
+    morning: 'Here are a few good coffee spots. Ask about a table inside.',
+    'after-work': 'A few beer gardens worth a look once it cools down.',
+    rooftop: 'Here are some rooftops for when it cools down.',
+});
+
+// The answers that say "getting the best sun right now", and what they say
+// instead when the top bar's sky-now verdict has no sun to show: cloud, night,
+// or a sky it can't call (no hourly forecast). Rain and extreme heat come first.
+const BEST_SUN_NOW = 'These are getting the best sun right now.';
+const SUN_INTENTS = new Set(['sunny', 'lunch']);
+const NIGHT_ANSWER = "The sun's down for today. These get the best sun tomorrow.";
+const UNKNOWN_ANSWER = 'Here are a few spots worth a look.';
+
+const forSky = (chip, { rain, extremeHeat }, sky) => {
+    if (!chip) return chip;
+    const answer = (rain ? RAIN_ANSWERS : extremeHeat ? HEAT_ANSWERS : null)?.[chip.intent];
+    if (answer) return { ...chip, response: `${rain ? skyLeadSentence({ rain }) : 'Very hot right now.'} ${answer}` };
+    if (rain || !SUN_INTENTS.has(chip.intent) || sky?.kind === 'sun') return chip;
+    if (sky?.kind === 'cloud') return { ...chip, response: `${skyLeadSentence(sky)} ${RAIN_ANSWERS[chip.intent]}` };
+    if (sky?.kind === 'night') return { ...chip, response: NIGHT_ANSWER };
+    return { ...chip, response: chip.response.replace(BEST_SUN_NOW, UNKNOWN_ANSWER) };
+};
 
 /**
  * Every chip for this weather and Melbourne hour, in the order they're offered.
  * `tag` picks the venue rows under the reply (null = best sun score overall);
- * `suggest: false` shows none.
+ * `suggest: false` shows none; `leastSun` puts the least sunny first.
  *
  * @param {object|null} weather WeatherContext weather
  * @param {number} hour Melbourne wall-clock hour, 0–23
  * @param {{ now?: Date, sky?: object|null }} [options] readChatWeather() options
  */
-export function buildQuickReplies(weather, hour, options) {
-    const cw = readChatWeather(weather, options);
+export function buildQuickReplies(weather, hour, options = {}) {
+    const sky = options.sky !== undefined ? options.sky : citySkyNow(weather, { now: options.now });
+    const cw = readChatWeather(weather, { ...options, sky });
     const all = [
         { intent: 'sunny',      icon: 'sun',           text: 'Sunny outdoor spots',   tag: null,                    response: `Ripper! ${chatUvText(cw)}. These are getting the best sun right now.`, action: 'onFindSunny' },
         { intent: 'cloudy',     icon: 'umbrella',      text: 'Covered and cosy',      tag: 'Indoor Warmth',         response: 'Smart move. Here are some covered, cosy spots.',                       action: 'onFindIndoor' },
@@ -61,15 +88,22 @@ export function buildQuickReplies(weather, hour, options) {
         { intent: 'surprise',   icon: 'sparkles',      text: 'Surprise me',           suggest: false,               response: 'Ooh, adventurous! Picking one for you now.',                           action: 'onSurpriseMe' },
     ];
 
+    // Only while it applies, so on other days "shade" still reaches the chat itself.
+    const hot = cw.extremeHeat && !cw.rain;
+    if (hot) all.push({ intent: 'shade', icon: 'shaded', text: 'Shade right now', tag: 'Shaded', leastSun: true, response: 'Very hot right now. These have shaded seating.', action: 'onFindWindSheltered' });
+
     // Weather-led chips come first.
     let ordered;
     if (cw.rain) ordered = lead(all, ['indoor']);
+    else if (hot) ordered = lead(all, ['shade', 'dog', 'family', 'business']);
     else if ((cw.uv ?? 0) >= 8) ordered = lead(all, ['cloudy']);
     else if ((cw.windKmh ?? 0) > 30) ordered = lead(all, ['wind']);
     else ordered = lead(all, ['sunny', 'rooftop']);
 
     // A chip for this part of the day (morning coffee, lunch, after-work, sunset) leads.
-    return [timeOfDayChip(hour), ...ordered].filter(Boolean).map((chip) => forSky(chip, cw.rain));
+    // In extreme heat it goes last: it still answers when typed.
+    const timeChip = timeOfDayChip(hour);
+    return (hot ? [...ordered, timeChip] : [timeChip, ...ordered]).filter(Boolean).map((chip) => forSky(chip, cw, sky));
 }
 
 // "dogs" and "dog", "puppies" and "puppy": both sides go through this.
@@ -106,6 +140,7 @@ const CHIP_WORDS = Object.freeze({
     sunny: { key: 'sun sunny sunshine sunniest sunlit outdoor outdoors outside alfresco fresco', also: 'al seat seating sit sitting table area most getting catch bit little warm bright' },
     cloudy: { key: 'covered cover undercover cosy cozy snug', also: 'under warm inside indoor' },
     wind: { key: 'wind windy sheltered shelter breeze breezy gust gusty blowy protected', also: 'out from away calm sit' },
+    shade: { key: 'shade shady shaded cool cooler hot heat', also: 'out from away cover sit seat seating table keep stay' },
     indoor: { key: 'rain rainy raining wet indoor indoors inside dry drizzle', also: 'day pick out from stay staying keep cosy cozy warm' },
     rooftop: { key: 'rooftop roof skybar', also: 'bar top terrace deck drink view high up sky' },
     dog: { key: 'dog doggo doggy doggie pet pup puppy puppies pooch brucey', also: 'friendly allowed welcome welcoming bring take' },

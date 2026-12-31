@@ -82,7 +82,7 @@ test('stay demo: dates and guests, compare outdoor areas, review, then a confirm
   await expect(tab(page, 'Hotels')).toHaveAttribute('aria-pressed', 'true');
   const panel = weatherPanel(page);
   await page.getByLabel('Explore your stay').selectOption('0');
-  await expect(panel.getByRole('status')).toContainText('No forecast shown yet');
+  await expect(panel.getByRole('status')).toContainText('Clear · 15–24°C');
   const forecastRequests = forecasts.length;
   expect(forecastRequests, 'the forecast loads with the page').toBeGreaterThan(0);
   await expect(page.getByText('Step 1 · Dates and guests')).toBeVisible();
@@ -172,7 +172,9 @@ test('at 320px the chosen date shows the forecast only when it is loaded, and ne
   const panel = weatherPanel(page);
   const status = panel.getByRole('status');
   await page.getByLabel('Explore your stay').selectOption('0');
+  await expect(page.getByLabel('Check-in')).toHaveValue('2026-10-19');
   // A week out: a forecast exists, but the app loads only today and tomorrow.
+  await page.getByLabel('Check-in').fill('2026-10-26');
   await expect(panel.getByRole('heading')).toHaveText('Sun and weather for Mon 26 Oct');
   await expect(status).toContainText('No forecast shown yet');
   await expect(status).toContainText('It shows here from the day before.');
@@ -320,4 +322,62 @@ test('stay outlook defaults to first morning and changes every sun/weather view 
   expect(forecasts.length).toBe(initialCount);
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
+});
+
+test('a stay opens on tonight, with the real forecast for its first morning', async ({ page, baseURL }) => {
+  const { errors } = await boot(page, baseURL);
+  await expect(page.getByLabel('Check-in')).toHaveValue('2026-10-19');
+  await expect(weatherPanel(page).getByRole('heading')).toHaveText('Sun and weather for Tue 20 Oct');
+  await expect(weatherPanel(page).getByRole('status')).toContainText('Clear · 15–24°C');
+  expect(errors).toEqual([]);
+});
+
+for (const width of [320, 390]) {
+  test(`tables at ${width}px: a sunny table and a fireside table each book as a demo, and changing the time closes the review`, async ({ page, baseURL }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const { errors, external } = await boot(page, baseURL, { path: '/?bookingPreview=1&kind=table' });
+    await expect(tab(page, 'Tables')).toHaveAttribute('aria-pressed', 'true');
+    // 11am: brunch has started, so lunch today is next.
+    await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-10-19');
+    await expect(page.getByLabel('Time')).toHaveValue('lunch');
+    await expect(page.getByLabel('Time').locator('option[value=brunch]')).toHaveAttribute('disabled');
+    const garden = page.getByRole('article', { name: 'The Golden Garden' });
+    const ember = page.getByRole('article', { name: 'The Ember Room' });
+    await expect(garden).toContainText('Sun all through these hours');
+    await expect(garden.locator('[data-sun-graph]')).toHaveCount(1);
+    await expect(ember.locator('[data-sun-graph]')).toHaveCount(0);
+    await expect(ember).toContainText('The fire isn’t confirmed as lit.');
+    const shot = testInfo.outputPath(`tables-${width}.png`);
+    await page.screenshot({ path: shot, animations: 'disabled' });
+    await testInfo.attach('Tables', { path: shot, contentType: 'image/png' });
+
+    await garden.getByRole('button', { name: 'Preview booking: The Golden Garden' }).tap();
+    const review = page.getByRole('region', { name: 'Review your demo table' });
+    await expect(review).toContainText(/Mon 19 Oct · Lunch, 12pm–2pm/);
+    await expect(review).toContainText('Sun all through these hours');
+    await page.getByLabel('Time').selectOption('dinner');
+    await expect(review).toHaveCount(0);
+    await expect(garden).toContainText(/dark from 7:\d\dpm/);
+
+    await ember.getByRole('button', { name: 'Preview booking: The Ember Room' }).tap();
+    await expect(review).toContainText('Inside, beside the fireplace');
+    await expect(review).toContainText('Dinner, 6pm–8pm');
+    await review.getByRole('button', { name: 'Confirm demo booking' }).tap();
+    const done = page.getByRole('region', { name: 'Demo booking confirmed' });
+    await expect(done.getByRole('heading', { name: 'Demo booking confirmed' })).toBeFocused();
+    await expect(done.getByRole('status')).toHaveText('No reservation was made and nothing was charged.');
+    for (const button of await page.getByRole('group', { name: 'Explore a category' }).getByRole('button').all()) {
+      expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      expect(await button.evaluate(element => element.scrollWidth <= element.clientWidth + 1), 'tab text fits').toBe(true);
+    }
+    expect(await page.locator('.ss-book-preview').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+  });
+}
+
+test('late in the evening a table opens on tomorrow, not on a sitting that has gone', async ({ page, baseURL }) => {
+  await boot(page, baseURL, { path: '/?bookingPreview=1&kind=table', clock: new Date('2026-10-19T09:00:00Z') });
+  await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-10-20');
+  await expect(page.getByLabel('Time')).toHaveValue('brunch');
 });

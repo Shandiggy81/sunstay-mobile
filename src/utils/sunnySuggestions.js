@@ -4,10 +4,11 @@
  * context posted to chat-sunny.
  */
 
-import { normaliseTag } from './venueOfferings.js';
+import { dogsOutsideOnly, normaliseTag } from './venueOfferings.js';
 import { formatHour } from './sunForecastState.js';
 import { rainClauseWord, skyNow } from './skyNow.js';
 import { venueSubtitle } from './venueSubtitle.js';
+import { foodAndDrinkVenues } from './sunnyAsk.js';
 
 export const MAX_SUGGESTIONS = 3;
 
@@ -49,7 +50,9 @@ function byScore(venues, scoreFn) {
 
 /**
  * Up to three venues for a quick action, best sun score first. A null tag
- * (the "sunny" actions) ranks every venue by score.
+ * (the "sunny" and lunch actions) ranks every venue to eat or drink by score:
+ * a gallery or a public square's open site scores high for sun, but it isn't
+ * a lunch or a sunny table.
  *
  * @param {object[]} venues
  * @param {string|null} tag
@@ -57,7 +60,7 @@ function byScore(venues, scoreFn) {
  */
 export function suggestVenuesForTag(venues, tag, scoreFn) {
     if (!Array.isArray(venues)) return [];
-    const pool = tag ? venues.filter((v) => venueHasTag(v, tag)) : venues.filter(Boolean);
+    const pool = tag ? venues.filter((v) => venueHasTag(v, tag)) : foodAndDrinkVenues(venues);
     return byScore(pool, scoreFn).slice(0, MAX_SUGGESTIONS);
 }
 
@@ -88,6 +91,12 @@ export function isDogIntent(text) {
 }
 
 export const BRUCEY_LINE = "Brucey's sniffed these out 🐾";
+
+/** Brucey's line above his picks. It names any that allow dogs outside only, so nobody plans to sit inside with theirs. */
+export function bruceyLine(venues) {
+    const outside = (Array.isArray(venues) ? venues : []).filter(dogsOutsideOnly).map((venue) => suggestionCardDetails(venue).name);
+    return outside.length ? `${BRUCEY_LINE} Dogs are welcome outside only at ${new Intl.ListFormat('en-AU').format(outside)}.` : BRUCEY_LINE;
+}
 
 // One chip per part of the day, each with a clay icon and the filter it applies.
 const TIME_CHIPS = Object.freeze([

@@ -80,18 +80,22 @@ describe('sunnyWarmthAnswer with the repo venue data', () => {
         assert.deepEqual(r.required, ['fireplace', 'pet']);
         assert.equal(r.dog, true);
         assert.equal(r.place, null);
-        // A real fire leads; electric ones say so. The Espy (no dogs listed) and
-        // The Vineyard (dogs, no heating) are left out.
-        assert.deepEqual(ids(r), ['dv-05', 'dv-01', 'holy-grail']);
-        assert.equal(r.reply, "These three venues list a fireplace and are dog friendly. Wonderland Bar and Holy Grail have electric fireplaces. I can't see whether the fire is lit right now, so check with the venue before you head over.");
+        // A real fire leads; electric ones say so. The Vineyard (dogs, no
+        // heating) is left out, and Holy Grail is the fourth match of three shown.
+        assert.deepEqual(ids(r), ['dv-05', 'dv-21', 'dv-01']);
+        assert.equal(r.matches, 4);
+        assert.equal(r.reply, "4 venues list a fireplace and are dog friendly, including these three. Wonderland Bar's fireplace is electric. I can't see whether the fire is lit right now, so check with the venue before you head over.");
         assertNoLiveClaim(r.reply);
+        const windsor = sunnyWarmthAnswer('dog friendly fireplace in Windsor', demoVenues);
+        assert.deepEqual(ids(windsor), ['dv-01', 'holy-grail']);
+        assert.match(windsor.reply, /Wonderland Bar and Holy Grail have electric fireplaces\./);
     });
 
     it('keeps the suburb as a requirement in a combined ask', () => {
         const r = sunnyWarmthAnswer('dog friendly fireplace in St Kilda', demoVenues);
-        assert.deepEqual(ids(r), ['dv-05']);
-        assert.equal(r.matches, 1);
-        assert.match(r.reply, /^In St Kilda, this venue lists a fireplace and is dog friendly\./);
+        assert.deepEqual(ids(r), ['dv-05', 'dv-21']);
+        assert.equal(r.matches, 2);
+        assert.match(r.reply, /^In St Kilda, these two venues list a fireplace and are dog friendly\./);
     });
 
     it('says which features never meet at one venue', () => {
@@ -101,7 +105,7 @@ describe('sunnyWarmthAnswer with the repo venue data', () => {
         assert.equal(
             r.reply,
             "I couldn't confirm a St Kilda venue that lists a fireplace, lists heated outdoor seating and is dog friendly. "
-            + '2 list a fireplace, 2 list heated outdoor seating and 2 are dog friendly, but no single venue has all of them. '
+            + '2 list a fireplace, 2 list heated outdoor seating and 3 are dog friendly, but no single venue has all of them. '
             + "2 of those venues have no heating details on record, so it's worth asking them directly.",
         );
     });

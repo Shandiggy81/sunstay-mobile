@@ -8,6 +8,10 @@ export function normalizeVenueRow(row) {
         return value;
     };
 
+    // lat and lng stay Number() below, so a missing one reads as 0. Mark the row
+    // so Ask Sunny's "Show on map" can leave it off; nothing else reads this.
+    const missing = (value) => value == null || (typeof value === 'string' && value.trim() === '');
+    const missingCoordinates = missing(row.lat) || missing(row.lng);
     const tags = Array.isArray(row.tags) ? row.tags : parseJson(row.tags, []);
     const happyHour = parseJson(row.happyHour, null);
     const shielding = parseJson(row.shielding, null);
@@ -23,6 +27,7 @@ export function normalizeVenueRow(row) {
         lat: Number(row.lat),
         lng: Number(row.lng),
         venueName: row.venueName || row.name || 'Unnamed venue',
+        ...(missingCoordinates ? { missingCoordinates: true } : {}),
     };
 }
 

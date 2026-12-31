@@ -77,6 +77,19 @@ export function windFactorView({ factor, source, type, note = null, illustrative
     };
 }
 
+/**
+ * The wind here now against the wind in the open, in a sentence. A gap under
+ * 3 km/h is about the same, and without both speeds it gives the share.
+ */
+export function shelterLine({ openKmh, hereKmh, share }) {
+    const open = finite(openKmh), here = finite(hereKmh);
+    if (open === null || here === null) return `${share}.`;
+    if (open < 6 && here < 6) return `Hardly any wind right now: ${here} km/h here.`;
+    if (Math.abs(open - here) < 3) return `About the same as out in the open: ${here} km/h here now.`;
+    const word = here > open ? 'Windier' : here >= open * 0.67 ? 'A bit calmer' : here >= open * 0.34 ? 'Calmer' : 'Much calmer';
+    return `${word} than out in the open: ${here} km/h here now, ${open} km/h out there.`;
+}
+
 export const WIND_FACTOR_STEPS = Object.freeze(['Sheltered', 'Partly sheltered', 'Open', 'Funnels wind']);
 
 /** km/h at the venue for one forecast row; the regional wind only when no exposure was worked out. */

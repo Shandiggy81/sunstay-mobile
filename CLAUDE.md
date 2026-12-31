@@ -41,11 +41,15 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
 
 ## Entry points and data flow
 - `index.html` → `src/main.jsx`: Sentry init → `watchSessionCrashes` → `<App/>` in `StrictMode`.
-- `/?bookingPreview=1&kind=hotel|stay|property` renders `src/components/BookingPreview.jsx` in place of App (a full
+- `/?bookingPreview=1&kind=hotel|stay|table|property` renders `src/components/BookingPreview.jsx` in place of App (a full
   page load, so the map never loads). It is a demo of fictional listings (`src/data/bookingDemoListings.js`, helpers in
   `src/utils/bookingDemo.js`): no live inventory, booking or payment. Its one network read is the shared Melbourne
   forecast (its own `WeatherProvider`: once per page load, never per date or card). The home sheet's "Stays" and
   "Properties" doors (`HomeDemoLinks.jsx`) open it; keep it labelled Demo and apart from live venues and stays.
+- `join.html` → `src/join/main.js` is the early access page at `/join`: a second Vite entry in plain JavaScript, with no React or map.
+  Sign-ups are off (it says nothing was saved) until Netlify builds with `VITE_JOIN_SIGNUPS=1`.
+  They go through the Edge Function `join-early-access` (rate limits, hidden trap field, 300 a day) into
+  `early_access_signups`, which only the service role can read. If a save fails, the page says the person isn't on the list.
 - A chosen date's weather (`src/utils/stayDateWeather.js`, used by the demo and `HotelSunReport`): the forecast covers
   2 days (`forecast_days: '2'`); a later date inside a week says "No forecast shown yet", past a week "Too early for a
   forecast". Typical climate is a link to the Bureau's averages, never a forecast or a chance of sun.

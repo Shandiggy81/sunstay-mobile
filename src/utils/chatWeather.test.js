@@ -17,7 +17,7 @@ const live = {
 describe('readChatWeather', () => {
   it('reads the fields WeatherContext provides', () => {
     const cw = readChatWeather(live);
-    assert.deepEqual(cw, { available: true, temp: 13, uv: 3, cloud: 40, windKmh: 18, rain: null });
+    assert.deepEqual(cw, { available: true, temp: 13, uv: 3, cloud: 40, windKmh: 18, rain: null, extremeHeat: false });
     assert.equal(chatTempText(cw), '13°C');
     assert.equal(chatUvText(cw), "UV's at 3 right now");
   });

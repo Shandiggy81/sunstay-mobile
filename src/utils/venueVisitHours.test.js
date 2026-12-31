@@ -22,7 +22,7 @@ test('Espy Thursday at 10:55 still shows the weather but only recommends noon or
     assert.equal(goodTimes(model, chart).best.range, 'Now – 6pm');
     const advice = goodTimes(model, chart, hours);
     assert.equal(advice.best.range, '12pm – 6pm');
-    assert.deepEqual(advice.pills.map(pill => pill.hour), [12, 13, 14, 15, 16, 17]);
+    assert.deepEqual(advice.also, []);
     assert.equal(goodTimes(model, chart, venueVisitHours(ESPY, local(thursday, '12:00'))).best.range, 'Now – 6pm');
 });
 

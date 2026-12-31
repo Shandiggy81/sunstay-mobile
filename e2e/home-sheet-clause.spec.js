@@ -287,3 +287,22 @@ test('manual 8pm stays a daytime preview after sunset until Back to now', async 
   await expect(condition).toHaveAttribute('data-header-condition', 'dark');
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });
+
+// A feels-like of 37° and a strong northerly: the list used to stay "Sunniest first".
+test('extreme heat leads with shade, not sun, and the guest can still switch it off', async ({ page, baseURL }, testInfo) => {
+  const hot = structuredClone(weather);
+  Object.assign(hot.current, { apparent_temperature: 37, wind_speed_10m: 40, wind_gusts_10m: 60 });
+  hot.hourly.apparent_temperature = hot.hourly.time.map(() => 37);
+  const errors = await boot(page, baseURL, melbourne(13), hot);
+  await expect(clause(page)).toHaveText(/^very hot · \d+ with shade$/);
+  await expect(clause(page).locator('img')).toHaveAttribute('src', clayIcon('thermometer'));
+  await openList(page);
+  await expect(list(page).locator('.ss-explore-sort')).toHaveText('Shade first');
+  await expect(list(page).getByRole('button', { name: /^Venue: / }).first()).toContainText(/Shaded seating|Covered seating/);
+  const shot = testInfo.outputPath('heat-list.png');
+  await page.screenshot({ path: shot, animations: 'disabled' });
+  await testInfo.attach('Extreme heat list', { path: shot, contentType: 'image/png' });
+  await list(page).getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(list(page).locator('.ss-explore-sort')).toHaveText('Sunniest first');
+  expect(errors).toEqual([]);
+});

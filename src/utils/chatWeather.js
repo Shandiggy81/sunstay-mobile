@@ -9,10 +9,14 @@
  * (citySkyNow, skyNow.js), not a rule of the chat's own: `rain` is 'raining'
  * only with rain in the current reading, 'likely' when the reading is dry but
  * this hour's forecast is rain, otherwise null.
+ *
+ * `extremeHeat` is the home list's rule too (extremeHeatNow): a feels-like at or
+ * over 34° while the sun is up.
  */
 
 import { chatWindKmh } from './windUnits.js';
 import { citySkyNow } from './venueSun.js';
+import { extremeHeatNow } from './homeConditions.js';
 
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
@@ -21,7 +25,7 @@ const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ?
  * @param {{ now?: Date, sky?: ReturnType<typeof citySkyNow> }} [options] `sky` when the caller already has it
  */
 export function readChatWeather(weather, { now = new Date(), sky } = {}) {
-  const empty = { available: false, temp: null, uv: null, cloud: null, windKmh: null, rain: null };
+  const empty = { available: false, temp: null, uv: null, cloud: null, windKmh: null, rain: null, extremeHeat: false };
   if (!weather || typeof weather !== 'object' || weather.unavailable || weather.source === 'demo') return empty;
 
   const temp = finite(weather.main?.temp) ?? finite(weather.temp);
@@ -36,6 +40,7 @@ export function readChatWeather(weather, { now = new Date(), sky } = {}) {
     cloud,
     windKmh: chatWindKmh(weather),
     rain: verdict?.rain ?? null,
+    extremeHeat: extremeHeatNow(weather),
   };
 }
 

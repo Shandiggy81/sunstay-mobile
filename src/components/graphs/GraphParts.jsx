@@ -1,4 +1,3 @@
-import { WIND_BANDS, windScalePosition } from '../../utils/weatherScales.js';
 import './graphs.css';
 
 /** What a graph's colours mean. Only the ones it uses are listed. */
@@ -21,16 +20,3 @@ export function WindDial({ towards, className = '' }) {
     );
 }
 
-/** The five wind words in the colours the wind map uses, with a marker at `kmh`. */
-export function WindScale({ kmh = null }) {
-    const at = windScalePosition(kmh);
-    return (
-        <div className="ss-graph-winds" role="img"
-            aria-label={`Wind colours in km/h: ${WIND_BANDS.map((band, i) => `${band.label} from ${band.from}${i === WIND_BANDS.length - 1 ? ' and over' : ''}`).join(', ')}.`}>
-            {at != null && <b style={{ left: `${at * 100}%` }} />}
-            {WIND_BANDS.map((band, i) => (
-                <span key={band.key}><i style={{ background: band.day }} />{band.label}<small>{band.from}{i === WIND_BANDS.length - 1 ? '+' : ''}</small></span>
-            ))}
-        </div>
-    );
-}

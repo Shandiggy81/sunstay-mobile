@@ -25,9 +25,11 @@ import { venueIcon } from '../utils/clayIcons';
 import { sunnyFocusVenues } from '../utils/venueAmenities';
 import { sunnyWarmthAnswer } from '../utils/sunnyWarmth';
 import { venuesNamedInText, withNamedVenues } from '../utils/venueNameMatch.js';
+import { sunnyMapVenues } from '../utils/sunnyMapVenues.js';
+import { asksForFoodOrDrink, noMatchReply, sunnyMaySpeakOfSun } from '../utils/sunnyAsk.js';
 import { citySkyNow, venueSunForecast } from '../utils/venueSun';
 import {
-  BRUCEY_LINE,
+  bruceyLine,
   isDogIntent,
   resolveSuggestedVenues,
   suggestionCardDetails,
@@ -159,6 +161,11 @@ const ChatWidget = ({
     (venue) => venueDisplayScore(venue, { byId, todMinutes, calculateSunScore, now: new Date(scoreNow) }),
     [byId, todMinutes, calculateSunScore, scoreNow],
   );
+  // For "Shade right now": the least sunny first, unknown readings last.
+  const leastSunFor = (venue) => {
+    const score = scoreFor(venue);
+    return score == null ? null : 100 - score;
+  };
 
   const [messages, setMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -236,13 +243,13 @@ const ChatWidget = ({
       if (dog) await addBotMsg("Brucey couldn't sniff out a dog-friendly spot nearby right now.", 400, { avatar: 'brucey' });
       return;
     }
-    if (dog) await addBotMsg(BRUCEY_LINE, 450, { avatar: 'brucey', venues: picked });
+    if (dog) await addBotMsg(bruceyLine(picked), 450, { avatar: 'brucey', venues: picked });
     else await addBotMsg('', 450, { venues: picked });
   };
 
   const suggestFor = (item) => {
     if (!item || item.suggest === false || item.tag === undefined) return Promise.resolve();
-    return addVenueCards(suggestVenuesForTag(venues, item.tag, scoreFor), { dog: item.tag === DOG_TAG });
+    return addVenueCards(suggestVenuesForTag(venues, item.tag, item.leastSun ? leastSunFor : scoreFor), { dog: item.tag === DOG_TAG });
   };
 
   const openVenue = (venue) => {
@@ -296,6 +303,8 @@ const ChatWidget = ({
     }
 
     setIsTyping(true);
+    const askText = [...history].reverse().find((m) => m?.type === 'user')?.text;
+    const sunForecast = venueSunForecast({ venue: CBD, weather: forecastWeather });
     // sunnyContext is POST-only — never appended to the on-screen transcript.
     const result = await postChatSunny({
       supabaseUrl,
@@ -306,16 +315,17 @@ const ChatWidget = ({
         timeOfDay: todMinutes,
         activeVenue: selectedVenue,
         visibleById: byId,
-        forecast: venueSunForecast({ venue: CBD, weather: forecastWeather }),
+        forecast: sunForecast,
         weather: forecastWeather,
+        // A lunch or a drink never gets a gallery or a square, and Sunny gets
+        // no sun times at night, for tonight or without today's forecast.
+        foodOrDrink: asksForFoodOrDrink(askText),
+        withSun: sunnyMaySpeakOfSun(askText, sunForecast),
         venues,
         sunMomentsById,
         // "Sunny near 3141?" / "…in South Yarra?": send that place's venues too,
         // and any venue the guest named ("Wonderland bar"), wherever the map is.
-        place: withNamedVenues(
-          sunnyFocusVenues([...history].reverse().find((m) => m?.type === 'user')?.text, venues),
-          venuesNamedInText([...history].reverse().find((m) => m?.type === 'user')?.text, venues),
-        ),
+        place: withNamedVenues(sunnyFocusVenues(askText, venues), venuesNamedInText(askText, venues)),
       }),
     });
     if (!result.ok) {
@@ -379,6 +389,14 @@ const ChatWidget = ({
       return;
     }
 
+    // Nothing listed has every feature asked for ("pram-friendly bar in
+    // Fitzroy"): say so, rather than offer venues without them.
+    const noMatch = venuesNamedInText(text, venues).length ? null : noMatchReply(sunnyFocusVenues(text, venues));
+    if (noMatch) {
+      await addBotMsg(noMatch);
+      return;
+    }
+
     const history = [{ type: 'bot', text: greeting }, ...messages, { type: 'user', text }];
     const handled = await askSunny(history);
     if (handled) return;
@@ -417,8 +435,15 @@ const ChatWidget = ({
   };
 
   const latestRows = messages.findLastIndex(message => message.venues?.length);
-  const mapAction = hasActed && onShowOnMap && (
-    <button type="button" className="ss-sunny-map-action" onClick={onShowOnMap}>Show on map</button>
+  // "Show on map" maps exactly the latest recommendation's places that match a
+  // live venue and can be pinned; with none, there is no button. Once a newer
+  // message follows it (a later ask, or an answer with no places), the older
+  // picks are no longer offered.
+  const mapPicks = latestRows < 0 || latestRows !== messages.length - 1
+    ? []
+    : sunnyMapVenues(messages[latestRows].venues, venues);
+  const mapAction = hasActed && onShowOnMap && mapPicks.length > 0 && (
+    <button type="button" className="ss-sunny-map-action" onClick={() => onShowOnMap(mapPicks)}>Show on map</button>
   );
 
   return createPortal(
@@ -473,7 +498,6 @@ const ChatWidget = ({
             </div>
           ))}
           {isTyping && <TypingIndicator reducedMotion={reducedMotion} />}
-          {latestRows < 0 && mapAction}
         </div>
 
         <div className="ss-sunny-composer">

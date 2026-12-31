@@ -129,7 +129,7 @@ const FilterSheet = ({
                                     aria-checked={autoWeather} onClick={() => onAutoWeather(!autoWeather)}>
                                     <img src={CLAY_ICON_URLS['sun-cloud']} alt="" width={40} height={40} draggable={false} />
                                     <span className="ss-partner-toggle-label">Automatic weather order{' '}
-                                        <small>Dry, warm or sheltered places first when it’s wet, cold or windy. Hides nothing.</small></span>
+                                        <small>Dry, shaded, warm or sheltered places first when it’s wet, very hot, cold or windy. Hides nothing.</small></span>
                                     <span className="ss-partner-switch" aria-hidden="true"><span /></span>
                                 </button>
                             </section>

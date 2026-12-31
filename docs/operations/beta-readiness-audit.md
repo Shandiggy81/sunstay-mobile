@@ -1,5 +1,7 @@
 # SunStay public beta readiness
 
+Current status, blockers and running costs are in [`public-beta-readiness.md`](public-beta-readiness.md).
+
 The venue discovery flows are ready for a guided Melbourne demo with sample data and source disclosures. An unassisted public beta should wait for consistent reading freshness, date-safe stay results, verified inventory and explicit confidence at the outdoor-space level. The evidence supports a model of potential sunlight and local exposure. Actual seated conditions, room assignment, live amenities and availability require their own verification.
 
 ## Engineering baseline

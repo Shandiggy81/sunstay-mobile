@@ -73,6 +73,7 @@ import { canShowHotelSunReport } from '../utils/hotelSunReportRoute.js';
 import { hourlyStrip, isNightAt, sunSentence, venueFeelsLike, venueSunForecast } from '../utils/venueSun';
 import { skyNow } from '../utils/skyNow.js';
 import { venueAccessFacts } from '../utils/venueAccess.js';
+import { detailsWaitLine } from '../utils/venueDetailsWait.js';
 import { venueShareMessage, venueShareUrl } from '../utils/venueLink.js';
 import { usePublicAccessibleToilet } from '../hooks/usePublicAccessibleToilet.js';
 import { usePartnerTools } from '../hooks/usePartnerTools.js';
@@ -287,8 +288,10 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   };
 
+  // The match can arrive before the venue's own rooms, when no room is marked yet.
+  const matchShown = Boolean(stayMatch?.bestRoom && venue?.roomTypes?.includes?.(stayMatch.bestRoom));
   useEffect(() => {
-    if (!stayMatch?.bestRoom) return;
+    if (!matchShown) return;
     const frame = requestAnimationFrame(() => {
       const scroller = scrollerRef.current;
       const target = scroller?.querySelector('[data-matching-room="true"]');
@@ -296,7 +299,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
       if (target) scroller.scrollTo({ top: scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 80, behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [venue?.id, stayMatch?.bestRoom]);
+  }, [venue?.id, stayMatch?.bestRoom, matchShown]);
 
   const handleScroll = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -805,8 +808,8 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       {onCenter && hasValidCoordinates ? <button type="button" onClick={() => onCenter(venue)} className="ss-venue-text-action ss-action ss-action--tertiary">Map</button>
                         : mapsUrl ? <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="ss-venue-text-action ss-action ss-action--tertiary">Map</a> : null}
                     </div> : null}
-                    <AboutAndHours hours={hoursView} websiteUrl={visitHours?.note ? ESPY_HOURS_URL : share.websiteUrl} />
-                    <AccessSection access={venueAccessFacts(withPartnerAccess(venue, partnerTools))} publicToilet={publicToilet} />
+                    <AboutAndHours hours={hoursView} waiting={detailsWaitLine(details, 'opening hours')} websiteUrl={visitHours?.note ? ESPY_HOURS_URL : share.websiteUrl} />
+                    <AccessSection access={venueAccessFacts(withPartnerAccess(venue, partnerTools))} waiting={detailsWaitLine(details, 'access details')} publicToilet={publicToilet} />
                     <AreaRulesSection areas={partnerAreaRules} />
                     <MenuSection menu={partnerMenu} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />

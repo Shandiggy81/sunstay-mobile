@@ -17,14 +17,14 @@ function phoneReport(block) {
   });
 }
 
-/** The wind chart's hour labels stay inside the chart, the first and last included. */
+/** The wind slider's hour labels stay inside its panel, the first and last included. */
 async function expectWindTicksInside(card) {
   const overhang = await card.locator('[data-wind-ticks] span').evaluateAll(spans => spans.map((span) => {
-    const chart = span.closest('[data-wind-chart]').getBoundingClientRect();
+    const chart = span.closest('.ss-wind-today__panel').getBoundingClientRect();
     const label = span.getBoundingClientRect();
     return { label: span.textContent, left: Math.round(chart.left - label.left), right: Math.round(label.right - chart.right) };
   }).filter(tick => tick.left > 0 || tick.right > 0));
-  expect(overhang, 'hour labels past the wind chart’s edge').toEqual([]);
+  expect(overhang, 'hour labels past the wind panel’s edge').toEqual([]);
 }
 
 /** The strip at the top says there is no good time outside left today, and why. */
@@ -95,14 +95,13 @@ test('one verdict for sun and wind, and the slider moves the whole card at 390×
   await expect(card.locator('[data-scene-pill]')).toHaveText('Now');
   await expect(card.locator('[data-scene-icon="sun"]').first()).toBeVisible();
   await expect(card.locator('[data-scene-gold]').first()).toBeAttached();
-  // The wind section: its sentence uses the wind tile's word, and it draws every hour of the day.
+  // The wind section: its sentence uses the wind tile's word, and the day is told in tiles, not bars.
   const wind = card.locator('[data-wind-today]');
   await expect(wind.locator('[data-wind-today-line]')).toHaveText(new RegExp(`^${windWord} here now\\.`));
-  expect(await wind.locator('[data-wind-col]').count()).toBeGreaterThan(10);
-  // The sun graph and the wind bars share one set of colours, hours and one time.
+  await expect(wind.locator('[data-wind-parts] li')).toHaveText([/^Morning/, /^Afternoon .+ up to \d+ km\/h$/, /^Evening/]);
+  // The sun graph shares the slider's hours and its one time.
   await expect(card.locator('[data-day-sun] svg[data-sun-graph="full"]')).toBeVisible();
   await expect(card.locator('[data-sun-legend]')).toContainText('sun');
-  await expect(wind.locator('[data-wind-bar]').first()).toBeVisible();
   await expectPhoneReady(page, card);
   await attachSceneScreenshot(page, card, testInfo, 'clear');
 
@@ -221,7 +220,7 @@ test('missing wind keeps the sunny scene and omits unsupported comfort advice', 
   // The wind section says so once, with no chart and no good times to judge.
   const section = card.locator('[data-wind-today]');
   await expect(section.locator('[data-wind-today-line]')).toHaveText('Wind forecast unavailable here now.');
-  await expect(section.locator('[data-wind-chart]')).toHaveCount(0);
+  await expect(section.locator('[data-wind-parts], [data-wind-times]')).toHaveCount(0);
   await expect(card.locator('[data-glance="best"]')).toHaveCount(0);
   await expect(card.locator('[data-outside-verdict]')).toHaveCount(0);
   await attachSceneScreenshot(page, card, testInfo, 'wind-unavailable');
@@ -246,11 +245,8 @@ test('after dark the verdict says so and offers no times; building shade shows i
   await expect(card.locator('[data-glance="best"]')).toHaveCount(0);
   await expect(card.locator('[data-tonight-feel]')).toBeVisible();
   const wind = card.locator('[data-wind-today]');
-  // The chosen hour's ring stays sharp on a faded night hour; only what's inside it fades.
-  const chosen = wind.locator('[data-wind-col][data-chosen]');
-  await expect(chosen).toHaveAttribute('data-night', 'true');
-  await expect(chosen).toHaveCSS('opacity', '1');
-  await expect(chosen.locator('.ss-wind-today__plot')).toHaveCSS('opacity', '0.6');
+  // One part of the day left isn't worth a tile.
+  await expect(wind.locator('[data-wind-parts]')).toHaveCount(0);
   expect(errors, 'Unhandled browser errors').toEqual([]);
 
   // With a stored horizon the scene and the graph show the buildings' shade. The graph sits
@@ -261,6 +257,9 @@ test('after dark the verdict says so and offers no times; building shade shows i
   const moments = card.getByRole('region', { name: 'Beer Garden Sun', exact: true });
   await expect(moments.getByRole('list', { name: 'Sun moments' })).toBeVisible();
   await expect(moments.locator('svg[data-sun-graph="full"]')).toHaveCount(1);
+  // One short answer a moment, with no list of times or time zone to work through.
+  await expect(moments.locator('.ss-venue-moment-answer')).toHaveText(Array(4).fill(
+    /^(Some sun|(Sun|Some sun) (throughout|on and off|from \d{1,2}(:\d{2})?[ap]m|until \d{1,2}(:\d{2})?[ap]m|\d.*[ap]m)|Shade|Cloud forecast|Rain forecast)$/));
   await expect(card.locator('[data-scene-clear]').first()).toBeAttached();
   // The verdict for now and the scene read the same hour state.
   const sceneState = await card.locator('[data-clay-scene]').getAttribute('data-scene-state');
@@ -463,6 +462,21 @@ test('Espy shows its outdoor weather before opening but starts visit advice at n
   expect(errors).toEqual([]);
 });
 
+test('strong gusts: the wind warning and the best time never disagree', async ({ page, baseURL }) => {
+  // Steady wind stays comfortable; only the gusts are strong, until 3pm.
+  const gusty = forecastWith(w => {
+    Object.assign(w.current, { wind_speed_10m: 21, wind_gusts_10m: 40 });
+    w.hourly.wind_speed_10m.fill(21);
+    w.hourly.wind_gusts_10m = w.hourly.time.map(stamp => (Number(stamp.slice(11, 13)) < 15 ? 40 : 24));
+  });
+  const { errors } = await boot(page, baseURL, melbourne(11), { horizon: Array(36).fill(0), forecast: gusty });
+  await page.goto('/?venue=dv-11');
+  const card = page.getByRole('article', { name: 'Good Heavens Rooftop', exact: true });
+  await expect(card.locator('[data-wind-today-line]')).toContainText('Sheltered or indoor tables are the better pick.');
+  await expect(card.locator('[data-glance="best"]')).toContainText('3pm – ');
+  expect(errors).toEqual([]);
+});
+
 function heatForecast(isHot) {
   return forecastWith(w => {
     Object.assign(w.current, { wind_speed_10m: 4, wind_gusts_10m: 6 });
@@ -484,7 +498,7 @@ for (const [scenario, isHot] of [
     await page.goto('/?venue=dv-21');
     const card = page.getByRole('article', { name: 'The Espy', exact: true });
     await expect(card.locator('[data-clay-scene]')).toBeVisible();
-    await expect(card.locator('[data-wind-chart]')).toBeVisible();
+    await expect(card.locator('[data-wind-parts]')).toBeVisible();
     await card.getByRole('slider', { name: 'Wind hour', exact: true }).fill('14');
     await expect(card.getByRole('slider', { name: 'Time of day', exact: true })).toHaveValue('14');
     await expect(card.locator('[data-wind-readout]')).toContainText(/feels like (?:3[4-9]|[45]\d)°/i);

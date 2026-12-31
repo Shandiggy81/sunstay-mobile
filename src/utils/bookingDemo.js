@@ -48,6 +48,25 @@ export function tradingHoursLabel(hours) {
   return `${hours.label}, ${formatHour(hours.from)}–${formatHour(hours.to)}`;
 }
 
+// When a demo table is held, venue-local. Same shape as TRADING_HOURS.
+export const TABLE_SITTINGS = Object.freeze([
+  { key: 'brunch', label: 'Brunch', from: 9, to: 11 },
+  { key: 'lunch', label: 'Lunch', from: 12, to: 14 },
+  { key: 'afternoon', label: 'Afternoon', from: 15, to: 17 },
+  { key: 'dinner', label: 'Dinner', from: 18, to: 20 },
+]);
+
+/** True once a sitting has started, so it can't be picked for that date any more. */
+export function sittingStarted(date, sitting, now) {
+  return tradingWindow(date, sitting).start <= +now;
+}
+
+/** The sitting to show: the one asked for, or the day's next one when it has started. Null when none is left. */
+export function openSitting(date, key, now) {
+  const open = TABLE_SITTINGS.filter(sitting => !sittingStarted(date, sitting, now));
+  return open.find(sitting => sitting.key === key) ?? open[0] ?? null;
+}
+
 /** The trading hours on a venue-local date as epoch milliseconds. */
 export function tradingWindow(date, hours, timeZone = BOOKING_DEMO_TIME_ZONE) {
   return { start: +venueTimeAt(date, hours.from, timeZone), end: +venueTimeAt(date, hours.to, timeZone) };
@@ -168,7 +187,7 @@ const confirmedOn = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 's
  * the host hasn't confirmed. The sun on it is modelled in every case.
  */
 export function demoOutdoorEvidence(listing, now = new Date()) {
-  if (!listing || listing.kind === 'property') return null;
+  if (!listing || listing.kind === 'property' || listing.kind === 'table') return null;
   const { room } = listing;
   const at = days => new Date(+now + days * DAY).toISOString();
   const fact = room && { state: EVIDENCE.HOTEL_CONFIRMED, confirmedAt: at(-room.confirmedDaysAgo), expiresAt: at(365) };
