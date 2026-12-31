@@ -291,7 +291,8 @@ async function attachStayPlanScreenshot(page, card, testInfo, weatherLabel) {
   await expect(card).toHaveCSS('transform', 'none');
   await expect(card.locator('xpath=..')).toHaveCSS('opacity', '1');
   const building = card.locator('[data-building-sun]');
-  // The building tops the card. Opened from the Stays list, the card starts at the matched side.
+  // The building tops the card. Opened from the Stays list, the card goes to the matched side first.
+  await expect(card.locator('[data-matching-room="true"]')).toBeInViewport();
   await card.locator('[data-venue-card-scroller]').evaluate(scroller => scroller.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(building).toBeInViewport({ ratio: 0.95 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));

@@ -269,6 +269,9 @@ for (const [kind, open] of [
     });
     expect(new Set(seen.map(row => row.line)).size, 'the day has several different lines').toBeGreaterThan(3);
     expect(seen.filter(row => row.top !== seen[0].top || row.cut), `at ${width}×${height}`).toEqual([]);
+    // A stay's saved room is as wide as the real button, whatever the font, or a long line could still wrap further.
+    const buttons = await card.locator('.ss-answer__sun > .ss-action').evaluateAll(all => all.map(button => button.getBoundingClientRect().width));
+    expect(new Set(buttons).size, `“Back to now” and the room kept for it at ${width}×${height}`).toBe(1);
   }
   expect(errors, 'Unhandled browser errors').toEqual([]);
 });

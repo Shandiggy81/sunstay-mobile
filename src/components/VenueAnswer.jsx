@@ -36,7 +36,8 @@ export default function VenueAnswer({ when, spokenWhen, headline = null, state =
                     <div key={text} className="ss-answer__sun" aria-hidden="true">
                         <span className="ss-outside__scene-pill" data-hold={hold.when} />
                         <span className="ss-answer__line" data-hold={text} />
-                        {hold.button ? <span className="ss-action ss-action--tertiary" data-hold={BACK} /> : null}
+                        {/* A real button, so it's exactly as wide as the one it keeps room for. */}
+                        {hold.button ? <button type="button" disabled tabIndex={-1} className="ss-action ss-action--tertiary" data-hold={BACK} /> : null}
                     </div>
                 ))}
                 <div className="ss-answer__sun">

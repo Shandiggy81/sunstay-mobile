@@ -296,7 +296,8 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
       const scroller = scrollerRef.current;
       const target = scroller?.querySelector('[data-matching-room="true"]');
       // Just under the header, which is showing by then.
-      if (target) scroller.scrollTo({ top: scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 80, behavior: 'smooth' });
+      if (target) scroller.scrollTo({ top: scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 80,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
   }, [venue?.id, stayMatch?.bestRoom, matchShown]);
