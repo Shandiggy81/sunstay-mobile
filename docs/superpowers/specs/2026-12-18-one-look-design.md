@@ -98,6 +98,10 @@ panel changes. Escape or the cross closes it. Under 1200 px wide it covers the l
 
 ### Refreshed 24 December 2026: approved the same day ("Build it")
 
+Built on `claude/venue-card-picture-first`. While it was being built, #393 replaced the wind bars, the hour chips and the
+shelter's bars with words. The card keeps those: the shelter row opens to one sentence, not bars, and each sun moment gives
+one short answer. Stays and the partner preview keep the new "Good times" block.
+
 The card changed after the picture above was picked: the sun score went (#368), and the sun, best-time and tonight answers
 moved to the top (#382). Where this part and the list above differ, this part wins. Pictures:
 `2026-12-18-one-look/card-refresh-first-screen.webp` and `card-refresh-further-down.webp`.

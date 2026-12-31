@@ -42,9 +42,9 @@
 - `sliderHours({ start, end })` → `[{ hour, at, label }]`: every third hour, plus the last when it is 2 or more after the last label.
 - `<SunSlider range track hours value valueText onHour inputRef />`: `input[type=range]` named "Time of day" on `.ss-outside__slider`, the colours in `--ss-slider-track`, hour labels hidden from screen readers.
 
-- [ ] Write the failing unit tests: gold runs 6:52am to 7:36pm between two night stretches; a rain hour is `hidden` only where the buildings let the sun in; shade between two windows is `shade`; no sun times gives no night; an unknown sky stays `sun` as in the sun graph; two sides that overlap join into one stretch; labels for 6–20 are 6am, 9am, 12pm, 3pm, 6pm, 8pm and for 6–19 stop at 6pm; a one-hour range gives a track and no division by zero.
-- [ ] Run `node --test src/utils/sunSlider.test.js`: FAIL (no module). Implement. Run again: PASS.
-- [ ] Commit "Colour the time slider by the day's sun".
+- [x] Write the failing unit tests: gold runs 6:52am to 7:36pm between two night stretches; a rain hour is `hidden` only where the buildings let the sun in; shade between two windows is `shade`; no sun times gives no night; an unknown sky stays `sun` as in the sun graph; two sides that overlap join into one stretch; labels for 6–20 are 6am, 9am, 12pm, 3pm, 6pm, 8pm and for 6–19 stop at 6pm; a one-hour range gives a track and no division by zero.
+- [x] Run `node --test src/utils/sunSlider.test.js`: FAIL (no module). Implement. Run again: PASS.
+- [x] Commit "Colour the time slider by the day's sun".
 
 ### Task 2: The words
 
@@ -57,8 +57,8 @@
 - `bestGlance(times, { hoursChecked, closingUnknown })`: with no best time and an unknown closing time → `{ tone: 'none', value: 'Check today’s hours', note: 'Holiday closing time isn’t confirmed' }`. `sunGlance` goes.
 - `plainScene(venue, { night })` → a `ClayScene` scene with the venue's spot, no path, no sun, `label: ''`; at night the night sky and moon.
 
-- [ ] Failing unit tests for each line above, then implement, then `npm test`.
-- [ ] Commit "Say the sun line once, and lead a stay with its sides".
+- [x] Failing unit tests for each line above, then implement, then `npm test`.
+- [x] Commit "Say the sun line once, and lead a stay with its sides".
 
 ### Task 3: The picture behind the buttons
 
@@ -69,9 +69,9 @@
 - `.ss-venue-toolbar` is sticky at the top of the scroller with no height of its own, hidden while the compact header shows. The drag area stays 44 px high under the buttons.
 - `compactHeaderAt(picture)` in `VenueCard.jsx`: the picture's height minus 80 px, so the header takes over as the white panel reaches the buttons.
 
-- [ ] Failing browser tests at 390×844: `the picture is behind the buttons and the card starts with it`; `a way to close the card is always on screen` (at every 40 px of scrolling exactly one Close button is visible and reachable); `the matching side is in view when a stay opens from Stays`; `the sun and the moon stay clear of the buttons all year` (every hour of 21 Jun, 19 Oct and 21 Dec at 390×844, 375×553 and 320×568, 4 px or more between circles); `no hourly weather: the venue's picture on a plain backdrop, with no path`.
-- [ ] Run them: FAIL. Implement. Run them with `investor-polish`: PASS.
-- [ ] Commit "Open a venue's card on its picture".
+- [x] Failing browser tests at 390×844: `the picture is behind the buttons and the card starts with it`; `a way to close the card is always on screen` (at every 40 px of scrolling exactly one Close button is visible and reachable); `the matching side is in view when a stay opens from Stays`; `the sun and the moon stay clear of the buttons all year` (every hour of 21 Jun, 19 Oct and 21 Dec at 390×844, 375×553 and 320×568, 4 px or more between circles); `no hourly weather: the venue's picture on a plain backdrop, with no path`.
+- [x] Run them: FAIL. Implement. Run them with `investor-polish`: PASS.
+- [x] Commit "Open a venue's card on its picture".
 
 ### Task 4: Pubs and cafés, each answer once
 
@@ -81,9 +81,9 @@
 - `<VenueAnswer when spokenWhen headline state line onNow slider />`: h3 `[data-outside-verdict]` with the time for screen readers only, `[data-scene-pill]`, `[data-scene-title]`, "Back to now" only when `onNow` is given. The row is 44 px high with one line, two lines or the button, so sliding doesn't move the slider. "Back to now" sends focus to the slider.
 - `<DaySun sun sentence note />`: `[data-day-sun]`, the shared sun graph, its sentence `[data-scene-sentence]` and the shade note. `SunMomentsPanel` and `CafeSunSection` take it as `children`. A venue with no mapped buildings gets a "Today's sun" section holding it.
 
-- [ ] Failing browser tests: `the first screen has the name, headline, sun line and slider` at 390×844, 390×664, 375×553 and 320×568; `each answer is said once`; `sliding doesn't move the slider`; `Back to now returns focus to the slider`; `the sun graph sits with the sun moments` (mapped, unmapped, café).
-- [ ] Implement, update the older specs to the new places, run all four specs: PASS.
-- [ ] Commit "Say each answer on the card once".
+- [x] Failing browser tests: `the first screen has the name, headline, sun line and slider` at 390×844, 390×664, 375×553 and 320×568; `each answer is said once`; `sliding doesn't move the slider`; `Back to now returns focus to the slider`; `the sun graph sits with the sun moments` (mapped, unmapped, café).
+- [x] Implement, update the older specs to the new places, run all four specs: PASS.
+- [x] Commit "Say each answer on the card once".
 
 ### Task 5: The wind, shorter
 
@@ -91,8 +91,8 @@
 
 **Interfaces:** `<WindToday brief />` leaves out "Good times to sit outside" and folds the shelter into one 56 px row, a button with `aria-expanded` that opens to the share, the bars, the note and the estimate. Without `brief` nothing changes.
 
-- [ ] Failing browser tests: `the shelter row opens to the bars and where the estimate comes from`; `a stay and the manager keep Good times`. Implement, move the older checks to the strip at the top, run the four specs: PASS.
-- [ ] Commit "Shorten the wind on the venue card".
+- [x] Failing browser tests: `the shelter row opens to the bars and where the estimate comes from`; `a stay and the manager keep Good times`. Implement, move the older checks to the strip at the top, run the four specs: PASS.
+- [x] Commit "Shorten the wind on the venue card".
 
 ### Task 6: Hotels and short stays
 
@@ -100,13 +100,13 @@
 
 **Interfaces:** `buildingSunView({ day, now, range, picked, shared, forecast, sky })` → `{ time, hour, observed, pale, kind, view }`, used by the report's `BuildingSunPlan` and by the card, so the two can't disagree. The card holds the picked hour: the app's time for today, its own for another date.
 
-- [ ] Failing unit test for `buildingSunView`, then browser tests: `a stay opens on its building, and its sides are the headline`; `with another date picked, the picture, headline and sides show that date`; the rain, before-sunrise and after-sunset words; the sun clear of the buttons on a stay at every hour and size.
-- [ ] Implement, run the specs: PASS.
-- [ ] Commit "Lead a stay's card with its building".
+- [x] Failing unit test for `buildingSunView`, then browser tests: `a stay opens on its building, and its sides are the headline`; `with another date picked, the picture, headline and sides show that date`; the rain, before-sunrise and after-sunset words; the sun clear of the buttons on a stay at every hour and size.
+- [x] Implement, run the specs: PASS.
+- [x] Commit "Lead a stay's card with its building".
 
 ### Task 7: Every size, and the write-up
 
-- [ ] `npm test`, `npm run build`, the whole browser suite in parts.
-- [ ] Compare with the approved pictures at 390×844, 390×664, 375×553, 320×568 and 1280×800 in sun, rain, night and for a hotel. Accessibility scan at each: 0 problems.
-- [ ] Update `docs/agents/graphs.md` (the slider's track, `DaySun`, the card's top) and the design doc's status.
-- [ ] Review the whole diff against the spec and the checklist, fix, then push and open the pull request with before-and-after pictures.
+- [x] `npm test`, `npm run build`, the whole browser suite in parts.
+- [x] Compare with the approved pictures at 390×844, 390×664, 375×553, 320×568 and 1280×800 in sun, rain, night and for a hotel. Accessibility scan at each: 0 problems.
+- [x] Update `docs/agents/graphs.md` (the slider's track, `DaySun`, the card's top) and the design doc's status.
+- [x] Review the whole diff against the spec and the checklist, fix, then push and open the pull request with before-and-after pictures.
