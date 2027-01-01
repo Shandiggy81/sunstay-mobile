@@ -103,6 +103,17 @@
  .ss-home-sunny-row { bottom: 24px; right: 80px; left: calc(390px + var(--ss-gutter)); }
  .ss-weather-key-slot { max-width: 50%; margin: 0 auto 14px 0; }
  .ss-sidebar > .ss-home-sheet-mode { margin: 8px 16px; }
+ /* A venue's panel is open: what sits on the map keeps to the part that shows, Mapbox's logo included.
+    The key goes above Ask Sunny, as there isn't the width for both in a row. */
+ .ss-map-first-home--dock { --dock-edge: 858px; }
+ .ss-map-first-home--dock .ss-home-sunny-row { left: calc(var(--dock-edge) + var(--ss-gutter)); flex-flow: column nowrap; align-items: flex-end; justify-content: flex-end; }
+ .ss-map-first-home--dock .ss-weather-key-slot { order: -1; flex: 0 1 auto; max-width: 100%; margin: 0 0 12px; }
+ .ss-map-first-home--dock .ss-map-container { isolation: isolate; }
+ .ss-map-first-home--dock .mapboxgl-ctrl-bottom-left { left: calc(var(--dock-edge) - 390px); bottom: 40px; }
+ /* The map's credits wrap inside the part that shows, under the logo. */
+ .ss-map-first-home--dock .mapboxgl-ctrl-bottom-right { left: calc(var(--dock-edge) - 390px); }
+ .ss-map-first-home--dock .mapboxgl-ctrl-attrib { text-align: right; }
+ .ss-map-first-home--dock :is(.ss-map-state, .ss-map-empty, [data-webgl-recovery], [data-react-render-error]) { padding-left: calc(var(--dock-edge) - 390px); }
  /* The .ss-map-first-home prefix outranks ExploreHeader.css and ExplorePresentation.css. */
  .ss-map-first-home .ss-sidebar .ss-sidebar-count { flex-wrap: wrap; column-gap: 8px; padding: 0 var(--ss-gutter); }
  .ss-sidebar-count > span:empty { display: none; }
@@ -110,6 +121,17 @@
  .ss-sidebar-count > .ss-home-info-line { flex: 1 1 auto; justify-content: flex-end; width: auto; }
  .ss-map-first-home .ss-sidebar .ss-experience-finder { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; padding: 0 var(--ss-gutter); border: 0; background: none; }
  .ss-map-first-home .ss-sidebar .ss-experience-options { display: contents; }
+}
+@media (min-width: 1200px) and (max-width: 1439px) {
+ /* The credits take two lines here, so the buttons sit above them. */
+ .ss-map-first-home--dock { --home-controls-bottom: 48px; }
+ .ss-map-first-home--dock .ss-home-sunny-row { bottom: 48px; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+ /* The panel covers the list, so the list is out of reach behind it, and Filters and Sunny open at the panel's width. */
+ .ss-map-first-home--dock { --dock-edge: 452px; }
+ .ss-map-first-home--dock .ss-sidebar { visibility: hidden; }
+ body:has(.ss-map-first-home--dock) > :is(.ss-filter-sheet, .ss-sunny-sheet) { width: 452px; }
 }
 /* Doors to the stay and property demo (HomeDemoLinks): a separate page, so they read as links, not filters. */
 .ss-home-demo-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ss-space-2); width: 100%; margin-top: var(--ss-space-2); }

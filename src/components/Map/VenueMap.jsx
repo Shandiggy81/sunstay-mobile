@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/react';
 import mapboxgl from 'mapbox-gl';
 import { Layers, Check, Search } from 'lucide-react';
 import { pinHitHeight, pinInSun, pinStand, sunPinView } from '../../utils/sunPin';
+import { panelFitPadding, panelOffset } from '../../utils/venuePanel';
 import { livePinIds, pinFeatureKey, pinFeatures } from '../../utils/pinFeatures.js';
 import { CLAY_PIN_URLS, createClusterMarkerEl, createMarkerEl, paintMarkerEl, updateClusterMarkerEl } from './mapPins.js';
 import { clayPinUrlFor } from '../../utils/clayVenuePins';
@@ -164,6 +165,7 @@ function markerScoreForVenue(reading, venue, calculateSunScore) {
 const isFiniteCoord = (v) => Number.isFinite(Number(v));
 const isRenderableVenue = (v) => markerCoordinatePlan(v).ok;
 
+// An open card's panel covers the map's left side on a computer: see panelOffset (utils/venuePanel.js).
 const FLY_TO_PADDING = { top: 50, bottom: 50, left: 0, right: 0 };
 
 // ── Bounds utility ──────────────────────────────────────────────────────
@@ -619,6 +621,7 @@ function readMapBounds(instance) {
 const VenueMap = forwardRef(({
     venues = [],
     selectedVenue,
+    coveredLeft = 0,
     filteredVenueIds,
     activeSunMoment = null,
     sunMomentsById = null,
@@ -713,6 +716,9 @@ const VenueMap = forwardRef(({
     const onVenueSelectRef = useRef(onVenueSelect);
     useEffect(() => { onVenueSelectRef.current = onVenueSelect; }, [onVenueSelect]);
 
+    const coveredLeftRef = useRef(coveredLeft);
+    coveredLeftRef.current = coveredLeft;
+
     // Paint selection changes immediately. The marker sync below also keeps
     // the selected venue visible when the card's fly-to puts it in a cluster.
     const selectedVenueIdRef = useRef(selectedVenue?.id ?? null);
@@ -795,7 +801,7 @@ const VenueMap = forwardRef(({
             const bounds = getBoundsFromVenues(Array.isArray(venuesToFit) ? venuesToFit : []);
             if (!bounds) return;
             try {
-                map.current.fitBounds(bounds, { padding: 50, duration: 800, maxZoom: 16, essential: false });
+                map.current.fitBounds(bounds, { padding: panelFitPadding(coveredLeftRef.current), duration: 800, maxZoom: 16, essential: false });
             } catch (e) {
                 console.warn('[VenueMap] fitVenues failed:', e?.message);
             }
@@ -824,6 +830,7 @@ const VenueMap = forwardRef(({
                         duration:  900,
                         essential: false,
                         padding:   FLY_TO_PADDING,
+                        ...panelOffset(coveredLeftRef.current),
                     });
                 });
                 cameraGuardRef.current = decision.state;
@@ -1452,7 +1459,7 @@ const VenueMap = forwardRef(({
         if (!bounds) return;
         try {
             map.current.fitBounds(bounds, {
-                padding:   50,
+                padding:   panelFitPadding(coveredLeftRef.current),
                 duration:  800,
                 maxZoom:   16,
                 essential: false,
@@ -1864,6 +1871,7 @@ const VenueMap = forwardRef(({
                     duration:  900,
                     essential: false,
                     padding:   FLY_TO_PADDING,
+                    ...panelOffset(coveredLeft),
                 });
             });
             cameraGuardRef.current = decision.state;
@@ -1875,7 +1883,7 @@ const VenueMap = forwardRef(({
             handle.cancel();
             pendingTimersRef.current.delete(handle.id);
         };
-    }, [selectedVenue]);
+    }, [selectedVenue, coveredLeft]);
 
     // ── Xweather layers: rain radar and moving wind ─────────────────
     // The host is built the first time a layer is turned on, so the library is

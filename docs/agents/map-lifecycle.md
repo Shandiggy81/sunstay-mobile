@@ -14,6 +14,8 @@ Read this section and the helpers below before editing the map.
   callbacks from a retired generation are ignored.
 - Markers: DOM `mapboxgl.Marker`s synced from a clustered GeoJSON source through
   `mapMarkerLifecycle` (`syncMarkerLayer`, `releaseMarkerRecords`, a sync scheduler).
+- An open venue panel covers the map's left side on a computer (`coveredLeft`). Fly-tos centre in the rest with a one-move
+  `offset`, never with side padding: Mapbox keeps padding for every later move, so the map would stay off centre.
 - Resize: a debounced `ResizeObserver`, plus a `pageshow`/`visibilitychange` handler that calls
   `resize()` and `triggerRepaint()` when a stale tab returns.
 - WebGL context loss: a capture-phase `webglcontextlost` handler marks the generation stale,

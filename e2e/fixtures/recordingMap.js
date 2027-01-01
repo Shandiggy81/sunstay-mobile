@@ -9,8 +9,12 @@ const api = {
   fitVenues: (venues) => { log.fits.push((venues || []).map((v) => String(v.id))); },
 };
 const handle = new Proxy(api, { get: (target, key) => target[key] ?? (() => undefined) });
-export default function RecordingMap({ ref, venues = [], filteredVenueIds, filterKey, focusVenues = null }) {
+export default function RecordingMap({ ref, venues = [], filteredVenueIds, filterKey, focusVenues = null, selectedVenue, coveredLeft = 0, onVenueSelect }) {
   log.mounted = true;
+  log.selectedId = selectedVenue ? String(selectedVenue.id) : null;
+  log.coveredLeft = coveredLeft;
+  // A tap on a venue's pin.
+  window.tapPin = (id) => onVenueSelect(venues.find((v) => String(v.id) === id));
   log.focusIds = Array.isArray(focusVenues) ? focusVenues.map((v) => String(v.id)) : null;
   if (ref && typeof ref === 'object') ref.current = handle;
   else if (typeof ref === 'function') ref(handle);

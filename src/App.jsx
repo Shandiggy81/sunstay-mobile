@@ -33,6 +33,7 @@ import HomeSheetSummary, { HomeDiscoveryInfo } from './components/HomeSheetSumma
 import HomeDemoLinks from './components/HomeDemoLinks.jsx';
 import { mapCaptionProvenance } from './utils/microclimateProvenance.js';
 import { homeMapCovered, showHomeSunny } from './utils/homeChrome.js';
+import { mapCoveredLeft, venueCardLayout } from './utils/venuePanel.js';
 import { weatherLayerKey } from './utils/weatherLayerKey.js';
 import WeatherMapKey from './components/WeatherMapKey.jsx';
 import { useAfterDarkEvents } from './hooks/useAfterDarkEvents.js';
@@ -739,9 +740,10 @@ const AppContent = () => {
         setNewFilter('');
     }, [customFilters, newFilter]);
 
-    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
+    const [cardLayout, setCardLayout] = useState(() => venueCardLayout(window.innerWidth));
+    const isMobile = cardLayout === 'sheet';
     useEffect(() => {
-        const handleResize = () => setIsMobile(window.innerWidth < 1024);
+        const handleResize = () => setCardLayout(venueCardLayout(window.innerWidth));
         window.addEventListener('resize', handleResize, { passive: true });
         return () => window.removeEventListener('resize', handleResize);
     }, []);
@@ -1155,14 +1157,6 @@ const AppContent = () => {
     useEffect(() => { setSunnyMap(null); }, [mapFilterKey]);
     useEffect(() => { if (isChatOpen) setSunnyMap(null); }, [isChatOpen]);
 
-    const handlePinSelect = useCallback((venue) => {
-        if (!venue) return;
-        pullRefreshRef.current?.reset?.();
-        setSelectedVenue(null);
-        setVenueCardLowered(false);
-        setPreviewVenue(venue);
-        setMobileSheetState('peek');
-    }, []);
     const closePreview = useCallback(() => setPreviewVenue(null), []);
     // Observe canvas gestures in the UI wrapper; Mapbox keeps all of its own
     // pointer handling, marker sync, camera and recovery behavior unchanged.
@@ -1188,6 +1182,22 @@ const AppContent = () => {
         setVenueCardLowered(false);
         setMobileSheetState('peek');
     }, []);
+
+    // The list, Sunny and the footer hide while the venue card is showing,
+    // not while a venue is merely selected on the map.
+    const venueCardOpen = Boolean(selectedVenue) && !venueCardLowered;
+    // On a computer the card is a panel, with the list and the map still in use around it.
+    const venuePanelOpen = venueCardOpen && !isMobile;
+    const handlePinSelect = useCallback((venue) => {
+        if (!venue) return;
+        // The open panel changes to the pin's venue.
+        if (venuePanelOpen) { handleVenueSelect(venue); return; }
+        pullRefreshRef.current?.reset?.();
+        setSelectedVenue(null);
+        setVenueCardLowered(false);
+        setPreviewVenue(venue);
+        setMobileSheetState('peek');
+    }, [venuePanelOpen, handleVenueSelect]);
 
     const handleCloseCard  = useCallback(() => {
         sharedFallbackId.current = null;
@@ -1262,10 +1272,11 @@ const AppContent = () => {
     const handleCenterOnMap = useCallback((venue) => {
         const lng = Number(venue?.lng ?? venue?.longitude);
         const lat = Number(venue?.lat ?? venue?.latitude);
-        setVenueCardLowered(true);
+        // Beside the panel the map already shows.
+        if (isMobile) setVenueCardLowered(true);
         setVenueSheetDragging(false);
         if (Number.isFinite(lng) && Number.isFinite(lat)) mapRef.current?.resizeAndFly?.([lng, lat]);
-    }, []);
+    }, [isMobile]);
     const toggleChat       = useCallback(() => { setPreviewVenue(null); setIsChatOpen(p => !p); }, []);
     const closeChat        = useCallback(() => setIsChatOpen(false), []);
     const handleOwnerDashboardClose = useCallback(() => setShowOwnerDashboard(false), []);
@@ -1455,9 +1466,6 @@ const AppContent = () => {
     const selectedVenueScore = weather?.score ?? weather?.rawWeather?.score ?? 70;
 
     const sheetDrag = sheetDragCompositing({ dragging: sheetDragging });
-    // The list, Sunny and the footer hide while the venue card is showing,
-    // not while a venue is merely selected on the map.
-    const venueCardOpen = Boolean(selectedVenue) && !venueCardLowered;
     const sheetExpanded = mobileSheetState === 'expanded' && !venueCardOpen;
     const weatherKey = weatherLayerKey({
         layer: weatherLayer, status: weatherLayerStatus, time: weatherLayerTime, weather, zoom: eventCamera?.zoom, night: homeMode === 'after-dark', now: new Date(homeNow),
@@ -1485,7 +1493,7 @@ const AppContent = () => {
     };
     const backdropMotionProps = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
     const afterDark = useAfterDarkEvents({
-        open: homeMode === 'after-dark' && !venueCardOpen && !mobileFilterOpen && reportId === null && (!isMobile || sheetExpanded),
+        open: homeMode === 'after-dark' && !(isMobile && venueCardOpen) && !mobileFilterOpen && reportId === null && (!isMobile || sheetExpanded),
         origin: eventOrigin,
         radiusKm: AFTER_DARK_SCOPES[afterDarkReach].radiusKm,
         // Same public client configuration used by postChatSunny.
@@ -1520,11 +1528,11 @@ const AppContent = () => {
             </div>
 
             <div
-                className={`ss-app-root ss-map-first-home ${previewVenue ? 'ss-map-first-home--preview' : ''} ${sheetExpanded ? 'ss-map-first-home--list-open' : ''} ${sheetExpanded && homeMode === 'after-dark' ? 'ss-map-first-home--after-dark' : ''} ${weatherMapOpen ? 'ss-map-first-home--weather' : ''} flex h-dvh min-h-0 flex-col overflow-hidden ${mobileMapExpanded ? 'ss-app-root--map-expanded' : ''}`}
+                className={`ss-app-root ss-map-first-home ${previewVenue ? 'ss-map-first-home--preview' : ''} ${sheetExpanded ? 'ss-map-first-home--list-open' : ''} ${sheetExpanded && homeMode === 'after-dark' ? 'ss-map-first-home--after-dark' : ''} ${weatherMapOpen ? 'ss-map-first-home--weather' : ''} ${venuePanelOpen ? 'ss-map-first-home--dock' : ''} flex h-dvh min-h-0 flex-col overflow-hidden ${mobileMapExpanded ? 'ss-app-root--map-expanded' : ''}`}
             >
                 {/* Explore uses a solid warm surface; detail weather retains its own presentation. */}
 
-                <TopBar hidden={venueCardOpen} previewMinutes={listTodMinutes} now={new Date(homeNow)}
+                <TopBar hidden={venueCardOpen && cardLayout !== 'beside'} previewMinutes={listTodMinutes} now={new Date(homeNow)}
                     weather={weather} onFiltersOpen={openMobileFilters} comfort={comfort}
                     searchQuery={searchQuery} onSearchChange={setSearchQuery}
                     onSearchSubmit={() => { setPreviewVenue(null); if (isMobile) setMobileSheetState('expanded'); }}
@@ -1656,6 +1664,7 @@ const AppContent = () => {
                                         venues={venues}
                                         onVenueSelect={handlePinSelect}
                                         selectedVenue={previewVenue ?? selectedVenue}
+                                        coveredLeft={venuePanelOpen ? mapCoveredLeft(cardLayout) : 0}
                                         highlightedVenueId={highlightedVenueId}
                                         onVenueHover={handleVenueHover}
                                         filteredVenueIds={stableFilteredIds}
@@ -1695,7 +1704,7 @@ const AppContent = () => {
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     exit={{ opacity: 0 }}
-                                    className="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/30 pointer-events-none"
+                                    className="ss-map-empty absolute inset-0 z-30 flex items-center justify-center bg-slate-900/30 pointer-events-none"
                                 >
                                     {/* The card and its spring live in EmptyVenueState;
                                         the sidebar copy is the one that announces. */}
@@ -1756,6 +1765,7 @@ const AppContent = () => {
                     {selectedVenue && !venueCardLowered && (
                         <VenueCard
                             key={selectedVenue.id}
+                            panel={!isMobile}
                             venue={cardDetails.venue}
                             details={cardDetails}
                             stayMatch={staysActive ? rankedStays.find(v => v.id === selectedVenue.id) : null}
@@ -1836,7 +1846,7 @@ const AppContent = () => {
                     </div>
                 )}
 
-                {showHomeSunny({ chatOpen: isChatOpen, venueOpen: venueCardOpen, sheetExpanded, isMobile, filtersOpen: mobileFilterOpen }) && (
+                {showHomeSunny({ chatOpen: isChatOpen, venueOpen: isMobile && venueCardOpen, sheetExpanded, isMobile, filtersOpen: mobileFilterOpen }) && (
                     <div className="ss-home-sunny-row">
                         <button ref={sunnyTriggerRef} type="button" className="ss-home-sunny-fab" onClick={toggleChat} aria-label="Ask Sunny">
                             <img src={mascotLogoImg} alt="" width={44} height={44} /><span>Ask Sunny</span>
