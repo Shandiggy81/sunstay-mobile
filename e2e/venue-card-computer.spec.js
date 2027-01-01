@@ -114,7 +114,8 @@ test('the Rain key keeps clear of the panel and Ask Sunny', async ({ page, baseU
   // Ask Sunny stays put: its right edge, as its words can settle a pixel wider once the font loads.
   const after = await sunny(page).boundingBox();
   expect(after.x + after.width).toBeCloseTo(before.x + before.width, 0);
-  expect(after.y).toBeCloseTo(before.y, 0);
+  // It lifts clear of the map's credits, which wrap to two lines beside the panel.
+  expect(before.y - after.y).toBeCloseTo(24, 0);
   for (const [width, height] of [[1024, 768], [1200, 800], [1280, 800], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await expect.poll(async () => (await panel(page).boundingBox()).x).toBe(width < 1200 ? 0 : 406);
