@@ -1,37 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { airView, bestGlance, listedComforts, liveRowFeatures, sunGlance, updateFeature, uvView } from './venueGlance.js';
+import { airView, bestGlance, listedComforts, liveRowFeatures, updateFeature, uvView } from './venueGlance.js';
 import { UPDATE_KINDS, startAreaUpdate } from './areaUpdates.js';
 import { venueOfferings } from './venueOfferings.js';
 
-const condition = (state, text, short, icon = 'sun') => ({ state, text, short, icon });
 const clay = name => existsSync(new URL(`../assets/clay/${name}.webp`, import.meta.url));
 
-describe('sunGlance', () => {
-    it('says until when the sun lasts', () => {
-        assert.deepEqual(sunGlance(condition('sun', 'In the sun until 4pm', 'In the sun')),
-            { tone: 'sun', icon: 'sun', label: 'Sun now', value: 'Until 4pm', note: 'In the sun' });
-        assert.equal(sunGlance(condition('part', 'Part sun', 'Part sun')).value, 'Part sun');
-    });
-    it('says when the next sun comes, in shade, cloud or rain', () => {
-        const next = sunGlance(condition('shade', 'In shade · sun from 2:15pm', 'In shade', 'shaded'));
-        assert.deepEqual([next.label, next.value, next.note, next.tone], ['Next sun', 'From 2:15pm', 'In shade now', 'later']);
-        assert.equal(sunGlance(condition('rain', 'Raining · sun from 4pm', 'Raining', 'rain')).note, 'Raining now');
-        assert.equal(sunGlance(condition('rain', 'Rain likely · sun from 4pm', 'Rain likely', 'rain')).note, 'Rain likely first');
-    });
-    it('never promises sun the forecast doesn’t have', () => {
-        const none = sunGlance(condition('shade', 'In shade for the rest of the day', 'In shade', 'shaded'));
-        assert.deepEqual([none.tone, none.value, none.note], ['none', 'In shade', 'No more sun in today’s forecast']);
-        assert.equal(sunGlance(condition('dark', 'After dark', 'After dark', 'night')).note, 'The sun has set');
-        assert.equal(sunGlance(condition('dawn', 'Before sunrise · sunrise 6:31am', 'Before sunrise', 'night')).value, '6:31am');
-        assert.equal(sunGlance(condition('unknown', 'Forecast unavailable', 'Forecast unavailable', null)), null);
-        assert.equal(sunGlance(null), null);
-    });
-});
-
 describe('bestGlance', () => {
-    it('repeats the wind section’s best stretch, or why there is none', () => {
+    it('gives the day’s best stretch, or why there is none', () => {
         assert.deepEqual(bestGlance({ best: { range: '1pm – 4pm', brief: '21°C · light wind' }, why: null }),
             { tone: 'sun', label: 'Best weather outside', value: '1pm – 4pm', note: '21°C · light wind' });
         assert.equal(bestGlance({ best: { range: '1pm – 4pm', brief: null }, why: null }, { hoursChecked: true }).label, 'Best time to visit');
@@ -40,6 +17,11 @@ describe('bestGlance', () => {
         assert.equal(bestGlance({ best: null, why: 'none' }).value, 'None left today');
         assert.equal(bestGlance({ best: null, why: 'unknown' }), null, 'no wind forecast to judge by');
         assert.equal(bestGlance(null), null);
+    });
+    it('sends guests to the holiday hours when today’s closing time isn’t known, not to bad weather', () => {
+        assert.deepEqual(bestGlance({ best: null, why: 'none' }, { hoursChecked: true, closingUnknown: true }),
+            { tone: 'none', label: 'Best time to visit', value: 'Check today’s hours', note: 'Holiday closing time isn’t confirmed' });
+        assert.equal(bestGlance({ best: { range: '1pm – 4pm', brief: null }, why: null }, { hoursChecked: true, closingUnknown: true }).value, '1pm – 4pm');
     });
 });
 

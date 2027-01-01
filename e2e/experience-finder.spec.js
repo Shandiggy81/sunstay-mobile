@@ -210,6 +210,8 @@ for (const pending of [true, false]) {
         await east.tap();
         const card = page.getByRole('article', { name: 'Hotel east', exact: true });
         await expect(card.getByText('Room details for east')).toBeVisible();
+        // The card opens on the side that suits the sun moment, so its close button is the small header's.
+        await expect(card.getByText('Sunniest side for your sun moment')).toBeInViewport();
         await card.getByRole('button', { name: 'Close venue details' }).tap();
         await expect(card).toHaveCount(0);
         await openList(page);
@@ -285,7 +287,7 @@ test('a stay without sunset sun keeps the selected date in the card, report and 
     const card = page.getByRole('article', { name: 'Pullman Melbourne City Centre', exact: true });
     await expect(card.getByText('Thu 15 Jul · Melbourne time', { exact: true }).first()).toBeVisible();
     await expect(card.getByText(/of potential sun .* on Thu 15 Jul$/).first()).toBeVisible();
-    await expect(card.locator('.ss-building-sun__time-pill')).toHaveText('11am');
+    await expect(card.locator('[data-scene-pill]')).toHaveText('Thu 15 Jul, 11am');
 
     await card.getByRole('button', { name: 'See the sun report', exact: true }).tap();
     const report = page.locator('.ss-sun-report');

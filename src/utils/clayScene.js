@@ -444,3 +444,19 @@ export function clayScene(model, inputs = {}) {
         source: model.shadeSource ?? null,
     };
 }
+
+/**
+ * The venue's own picture on a plain sky, for a card with no hourly weather or
+ * no sun path to draw: no sun, no path and no times, so nothing is made up.
+ *
+ * @param {object} venue
+ * @param {{ night?: boolean }} [options]
+ * @returns {object} the parts of clayScene() that ClayScene.jsx draws, with no words of its own (`label` is '')
+ */
+export function plainScene(venue, { night = false } = {}) {
+    return {
+        state: night ? 'dark' : 'unknown', phase: night ? 'night' : 'day',
+        skyIcons: night ? ['night'] : [], light: 'none', muted: false, dim: night, stars: night, sun: null,
+        path: [], clear: [], gold: [], ends: [], title: null, label: '', spot: sceneSpot(venue),
+    };
+}

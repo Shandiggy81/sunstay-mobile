@@ -1,0 +1,26 @@
+/* The first answer on a venue's card: headline, sun line and time slider, on the white panel under the picture. */
+.ss-answer { container-type: inline-size; }
+.ss-answer__headline { font-size: var(--text-title); font-weight: 800; line-height: 1.25; color: var(--color-ink); overflow-wrap: anywhere; }
+
+/* Always tall enough for two lines or the button, so the slider below never moves. */
+.ss-answer__sun { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ss-answer__sun > .ss-outside__scene-pill { flex: 0 0 auto; }
+.ss-answer__line { flex: 1; min-width: 0; font-size: var(--text-section); font-weight: 700; line-height: 22px; color: var(--color-ink); }
+.ss-answer__line[data-long] { font-size: var(--text-body); line-height: 18px; }
+.ss-answer__sun > .ss-action { flex: 0 0 auto; }
+
+/* The narrowest phones need a third line for the longest words. */
+@container (max-width: 330px) {
+    .ss-answer__sun { min-height: 54px; }
+    /* A stay's headline takes two lines there, so it sits closer to the name to keep the slider in view. */
+    .ss-answer--stay { margin-top: -10px; }
+}
+
+/* A stay's line is a sentence about its sides, in a quieter hand than a venue's one time. */
+.ss-answer--stay .ss-answer__line { font-size: var(--text-body); font-weight: 600; line-height: 18px; color: #475569; }
+
+/* Everything the day can say lies unseen in the same place, so the slider below never moves. */
+.ss-answer__stack { display: grid; }
+.ss-answer__stack > * { grid-area: 1 / 1; min-width: 0; }
+.ss-answer__stack > [aria-hidden] { visibility: hidden; pointer-events: none; }
+.ss-answer [data-hold]::before { content: attr(data-hold); }

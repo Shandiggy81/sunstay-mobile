@@ -1,9 +1,6 @@
 import { useId, useState } from 'react';
-import { buildingSunAt, buildingSunTime, compassPointAt } from '../utils/buildingSunPlan.js';
+import { buildingSunView, compassPointAt } from '../utils/buildingSunPlan.js';
 import { formatHour } from '../utils/sunForecastState.js';
-import { sidesWindLine } from '../utils/buildingSideWind.js';
-import { forecastKindAt } from '../utils/venueFilters.js';
-import { skyPillWord } from '../utils/skyNow.js';
 import { angularDifference } from '../utils/balconySunEngine.js';
 import ClayIcon from './common/ClayIcon.jsx';
 import { FacingDial, SunRatingPill } from './OutdoorSun.jsx';
@@ -25,7 +22,15 @@ const point = (bearing, radius) => {
 };
 const anchored = ({ x, y }) => ({ left: `${x / WIDTH * 100}%`, top: `${y / HEIGHT * 100}%` });
 
-function BuildingPicture({ view, pale }) {
+/**
+ * The building from above, its sides lit by the sun going round it.
+ *
+ * @param {object} props
+ * @param {object} props.view buildingSunView().view
+ * @param {boolean} [props.pale] the forecast hides this sun, or doesn't cover the hour
+ * @param {boolean} [props.cover] the top of a stay's card: edge to edge behind its buttons (VenuePicture)
+ */
+export function BuildingPicture({ view, pale = false, cover = false }) {
     const id = useId();
     const walls = wallPoints.map((points, index) => {
         const bearing = view.rotation + 90 * index;
@@ -38,7 +43,7 @@ function BuildingPicture({ view, pale }) {
     const shadowLength = view.sun ? 16 + 45 * (1 - Math.min(75, view.sun.altitude) / 75) : 0;
 
     return (
-        <div className="ss-building-sun__picture" role="img" aria-label={view.label} data-building-sun
+        <div className={`ss-building-sun__picture${cover ? ' ss-building-sun__picture--cover' : ''}`} role="img" aria-label={view.label} data-building-sun
             data-sky={view.sun ? pale ? 'pale' : 'day' : 'night'}>
             <div aria-hidden="true" className="ss-building-sun__art">
                 <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
@@ -85,7 +90,7 @@ function BuildingPicture({ view, pale }) {
 }
 
 /** Every side the same way: where it faces, how much sun, and when, on the shared sun graph. */
-function SideCards({ sides, day }) {
+export function SideCards({ sides, day }) {
     return (
         <>
             <ul className="ss-building-sun__sides">
@@ -114,30 +119,17 @@ function SideCards({ sides, day }) {
     );
 }
 
-/** The report owns its controls. A stay card showing today shares the app's time. */
-export default function BuildingSunPlan({ day, now, forecast = null, sky = null, range = null,
-    selectedMinutes = null, onSelectMinutes = null, wind = null, children = null }) {
-    const [localHour, setLocalHour] = useState(null);
-    const time = buildingSunTime(day, now, range);
-    const shared = Boolean(time?.live && onSelectMinutes);
-    const picked = shared ? (Number.isFinite(selectedMinutes) ? Math.floor(selectedMinutes / 60) : null) : localHour;
-    const hour = time ? Math.max(time.start, Math.min(time.end, picked ?? time.nowHour)) : null;
-    const observed = Boolean(time?.live && hour === time.nowHour && picked == null);
-    const kind = observed ? sky?.kind : forecastKindAt(forecast, hour * 60);
-    const pale = Boolean(time?.live && onSelectMinutes && kind !== 'sun' && kind !== 'part');
-    const view = day?.sides.length && buildingSunAt(day, time, now, hour,
-        { observed, clearSky: !shared || pale });
-    const skyWord = observed && shared ? skyPillWord(sky) : null;
-    const windLine = time?.live && view ? sidesWindLine(view.sides.map(side => ({
-        title: side.name, bearing: side.bearing,
-    })), wind) : null;
+/** The sun report's building, with its own time slider. `children(view)` draws the sides. */
+export default function BuildingSunPlan({ day, now, children }) {
+    const [picked, setPicked] = useState(null);
+    const { time, hour, view } = buildingSunView({ day, now, picked });
 
     return (
         <div className="ss-building-sun">
             {view ? <>
-                <BuildingPicture view={view} pale={pale} />
+                <BuildingPicture view={view} />
                 <div className="ss-building-sun__reading">
-                    <span className="ss-building-sun__time-pill">{view.when}{skyWord ? ` · ${skyWord}` : ''}</span>
+                    <span className="ss-building-sun__time-pill">{view.when}</span>
                     <strong>{view.title}</strong>
                     {view.sentence && <p>{view.sentence}</p>}
                 </div>
@@ -145,16 +137,13 @@ export default function BuildingSunPlan({ day, now, forecast = null, sky = null,
                     <input type="range" className="ss-outside__slider" aria-label="Time of day" aria-valuetext={view.label}
                         min={time.start} max={time.end} step="1" value={hour}
                         onChange={event => {
-                            const hour = Number(event.target.value);
-                            if (shared) onSelectMinutes(hour * 60);
-                            else setLocalHour(hour === time.nowHour && time.live ? null : hour);
+                            const next = Number(event.target.value);
+                            setPicked(next === time.nowHour && time.live ? null : next);
                         }} />
                     <span aria-hidden="true">{formatHour(time.start)}</span><span aria-hidden="true">{formatHour(time.end)}</span>
                 </div>
-                {shared && picked != null && <button type="button" className="ss-outside__now" onClick={() => onSelectMinutes(null)}>Back to now</button>}
             </> : <p className="ss-building-sun__empty">Sun estimate unavailable</p>}
-            {children ? children(view || null) : view ? <SideCards sides={view.sides} day={day} /> : null}
-            {windLine && <p className="ss-building-sun__note ss-building-sun__wind"><ClayIcon name="windsock" size={24} />{windLine}</p>}
+            {children(view)}
         </div>
     );
 }

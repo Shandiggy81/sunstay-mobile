@@ -96,6 +96,36 @@ the Sunny chat, and the Rain and Wind switches.
 **On a computer** the card is a 452 px panel between the list and the map. Both stay usable: pick another venue and the
 panel changes. Escape or the cross closes it. Under 1200 px wide it covers the list instead, so the map keeps its room.
 
+### Refreshed 24 December 2026: approved the same day ("Build it")
+
+Built on `claude/venue-card-picture-first`. While it was being built, #393 replaced the wind bars, the hour chips and the
+shelter's bars with words. The card keeps those: the shelter row opens to one sentence, not bars, and each sun moment gives
+one short answer. Stays and the partner preview keep the new "Good times" block.
+
+The card changed after the picture above was picked: the sun score went (#368), and the sun, best-time and tonight answers
+moved to the top (#382). Where this part and the list above differ, this part wins. Pictures:
+`2026-12-18-one-look/card-refresh-first-screen.webp` and `card-refresh-further-down.webp`.
+
+**Order, pubs and cafés:** picture behind the buttons · name · headline · "Now" and the sun line · slider · best weather
+outside · tonight · hours · wind, feels like and rain for the chosen hour · warmth and shelter, specials · wind · sun
+moments · the rest as now.
+
+1. **Slider under the headline**, so the sun moves in the picture above it. Gold for direct sun, hatched where cloud or rain
+   hides it, blue-grey after dark.
+2. **Said once.** The "Sun now" box goes, because the sun line says it. "Best weather outside" takes the full width. The
+   small picture beside the name goes. A sun line that only repeats the headline says the next useful thing instead.
+3. **Sun graph.** It moves down to Sun moments with its sentence. The daylight and direct-sun totals beside it go, because
+   that section already gives both.
+4. **Wind.** "Good times to sit outside" and its hour chips go: the best time is at the top and the slider picks the hour.
+   Shelter becomes one row that opens to the bars, the note and where the estimate comes from.
+5. **Hotels and short stays.** The building fills the top, its words become the headline ("Sun on the east and north
+   sides"), then the slider, tonight and the sides.
+6. **Fit.** The picture is about two fifths of the card's height, so the headline and slider show before scrolling down to
+   320×568. The sun and moon never touch the buttons, at any hour. "Back to now" shows beside the sun line once another
+   hour is picked.
+
+The pub's card in the pictures goes from 4,844 to 4,132 px. The computer panel is still step 3.
+
 ## 3. Manager cards
 
 Still no sign-in, still saved on this device, still three tabs.

@@ -1,4 +1,5 @@
-import React, { useId, useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
 import { DayChartSlider } from './DayChart.jsx';
 import { WindDial } from './graphs/GraphParts.jsx';
@@ -72,23 +73,58 @@ function GoodTimes({ times }) {
     );
 }
 
-/** How open the spot is to the wind, in words. */
-function WindShelter({ shelter }) {
+const shelterIcon = shelter => (shelter.step <= 1 ? 'wind-sheltered' : 'windsock');
+const shelterWords = shelter => shelterLine(shelter).replaceAll(' km/h', '\u00a0km/h');
+
+/** Any wind tunnel, and whose estimate the shelter is. */
+function ShelterFacts({ shelter }) {
     const facts = [
         `${shelter.sourceLabel}. Not measured on site.`,
         shelter.note ? `${shelter.note}${shelter.note.endsWith('.') ? '' : '.'}` : null,
     ].filter(Boolean);
     return (
-        <div className="ss-wind-today__block" data-wind-shelter data-illustrative={shelter.illustrative || undefined}>
-            <div className="ss-wind-today__shelter">
-                <ClayIcon name={shelter.step <= 1 ? 'wind-sheltered' : 'windsock'} size={64} />
-                <div>
-                    <h4>{shelter.headline}</h4>
-                    <p data-wind-shelter-line>{shelterLine(shelter).replaceAll(' km/h', '\u00a0km/h')}</p>
-                </div>
-            </div>
+        <>
             {shelter.tunnel && <p className="ss-wind-today__tunnel">{shelter.tunnel}</p>}
             <p className="ss-wind-today__note"><span className="ss-wind-today__stamp">Estimate</span>{' '}{facts.join(' ')}</p>
+        </>
+    );
+}
+
+/** How open the spot is to the wind, in words. */
+function WindShelter({ shelter }) {
+    return (
+        <div className="ss-wind-today__block" data-wind-shelter data-illustrative={shelter.illustrative || undefined}>
+            <div className="ss-wind-today__shelter">
+                <ClayIcon name={shelterIcon(shelter)} size={64} />
+                <div>
+                    <h4>{shelter.headline}</h4>
+                    <p data-wind-shelter-line>{shelterWords(shelter)}</p>
+                </div>
+            </div>
+            <ShelterFacts shelter={shelter} />
+        </div>
+    );
+}
+
+/** The shelter as one row: the answer shows, and a tap opens how it was worked out. */
+function ShelterRow({ shelter }) {
+    const [open, setOpen] = useState(false);
+    const panelId = useId();
+    return (
+        <div className="ss-wind-today__shelter-row" data-wind-shelter data-illustrative={shelter.illustrative || undefined}>
+            <h4>
+                <button type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(value => !value)}>
+                    <ClayIcon name={shelterIcon(shelter)} size={40} />
+                    <span><strong>How sheltered is this spot?</strong>{' '}{shelter.headline}</span>
+                    <ChevronDown size={20} aria-hidden="true" className={open ? 'is-open' : undefined} />
+                </button>
+            </h4>
+            {open && (
+                <div id={panelId} className="ss-wind-today__shelter-more">
+                    <p data-wind-shelter-line>{shelterWords(shelter)}</p>
+                    <ShelterFacts shelter={shelter} />
+                </div>
+            )}
         </div>
     );
 }
@@ -97,13 +133,14 @@ function WindShelter({ shelter }) {
  * Wind here today: the day's wind, good times to sit outside and how sheltered
  * the spot is, on the card's time axis. `region` false drops the named
  * landmark, for the partner preview's Sun tab, where the guest card beside it
- * has its own "Wind here today".
+ * has its own "Wind here today". `brief` is for the guest card, which gives the
+ * best time at its top: no good times here, and the shelter is one row that opens.
  */
-export default function WindToday({ model, rows, now, shelter, warning, region = true, onSelectMinutes, visitHours = null }) {
+export default function WindToday({ model, rows, now, shelter, warning, region = true, brief = false, onSelectMinutes, visitHours = null }) {
     const headingId = useId();
     const chart = useMemo(() => windTodayChart(model, { rows, now }), [model, rows, now]);
     const line = useMemo(() => windTodayLine(model, chart, warning), [model, chart, warning]);
-    const times = useMemo(() => goodTimes(model, chart, visitHours), [model, chart, visitHours]);
+    const times = useMemo(() => (brief ? null : goodTimes(model, chart, visitHours)), [brief, model, chart, visitHours]);
     if (!model) return null;
     const Wrapper = region ? 'section' : 'div';
 
@@ -132,7 +169,7 @@ export default function WindToday({ model, rows, now, shelter, warning, region =
                 </>
             )}
             {times && <GoodTimes times={times} />}
-            {shelter && <WindShelter shelter={shelter} />}
+            {shelter && (brief ? <ShelterRow shelter={shelter} /> : <WindShelter shelter={shelter} />)}
         </Wrapper>
     );
 }

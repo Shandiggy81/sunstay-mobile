@@ -73,8 +73,10 @@ function formatDuration(minutes) {
  * @param {object|null} [props.forecast] today's deriveSunForecast() result. The
  *   total is clear-sky sun, so when the forecast gives less (or there is none
  *   to check) it reads "on a clear day" with the forecast's amount beneath.
+ * @param {React.ReactNode} [props.children] what the venue card puts between the
+ *   total and the moments, in place of `graph`: its own day's graph (DaySun.jsx)
  */
-export default function SunMomentsPanel({ daily, summary, timeZone, now, label = 'direct sun', dayLabel = 'today', compact = false, forecast = null, graph = true }) {
+export default function SunMomentsPanel({ daily, summary, timeZone, now, label = 'direct sun', dayLabel = 'today', compact = false, forecast = null, graph = true, children = null }) {
   const total = summary?.totalMinutes ?? 0;
   // The same sun-on-a-hill graph as the cafe and partner views. The flat bar
   // is only a fallback when the day can't be read.
@@ -91,7 +93,7 @@ export default function SunMomentsPanel({ daily, summary, timeZone, now, label =
   const dayGraph = graph ? (sun
     ? <div className="mb-3 mt-3"><SunWindowsGraph {...sun} weather={weather} now={now} sky={sky} showSummary={false} className={compact ? "ss-card-sun-graph ss-card-sun-graph--moments" : ""} /></div>
     : <SunDayTimeline daily={daily} timeZone={timeZone} now={now} label={label} />) : null;
-  if (compact) return <MomentRows summary={summary} timeZone={timeZone} total={total} totalLine={totalLine} forecastText={clear?.forecastText} graph={dayGraph} />;
+  if (compact) return <MomentRows summary={summary} timeZone={timeZone} total={total} totalLine={totalLine} forecastText={clear?.forecastText} graph={dayGraph ?? children} />;
   return (
     <div className="flex flex-col gap-3">
       <div className="relative overflow-hidden rounded-3xl border border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white px-4 pb-1 pt-4">

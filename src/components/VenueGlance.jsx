@@ -7,15 +7,6 @@ import { PARTNER_PREVIEW_NOTE } from '../utils/partnerTools.js';
 import { updateFeature } from '../utils/venueGlance.js';
 import './VenueGlance.css';
 
-function GlanceTile({ kind, icon, tile }) {
-    return (
-        <div className="ss-glance-tile" data-glance={kind} data-tone={tile.tone}>
-            <dt><ClayIcon name={icon} size={44} />{tile.label}</dt>
-            <dd><strong>{tile.value}</strong>{tile.note ? <>{' '}<span>{tile.note}</span></> : null}</dd>
-        </div>
-    );
-}
-
 /** Tonight's evening forecast, on the real clock: it doesn't follow the time slider. */
 export function TonightFeelSection({ view }) {
     const headingId = useId();
@@ -33,18 +24,18 @@ export function TonightFeelSection({ view }) {
 }
 
 /**
- * The first answers on a venue's card: the sun, the best time outside and
- * tonight. They describe today from now, so they stay put while the slider
- * further down moves. Each comes from venueGlance.js.
+ * What's left of today on a venue's card: the best time outside, tonight and
+ * the hours. They run from now, so they stay put while the slider above moves.
+ * The best time comes from venueGlance.js.
  */
-export function VenueGlance({ sun, best, tonight, hours = null }) {
-    if (!sun && !best && !tonight) return null;
+export function VenueGlance({ best, tonight, hours = null }) {
+    if (!best && !tonight && !hours) return null;
     return (
         <div className="ss-glance" data-venue-glance>
-            {sun || best ? (
-                <dl className="ss-glance-tiles" aria-label="Today at a glance">
-                    {sun ? <GlanceTile kind="sun" icon={sun.icon ?? 'sun'} tile={sun} /> : null}
-                    {best ? <GlanceTile kind="best" icon="garden-table" tile={best} /> : null}
+            {best ? (
+                <dl className="ss-glance-best" data-glance="best" data-tone={best.tone}>
+                    <dt><ClayIcon name="garden-table" size={48} />{best.label}</dt>
+                    <dd><strong>{best.value}</strong>{best.note ? <>{' '}<span>{best.note}</span></> : null}</dd>
                 </dl>
             ) : null}
             <TonightFeelSection view={tonight} />

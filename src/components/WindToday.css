@@ -37,5 +37,16 @@
 .ss-wind-today__also strong { color: #0f172a; font-weight: 800; }
 
 .ss-wind-today__shelter { padding: 14px; border-radius: 18px; background: #f0f7fd; }
-.ss-wind-today__block[data-illustrative] { opacity: 0.88; }
+.ss-wind-today__block[data-illustrative], .ss-wind-today__shelter-row[data-illustrative] { opacity: 0.88; }
 .ss-wind-today__tunnel { padding: 8px 12px; border-radius: 12px; background: #fff1e6; color: #7c2d12; font-size: var(--text-secondary); font-weight: 700; }
+
+/* On the guest card, one row that opens. */
+.ss-wind-today__shelter-row { border-top: 1px solid var(--color-warm-rule); border-bottom: 1px solid var(--color-warm-rule); }
+.ss-wind-today__shelter-row h4 { font: inherit; }
+.ss-wind-today__shelter-row button { display: flex; width: 100%; min-height: 56px; align-items: center; gap: 12px; padding: 8px 0; color: #475569; font-size: var(--text-secondary); font-weight: 600; line-height: 1.35; text-align: left; }
+.ss-wind-today__shelter-row button > span { flex: 1; min-width: 0; }
+.ss-wind-today__shelter-row strong { display: block; color: #0f172a; font-size: var(--text-body); font-weight: 700; }
+.ss-wind-today__shelter-row svg { flex: none; transition: transform 200ms; }
+.ss-wind-today__shelter-row svg.is-open { transform: rotate(180deg); }
+.ss-wind-today__shelter-row button:focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: 2px; border-radius: 12px; }
+.ss-wind-today__shelter-more { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 4px 0 14px; }

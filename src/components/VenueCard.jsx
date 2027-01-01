@@ -5,12 +5,14 @@ import { motion, AnimatePresence, useDragControls, useMotionValue, useTransform,
 import { X, Globe, Navigation, ExternalLink } from 'lucide-react';
 import VenueDetailErrorBoundary from './VenueDetailErrorBoundary';
 import ForecastErrorBoundary from './common/ForecastErrorBoundary';
-import OutsideToday, { OutsideVerdict } from './OutsideToday.jsx';
+import VenueAnswer from './VenueAnswer.jsx';
+import DaySun from './DaySun.jsx';
 import WindToday from './WindToday.jsx';
 import RoomSunCard from './RoomSunCard';
+import { BuildingPicture } from './BuildingSunPlan.jsx';
 import StayBuildingSun from './StayBuildingSun.jsx';
-import { stayBuildingSunDay } from '../utils/buildingSunPlan.js';
-import { staySunNow } from '../utils/staySunNow.js';
+import { buildingSunView, stayBuildingSunDay } from '../utils/buildingSunPlan.js';
+import { stayAnswer } from '../utils/stayAnswer.js';
 import { stayRoomTypesDisplay } from '../utils/stayRoomTypes.js';
 import SunMomentsPanel from './SunMomentsPanel.jsx';
 import CafeSunSection, { CafeSunMonths, CafeSunFacts } from './CafeSunSection.jsx';
@@ -22,12 +24,13 @@ import { outdoorSunDay, roomsBySunToday, sunMomentsFromDay } from '../utils/sunM
 import { outdoorSunSummary } from '../utils/outdoorSunSummary.js';
 import { DEFAULT_TIME_ZONE, venueLocalDate } from '../utils/balconySunEngine.js';
 import { cardSunSentence, outsideToday, shadeByHour, venueDayWind } from '../utils/outsideToday.js';
-import { clayScene, sceneInputs } from '../utils/clayScene.js';
+import { clayScene, plainScene, sceneInputs } from '../utils/clayScene.js';
 import { dayModelSun } from '../utils/dayGraph.js';
 import { melbourneMinutesNow, skyMinutes } from '../utils/todMinutes.js';
 import { windChip } from '../utils/venueConditionChips.js';
 import { goodTimes, windTodayChart, windTodayInputs } from '../utils/windToday.js';
-import { bestGlance, listedComforts, sunGlance } from '../utils/venueGlance.js';
+import { bestGlance, listedComforts } from '../utils/venueGlance.js';
+import { outsideAnswer } from '../utils/venueAnswer.js';
 import ClayIcon from './common/ClayIcon';
 import {
   AboutAndHours,
@@ -35,7 +38,7 @@ import {
   PartnerExtrasSection,
   HourByHour,
   TodaysSun,
-  VenueHero,
+  VenueToolbar,
   VenueInfoHeader,
   VenueOfferingsList,
   VenueSunNow,
@@ -47,6 +50,8 @@ import {
   MenuSection,
   SECTION_TITLE,
 } from './VenueCardSections';
+import VenuePicture from './VenuePicture.jsx';
+import ClayScene from './ClayScene.jsx';
 import ConditionCards from './ConditionCards.jsx';
 import { HappyHourSection, ListedComforts, LiveAreaUpdates, VenueGlance } from './VenueGlance.jsx';
 import { useOpenAQ } from '../hooks/useOpenAQ';
@@ -61,7 +66,6 @@ import { formatHour } from '../utils/sunForecastState';
 import { canUsePointerTilt } from '../utils/canUsePointerTilt';
 import { resolveOverviewScore } from '../utils/resolveOverviewScore';
 import { errorBoundaryRemountKey, resetVenueDetailScroller, venueOverlayPresenceKey } from '../utils/venueDetailTabs';
-import { venueIcon } from '../utils/clayIcons';
 import { venueStatTiles } from '../utils/venueStatTiles.js';
 import { AFTER_DARK, sunCondition } from '../utils/sunCondition.js';
 import { venueCardSunSection } from '../utils/venueCardSunFlow.js';
@@ -84,8 +88,8 @@ import { venueHoursView, verifiedHappyHour } from '../utils/venueHours';
 import { ESPY_HOURS_URL, venueVisitHours, visitSunDay } from '../utils/venueVisitHours.js';
 import { venueTypeLabel } from '../utils/venueTypeLabel';
 
-// Keep the name and sun condition visible once the compact top row scrolls away.
-const COMPACT_HEADER_AT = 140;
+// The header with the name and sun line takes over as the white panel reaches the buttons on the picture.
+const compactHeaderAt = picture => (picture ? picture.offsetHeight - 80 : 0);
 
 const finite = (value) => {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
@@ -227,6 +231,8 @@ function VenueCardFooterActions({ venue, canNavigate, share }) {
 function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, stayDate, preview = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [allSidesOpen, setAllSidesOpen] = useState(false);
+  // The hour picked on another date's slider. Today's hour is the whole app's.
+  const [dateHour, setDateHour] = useState(null);
   const [compact, setCompact] = useState(false);
   const compactRef = useRef(false);
   const scrollerRef = useRef(null);
@@ -282,22 +288,35 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   };
 
+  // The match can arrive before the venue's own rooms, when no room is marked yet.
+  const matchShown = Boolean(stayMatch?.bestRoom && venue?.roomTypes?.includes?.(stayMatch.bestRoom));
   useEffect(() => {
-    if (!stayMatch?.bestRoom) return;
+    if (!matchShown) return;
     const frame = requestAnimationFrame(() => {
-      const target = scrollerRef.current?.querySelector('[data-matching-room="true"]');
-      if (target && scrollerRef.current) scrollerRef.current.scrollTo({ top: target.offsetTop - scrollerRef.current.offsetTop - 80, behavior: 'smooth' });
+      const scroller = scrollerRef.current;
+      const target = scroller?.querySelector('[data-matching-room="true"]');
+      // Just under the header, which is showing by then.
+      if (target) scroller.scrollTo({ top: scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 80,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [venue?.id, stayMatch?.bestRoom]);
+  }, [venue?.id, stayMatch?.bestRoom, matchShown]);
 
-  const handleScroll = useCallback((event) => {
-    const show = event.currentTarget.scrollTop > COMPACT_HEADER_AT;
+  const handleScroll = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const show = scroller.scrollTop > compactHeaderAt(scroller.querySelector('[data-venue-picture]'));
     if (show !== compactRef.current) {
       compactRef.current = show;
       setCompact(show);
     }
   }, []);
+
+  // Turning the phone changes the picture's height, not the scroll position.
+  useEffect(() => {
+    window.addEventListener('resize', handleScroll);
+    return () => window.removeEventListener('resize', handleScroll);
+  }, [handleScroll]);
 
   useLayoutEffect(() => {
     if (compact && document.activeElement?.closest('.ss-venue-toolbar')) compactCloseRef.current?.focus({ preventScroll: true });
@@ -365,7 +384,6 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     const type = venueTypeLabel(safeVenue.typeLabel || vibeText);
     return [type, String(suburb ?? '').trim()].filter(Boolean).join(' · ');
   }, [safeVenue.typeLabel, vibe, suburb]);
-  const icon = venueIcon(venue);
   const address = String(venue?.address ?? venue?.full_street_address ?? '').trim() || null;
   const mapsUrl = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null;
   const hasValidCoordinates = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
@@ -442,11 +460,10 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const outdoorCardType = showStay || isCafe ? null : venueSunCardType(venue);
   const selectedStayDate = stayDate ?? stayMatch?.daily?.date ?? null;
   const roomSunDate = selectedStayDate ?? todayKey;
-  // A stay's top line comes from its sides, like the building picture under it (utils/staySunNow).
-  const staySunToday = useMemo(() => (showStay && todayKey && venue?.roomTypes?.length
-    ? stayBuildingSunDay({ venue, rooms: venue.roomTypes, date: todayKey, display: stayRoomTypesDisplay(venue) })
-    : null), [showStay, todayKey, venue]);
-  const staySun = staySunNow({ day: staySunToday, now, forecast });
+  const isOtherDate = showStay && roomSunDate !== todayKey;
+  const stayDay = useMemo(() => (showStay && roomSunDate
+    ? stayBuildingSunDay({ venue, rooms: venue.roomTypes, date: roomSunDate, display: stayRoomTypesDisplay(venue) })
+    : null), [showStay, roomSunDate, venue]);
   // Recomputed when the venue's day changes, not every minute.
   const outdoorDay = useMemo(() => {
     if (skylinePilot) return skylinePilot.daily;
@@ -519,6 +536,8 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const scene = useMemo(() => outside ? clayScene(outside, sceneInputs({
     venue, lat, lng, daily: outdoorDay, forecast, dayKey: todayKey, timeZone: venueTimeZone,
   })) : null, [outside, venue, lat, lng, outdoorDay, forecast, todayKey, venueTimeZone]);
+  // With no sun path to draw (no hourly weather, no coordinates), the venue's own picture under a plain sky.
+  const picture = scene?.path.length > 1 ? scene : plainScene(venue, { night: nightAtScoreTime });
   // The same day as the shared sun graph, the forecast's cloud and rain included (utils/dayGraph.js).
   const daySun = useMemo(() => (outside ? dayModelSun(outside, {
     dayKey: todayKey, timeZone: venueTimeZone, windows: outdoorDay?.windows ?? null, forecast, now,
@@ -527,16 +546,25 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const headerCondition = showStay ? null
     : outside ? sunCondition(outside, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone })
     : nightAtScoreTime ? AFTER_DARK : null;
-  // The first answers, from now on: they don't follow the slider (utils/venueGlance.js).
+  // A stay's building at the chosen hour, for its picture, its headline and its sides.
+  const stayPlan = stayDay ? buildingSunView({
+    day: stayDay, now, range: dayModel?.range, forecast, sky: skyNowView,
+    picked: isOtherDate ? (dateHour?.date === roomSunDate ? dateHour.hour : null) : Number.isFinite(todMinutes) ? Math.floor(todMinutes / 60) : null,
+  }) : null;
+  // The headline, the sun line and the slider at the top, for the chosen hour (utils/venueAnswer.js, stayAnswer.js).
+  const answer = showStay ? stayAnswer({ day: stayDay, plan: stayPlan, now, forecast, sky: skyNowView })
+    : outsideAnswer(outside, headerCondition, { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone });
+  // The best time runs from now on: it doesn't follow the slider (utils/venueGlance.js).
   const nowCondition = outside ? sunCondition({ ...outside, selectedHour: outside.nowHour, raining: skyNowView?.rain === 'raining' },
     { windows: outdoorDay?.windows ?? null, timeZone: venueTimeZone }) : null;
-  const afterDark = nowCondition?.state === 'dark' && Boolean(tonight);
-  const sunTile = afterDark ? null : sunGlance(nowCondition);
   const bestTile = !outside || !windInputs || nowCondition?.state === 'dark' ? null
-    : bestGlance(goodTimes(outside, windTodayChart(outside, windInputs), visitHours), { hoursChecked: Boolean(visitHours) });
+    : bestGlance(goodTimes(outside, windTodayChart(outside, windInputs), visitHours),
+      { hoursChecked: Boolean(visitHours), closingUnknown: Boolean(visitHours?.unknownClose) });
   const comforts = listedComforts(venue, { offerings, updates: liveUpdates });
   const sunNowSentence = outdoorSummary?.sentence ?? sentence;
   const outsideSentence = cardSunSentence(outside, sunNowSentence, scene?.title);
+  // The day's graph and its sentence, inside the card's sun section. For an hour with no forecast the line at the top says so.
+  const dayGraph = daySun ? <DaySun sun={daySun} sentence={outside.isNow || outside.verdict ? outsideSentence : null} note={scene?.key.note} /> : null;
   // The weather row follows the chosen hour.
   const outsideTiles = outside && !outside.isNow ? [
     statTiles[0],
@@ -639,18 +667,22 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
             onScroll={handleScroll}
             className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white"
           >
-            <VenueHero
-              compact={compact}
-              onClose={onClose}
-              onShare={share.share}
-              shareLabel={share.shareLabel}
-              canShare={share.canShare}
-              saved={saved}
-              onToggleSave={toggleSaved}
-              onDragStart={preview ? undefined : (e) => dragControls.start(e)}
-            />
+            <VenuePicture key={venue?.id} dark={stayPlan?.view ? !stayPlan.view.sun : picture.dim} toolbar={(
+              <VenueToolbar
+                compact={compact}
+                onClose={onClose}
+                onShare={share.share}
+                shareLabel={share.shareLabel}
+                canShare={share.canShare}
+                saved={saved}
+                onToggleSave={toggleSaved}
+                onDragStart={preview ? undefined : (e) => dragControls.start(e)}
+              />
+            )}>
+              {stayPlan?.view ? <BuildingPicture cover view={stayPlan.view} pale={stayPlan.pale} /> : <ClayScene cover scene={picture} />}
+            </VenuePicture>
 
-            <div className="relative z-[1] bg-white pb-4">
+            <div className="ss-venue-panel">
               <VenueDetailErrorBoundary
                 key={errorBoundaryRemountKey(venue?.id)}
                 venueId={venue?.id}
@@ -658,32 +690,31 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
               >
                 <div className="ss-venue-card-content">
                   {/* No score beside the name: the verdict and scene title just below say the sun and wind for the chosen hour. */}
-                  <VenueInfoHeader icon={icon} name={displayName} subtitle={subtitle} />
+                  <VenueInfoHeader name={displayName} subtitle={subtitle} />
                   {details?.loading && <p className="ss-venue-sun-caption" role="status">Loading venue details…</p>}
                   {details?.error && <p className="ss-venue-sun-caption" role="alert">Venue details unavailable. <button type="button" className="min-h-11 underline" onClick={details.retry}>Try again</button></p>}
-                  <div className={`ss-venue-sun-block${outside?.verdict ? ' has-verdict' : ''}`}>
-                    <OutsideVerdict model={outside} />
-                    {!outside && <>
-                      <VenueSunNow tile={staySun?.title ? { label: 'Sun now', icon: staySun.icon, value: staySun.title } : statTiles[0]} />
-                      <p className="ss-venue-sun-sentence">{staySun?.sentence ?? outsideSentence}</p>
+                  <div className="ss-venue-sun-block">
+                    {answer ? (
+                      <VenueAnswer {...answer} onHour={hour => (isOtherDate ? setDateHour({ date: roomSunDate, hour }) : selectOutsideMinutes(hour * 60))}
+                        onNow={answer.isNow || isOtherDate ? null : () => selectOutsideMinutes(null)} />
+                    ) : <>
+                      <VenueSunNow tile={statTiles[0]} />
+                      <p className="ss-venue-sun-sentence">{outsideSentence}</p>
                     </>}
                     {weatherUnavailable && !weatherLoading ? <p className="ss-venue-sun-caption" role="status">Live weather is unavailable right now, so the forecast below is limited.</p> : null}
                     <LiveAreaUpdates updates={liveUpdates} source={liveVenueFeatures?.[venue.id]?.source} timeZone={venueTimeZone} />
-                    <VenueGlance sun={sunTile} best={bestTile} tonight={tonight} hours={hoursView.verified ? hoursView.text : null} />
+                    {/* Tonight is about today, so it goes while the card shows another date. */}
+                    <VenueGlance best={bestTile} tonight={isOtherDate ? null : tonight} hours={hoursView.verified ? hoursView.text : null} />
+                    {showStay ? null : (
+                      <VenueWeatherNow tiles={outsideTiles} rainChance={outside && !outside.isNow ? outside.readout.rainChance : rainChance}
+                        at={outside && !outside.isNow ? outside.timeLabel : null} windPoint={outside?.readout.windPoint} />
+                    )}
                     <ListedComforts comforts={comforts} />
                     <HappyHourSection happyHour={happyHour} fromPartnerPreview={!verifiedHH && Boolean(happyHour)} />
 
-                    {outside ? (
-                      <ForecastErrorBoundary>
-                        <OutsideToday model={outside} scene={scene} sun={daySun} sentence={outsideSentence} onSelectMinutes={selectOutsideMinutes}>
-                          <VenueWeatherNow tiles={outsideTiles} rainChance={outside.isNow ? rainChance : outside.readout.rainChance}
-                            at={outside.isNow ? null : outside.timeLabel} windPoint={outside.readout.windPoint} />
-                        </OutsideToday>
-                      </ForecastErrorBoundary>
-                    ) : null}
                     {outside && windSection ? (
                       <ForecastErrorBoundary>
-                        <WindToday {...windSection} />
+                        <WindToday {...windSection} brief />
                       </ForecastErrorBoundary>
                     ) : null}
 
@@ -693,9 +724,8 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                           <h3 id={headingIds.stay} className={SECTION_TITLE}>{stayDisplay?.headline ?? (venue.typeCategory === 'Residential' ? 'Your property' : 'Your stay')}</h3>
                           {stayDisplay?.trustLine ? <p className="mt-1 text-caption font-semibold text-slate-500">{stayDisplay.trustLine}</p> : null}
                         </div>
-                        <StayBuildingSun rooms={roomTypes} venue={venue} date={roomSunDate} now={now} sky={skyNowView}
-                          forecast={forecast} range={dayModel?.range} selectedMinutes={todMinutes} onSelectMinutes={selectOutsideMinutes}
-                          wind={liveWeather ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
+                        <StayBuildingSun day={stayDay} view={stayPlan?.view}
+                          wind={liveWeather && !isOtherDate ? { from: finite(liveWeather.windDirection ?? liveWeather.wind?.deg), kmh: finite(liveWeather.wind?.speed) == null ? null : liveWeather.wind.speed * 3.6 } : null} />
                         {onOpenSunReport && canShowHotelSunReport(venue) ? (
                           <button
                             type="button"
@@ -719,10 +749,9 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       </section>
                     ) : null}
 
-                    {/* The bar is the fallback when the hourly forecast is unavailable. */}
-                    {sunSection === 'today' && !outside ? (
+                    {sunSection === 'today' ? (
                       <ForecastErrorBoundary>
-                        <TodaysSun forecast={forecast} />
+                        <TodaysSun forecast={forecast}>{dayGraph}</TodaysSun>
                       </ForecastErrorBoundary>
                     ) : null}
 
@@ -730,7 +759,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                       <ForecastErrorBoundary>
                         <section aria-labelledby={headingIds.moments} className="flex flex-col gap-3">
                           <h3 id={headingIds.moments} className={SECTION_TITLE}>{typedMoments ? SUN_CARD_TYPES[typedMoments].title : 'Sun moments today'}</h3>
-                          <SunMomentsPanel daily={outdoorDay} summary={outdoorMoments} timeZone={venueTimeZone} now={now} label="sun at this venue" forecast={forecast} graph={!outside} compact />
+                          <SunMomentsPanel daily={outdoorDay} summary={outdoorMoments} timeZone={venueTimeZone} now={now} label="sun at this venue" forecast={forecast} graph={!dayGraph} compact>{dayGraph}</SunMomentsPanel>
                         </section>
                       </ForecastErrorBoundary>
                     ) : null}
@@ -745,10 +774,9 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                           microclimateEntry={microclimateEntry}
                           forecast={liveWeather ? forecast : null}
                           showDetails={false}
-                          showGraph={!outside}
                           now={now}
                           timeZone={venueTimeZone}
-                        />
+                        >{dayGraph}</CafeSunSection>
                       </ForecastErrorBoundary>
                     ) : null}
 
@@ -761,7 +789,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                     </> : null}
                   </div>
 
-                  {outside ? null : <VenueWeatherNow tiles={statTiles} rainChance={rainChance} />}
+                  {showStay ? <VenueWeatherNow tiles={statTiles} rainChance={rainChance} /> : null}
                   {rain ? <div className="ss-venue-rain-row"><ClayIcon name="rain" size={28} /><div><p>{rain.title}</p>{rain.detail ? <p>{rain.detail}</p> : null}</div></div> : null}
                   <ForecastErrorBoundary><HourByHour items={hours} forecastLabel={forecastLabel} /></ForecastErrorBoundary>
                   <ConditionCards open={moreOpen} onToggle={() => setMoreOpen(v => !v)} uvIndex={uvIndex} aqLabel={aqLabel} pm25={pm25}

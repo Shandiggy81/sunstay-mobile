@@ -71,7 +71,7 @@ async function expectFitsPhone(page) {
 for (const [label, now, sunNow, defaultMode, icon] of [
   ['midday', melbourne(11), /^In the sun until|^Part sun until|^In shade/, 'Sun', 'sun'],
   ['before sunrise', melbourne(5), /^Before sunrise · sunrise \d/, 'After Dark', 'night'],
-  ['after sunset', melbourne(21), /^After dark$/, 'After Dark', 'night'],
+  ['after sunset', melbourne(21), /^The sun has set$/, 'After Dark', 'night'],
 ]) {
   test(`outdoor venue card sun text is consistent at 390×844 (${label})`, async ({ page, baseURL }, testInfo) => {
     const { errors } = await boot(page, baseURL, now);
@@ -93,7 +93,8 @@ for (const [label, now, sunNow, defaultMode, icon] of [
 test('the scene shows rain, not a sun, when it is raining at 390×844', async ({ page, baseURL }, testInfo) => {
   const { errors } = await boot(page, baseURL, melbourne(11), { forecast: rainy });
   const card = await openVenue(page);
-  await expect(card.locator('[data-scene-title]')).toHaveText('Raining');
+  await expect(card.locator('[data-outside-verdict]')).toHaveText(/^Right now\s*(Rain|Wet)/);
+  await expect(card.locator('[data-scene-title]')).toHaveText('No more sun today');
   await expect(card.locator('[data-scene-icon="rain"]').first()).toBeVisible();
   await expectFitsPhone(page);
   // Let the card finish sliding up and fading in before the screenshot.
@@ -134,11 +135,11 @@ test('Sun moments card: remaining never exceeds the venue total at 390×844', as
   await expect(card.locator('[data-scene-title]')).toHaveText(/^In the sun until \d|^Part sun until \d|^In shade · sun from \d/);
 
   // Scroll only the card's own scroller (scrollIntoView would also move the
-  // overflow-hidden overlay) so the scene's title, sentence and total share a frame.
+  // overflow-hidden overlay) so the total, its sentence and the graph share a frame.
   await card.locator('[data-venue-card-scroller]').evaluate(scroller => {
-    const stats = scroller.querySelector('[data-scene-title]');
+    const graph = scroller.querySelector('[data-day-sun]');
     scroller.style.scrollBehavior = 'auto';
-    scroller.scrollTop += stats.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+    scroller.scrollTop += graph.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 200;
   });
   await expectFitsPhone(page);
   const shot = testInfo.outputPath('venue-sun-moments-390.png');
@@ -154,8 +155,8 @@ for (const timezoneId of ['Europe/London', 'America/Los_Angeles']) {
     test('valid Melbourne sun times and forecast hours with and without a horizon', async ({ page, baseURL }, testInfo) => {
       const { errors, seen } = await boot(page, baseURL, melbourne(11));
       let card = await openVenue(page);
-      const sunTile = () => card.locator('[data-scene-title]');
-      await expect(sunTile()).toHaveText(/^In the sun until 7:\d{2}pm$/);
+      const sunLine = () => card.locator('[data-scene-title]');
+      await expect(sunLine()).toHaveText(/^In the sun until 7:\d{2}pm$/);
       await expect(card.locator('.ss-venue-sun-caption').filter({ hasText: 'Melbourne time' })).toBeVisible();
       const hours = card.locator('section', { has: page.getByRole('heading', { name: 'Hour by hour', exact: true }) }).getByRole('listitem');
       await expect(hours.first()).toHaveAttribute('aria-label', /^Now: 23 degrees/);
@@ -168,7 +169,7 @@ for (const timezoneId of ['Europe/London', 'America/Los_Angeles']) {
       const second = await boot(page, baseURL, melbourne(11), { horizon: HORIZON });
       card = await openVenue(page);
       await expect(card.getByRole('heading', { name: 'Beer Garden Sun', exact: true })).toBeVisible();
-      await expect(sunTile()).toHaveText(/^In shade · sun from 1[12]:\d{2}(am|pm)$|^(In the sun|Part sun) until \d/);
+      await expect(sunLine()).toHaveText(/^In shade · sun from 1[12]:\d{2}(am|pm)$|^(In the sun|Part sun) until \d/);
       const screenshot = testInfo.outputPath('melbourne-sun-from-overseas-390.png');
       await page.screenshot({ path: screenshot });
       await testInfo.attach(`Melbourne venue from ${timezoneId}`, { path: screenshot, contentType: 'image/png' });
