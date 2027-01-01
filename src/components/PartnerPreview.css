@@ -5,15 +5,25 @@
 .ss-partner-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ss-partner-guest-column { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 14px 12px 0; }
 
-/* The tabs' switch stays at the top of the editor as it scrolls.
-   A sticky top counts from inside the editor's padding, so it is minus that padding to sit flush under the header. */
-.ss-partner-tabs-bar { position: sticky; top: -14px; z-index: 2; margin: -14px -12px 0; padding: 10px 16px; border-bottom: 1px solid var(--color-warm-rule); background: white; }
-.ss-partner-tabpanel { display: flex; flex-direction: column; gap: 16px; }
+/* The venue's picture, then its name on a white panel that laps over it, as on the guest card. */
+.ss-partner-picture { position: relative; height: clamp(168px, 27dvh, 216px); }
+/* The moon keeps clear of the tag. */
+.ss-partner-picture [data-scene-icon='night'] { left: 72%; }
+.ss-partner-open-tag { position: absolute; z-index: 1; top: 16px; left: var(--ss-gutter); display: flex; align-items: center; min-height: 36px; max-width: calc(100% - 2 * var(--ss-gutter) - 56px); padding: 4px 16px; border-radius: var(--radius-pill); background: #0f172a; color: white; font-size: var(--text-secondary); font-weight: 700; line-height: 1.3; }
+.ss-partner-header { position: relative; z-index: 1; margin-top: -24px; padding: 18px var(--ss-gutter) 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: white; }
+.ss-partner-header h2 { color: var(--color-ink); font-size: var(--text-title); font-weight: 800; line-height: 1.25; letter-spacing: 0; overflow-wrap: anywhere; }
+.ss-partner-subtitle { margin-top: 2px; color: #64748b; font-size: var(--text-secondary); font-weight: 500; line-height: 1.45; }
+/* No picture over an open sheet, so the name keeps clear of the close button. */
+.ss-partner-header[data-sheet] { min-height: 64px; margin-top: 0; padding-right: 76px; border-radius: 0; }
+
+/* The tabs' switch stays at the top of the editor as it scrolls, beside the close button once it gets there. */
+.ss-partner-tabs-bar { position: sticky; top: 0; z-index: 2; padding: 12px var(--ss-gutter) 10px; border-bottom: 1px solid var(--color-warm-rule); background: white; }
+.ss-partner-tabpanel { display: flex; flex-direction: column; gap: 20px; padding: 16px var(--ss-gutter) 0; }
 /* Inactive tabs, closed sheets and the tabs under an open sheet stay mounted, hidden, so nothing typed is lost. */
 .ss-partner-content [hidden] { display: none; }
 
 /* A sheet: one editor in place of the tabs, with Done to come back. */
-.ss-partner-sheet { display: flex; flex-direction: column; gap: 12px; }
+.ss-partner-sheet { display: flex; flex-direction: column; gap: 12px; padding: 12px var(--ss-gutter) 0; }
 .ss-partner-sheet-head { display: flex; align-items: center; gap: 10px; }
 .ss-partner-sheet-head h3 { flex: 1; min-width: 0; color: var(--color-ink); font-size: var(--text-section); font-weight: 800; line-height: 1.3; letter-spacing: 0; overflow-wrap: anywhere; }
 .ss-partner-sheet-head h3:focus { outline: none; }
@@ -33,14 +43,9 @@
 .ss-partner-check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ss-partner-check-head h3 { display: flex; align-items: center; gap: 8px; font-size: var(--text-section); font-weight: 800; line-height: 1.35; letter-spacing: 0; }
 
-/* Today: the date, the next service as a headline, the sun in one line, and the before-service list. */
+/* Today's board is in PartnerBoard.css. */
 .ss-partner-today { display: flex; flex-direction: column; gap: var(--ss-space-3); }
 .ss-partner-today-date { color: #64748b; font-size: var(--text-secondary); font-weight: 700; }
-.ss-partner-headline { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ss-partner-headline > div { min-width: 0; }
-.ss-partner-today .ss-partner-headline h3 { color: var(--color-ink); font-size: var(--text-title); font-weight: 800; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }
-.ss-partner-headline-detail { margin-top: 4px; color: #475569; font-size: var(--text-body); line-height: 1.5; }
-.ss-partner-sun-line { display: flex; align-items: center; gap: 8px; color: var(--color-ink); font-size: var(--text-body); font-weight: 700; line-height: 1.4; }
 .ss-partner-stay-heading { color: var(--color-ink); font-size: var(--text-title); font-weight: 800; line-height: 1.25; letter-spacing: 0; }
 .ss-partner-service { position: relative; padding: var(--ss-space-4); padding-left: calc(var(--ss-space-4) + 6px); border: 1px solid var(--color-warm-rule); border-radius: var(--radius-card); background: var(--color-warm); overflow: hidden; overflow-wrap: anywhere; }
 .ss-partner-service::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--color-gold-fill); }
@@ -51,30 +56,14 @@
 .ss-partner-service-weather > div { min-width: 0; }
 .ss-partner-service-weather p:first-child { font-size: var(--text-section); font-weight: 800; line-height: 1.35; }
 .ss-partner-service-detail { color: #64748b; font-size: var(--text-secondary); line-height: 1.5; }
-.ss-partner-service-tip { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; color: #334155; font-size: var(--text-secondary); line-height: 1.5; }
-.ss-partner-service-tip strong { color: var(--color-gold-text); }
 .ss-partner-service-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; color: #64748b; font-size: var(--text-caption); line-height: 1.5; }
-.ss-partner-service-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; color: #64748b; font-size: var(--text-caption); line-height: 1.5; }
-.ss-partner-service-reading:not([data-status=fresh]) { color: var(--color-gold-text); font-weight: 600; }
-/* The tip, sources and reading under the headline, small. */
-.ss-partner-today-notes { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #f1f5f9; }
-.ss-partner-today-notes > :is(p, div) { margin-top: 0; }
-.ss-partner-today-notes .ss-partner-service-tip { color: #64748b; font-size: var(--text-caption); }
-.ss-partner-today .ss-partner-service-on { margin-top: 0; }
 
-/* Sun tab: the guest card's day hill, or one line when there's no forecast. */
-.ss-partner-sun-missing { display: flex; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--color-warm-rule); color: #475569; font-size: var(--text-body); line-height: 1.5; }
-.ss-partner-todo-section { display: flex; flex-direction: column; gap: 10px; }
-.ss-partner-todo-heading { font-size: var(--text-section); font-weight: 800; letter-spacing: 0; }
-.ss-partner-todo { border-top: 1px solid var(--color-warm-rule); border-bottom: 1px solid var(--color-warm-rule); background: white; }
-.ss-partner-todo li + li { border-top: 1px solid var(--color-warm-rule); }
-.ss-partner-todo button { display: flex; align-items: center; gap: var(--ss-space-3); width: 100%; min-height: 64px; padding: var(--ss-space-3) 0; text-align: left; }
-.ss-partner-todo button > span { flex: 1; min-width: 0; }
-.ss-partner-todo strong { display: block; font-size: var(--text-body); font-weight: 800; line-height: 1.4; }
-.ss-partner-todo small { display: block; color: #64748b; font-size: var(--text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
-.ss-partner-todo button > svg { flex-shrink: 0; color: #64748b; }
-.ss-partner-todo button[data-done] > svg { color: var(--color-gold-text); }
-.ss-partner-todo button[data-done] strong { color: #475569; }
+/* Sun tab: the guest card's answer, day and wind, or one line when there's no forecast. */
+.ss-partner-sun { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ss-partner-sun-head h3 { color: var(--color-ink); font-size: var(--text-section); font-weight: 800; line-height: 1.3; letter-spacing: 0; }
+.ss-partner-sun-head p { color: #64748b; font-size: var(--text-secondary); line-height: 1.45; }
+.ss-partner-sun .ss-partner-source { margin-bottom: 0; }
+.ss-partner-sun-missing { display: flex; align-items: center; gap: 10px; color: #475569; font-size: var(--text-body); line-height: 1.5; }
 
 /* The special: one field, saved as it's typed. */
 .ss-partner-tools-card .ss-partner-special-label { display: block; margin-bottom: 8px; color: var(--color-ink); font-size: var(--text-body); font-weight: 800; }
@@ -95,7 +84,7 @@
 .ss-partner-check-choice small { display: block; margin-top: 2px; color: #64748b; font-size: var(--text-secondary); line-height: 1.5; }
 .ss-partner-content .ss-partner-check input[type=radio] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; padding: 0; border: 0; accent-color: var(--color-accent); }
 
-/* Guest view: the real guest card in a frame. */
+/* Guest view: the real guest card in a frame. Its first line leaves room for the close button. */
 .ss-partner-guest { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 .ss-partner-guest h3:focus { outline: none; }
 .ss-partner-guest-removed { color: #64748b; font-size: var(--text-caption); line-height: 1.5; }
@@ -152,9 +141,6 @@
 .ss-partner-shared li span { display: block; color: #64748b; font-size: var(--text-secondary); line-height: 1.45; }
 .ss-partner-garden legend { color: var(--color-ink); font-size: var(--text-body); }
 .ss-partner-special-note { margin-bottom: 10px; }
-.ss-partner-service-on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-warm-rule); }
-.ss-partner-service-on p { flex: 1; min-width: 150px; font-size: var(--text-body); line-height: 1.45; }
-.ss-partner-service-on strong { display: block; color: var(--color-gold-text); font-size: var(--text-caption); }
 
 /* Phone and narrow windows: Edit | Guest view, within thumb reach. */
 .ss-partner-viewbar { flex-shrink: 0; padding: var(--ss-space-2) var(--ss-gutter) calc(var(--ss-space-2) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-warm-rule); background: white; }
@@ -165,18 +151,17 @@
     .ss-partner-body[data-view=guest] .ss-partner-content { display: none; }
     /* Full width, so the card lays out exactly as it does on a guest's phone. */
     .ss-partner-guest-column { padding: 14px 0 0; }
+    .ss-partner-content[data-stuck] .ss-partner-tabs-bar { padding-right: calc(var(--ss-gutter) + 52px); }
     .ss-partner-guest > :not(.ss-partner-guest-frame) { padding-inline: 16px; }
+    .ss-partner-guest > .ss-partner-check-head { min-height: 44px; padding-right: 72px; }
     /* No height floor: on a short phone the card scrolls in the space left, above the Edit | Guest view bar. */
     .ss-partner-guest-frame { min-height: 0; }
 }
-/* The editor's padding grows from 700px (index.css), so the tabs' bar reaches out further to its edges. */
-@media (min-width: 700px) {
-    .ss-partner-tabs-bar { top: -20px; margin: -20px -20px 0; padding-inline: 20px; }
-}
 @media (min-width: 1024px) {
     .ss-partner-overlay .ss-partner-panel--guest { max-width: 1160px; }
-    .ss-partner-body { display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: minmax(0, 1fr); }
-    .ss-partner-guest-column { padding: 20px 20px 20px 0; }
+    .ss-partner-body { display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: minmax(0, 1fr); }
+    .ss-partner-guest-column { padding: 12px 20px 20px; border-left: 1px solid var(--color-warm-rule); }
+    .ss-partner-guest > .ss-partner-check-head { min-height: 44px; padding-right: 52px; }
     .ss-partner-guest-frame { border: 1px solid #e2e8f0; border-radius: var(--radius-sheet); box-shadow: var(--shadow-e1); }
     .ss-partner-viewbar { display: none; }
 }

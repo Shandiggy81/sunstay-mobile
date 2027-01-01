@@ -11,7 +11,9 @@ import { outdoorSunDay, sunMomentsFromDay } from './sunMoments.js';
 import { roundedSunDay } from './sunWindowsCard.js';
 import { venueCardSunSection } from './venueCardSunFlow.js';
 import { windChip } from './venueConditionChips.js';
-import { sunSentence, venueFeelsLike, venueSunForecast } from './venueSun.js';
+import { sunCondition } from './sunCondition.js';
+import { outsideAnswer } from './venueAnswer.js';
+import { isNightAt, sunSentence, venueFeelsLike, venueSunForecast } from './venueSun.js';
 import { windTodayInputs } from './windToday.js';
 
 const finite = value => {
@@ -39,6 +41,8 @@ const finite = value => {
  * @param {number|null} [input.selectedMinutes] the app's time of day (todMinutes)
  * @returns {null | { model: object|null, sky: object|null, summary: object|null, forecast: object, wind: ReturnType<typeof windTodayInputs>,
  *   scene: ReturnType<typeof clayScene>, sentence: string|null }}
+ *   and what the Today board and the Sun tab read besides: `answer` (outsideAnswer(), the guest card's headline and slider), `feelsLike`,
+ *   `rainChance`, `daily`, `timeZone`, `night` now, and `live`, false when there is no real weather;
  *   null without coordinates or a usable time zone; `wind` is the wind section's inputs (windTodayInputs), null without live weather;
  *   `scene` is the clay scene and `sentence` the line under it (cardSunSentence), both null without a model
  */
@@ -90,22 +94,23 @@ export function partnerDayModel({ venue, weather = null, weatherUnavailable = fa
     const scene = model ? clayScene(model, sceneInputs({ venue, lat, lng, daily, forecast, dayKey, timeZone })) : null;
     const sun = dayModelSun(model, { dayKey, timeZone, windows: daily?.windows ?? null, forecast, now });
     const sentence = model ? cardSunSentence(model, summary?.sentence ?? sunSentence(forecast), scene?.title) : null;
-    return { model, sky, summary, forecast, wind, scene, sun, sentence };
+    const windows = daily?.windows ?? null;
+    const answer = model ? outsideAnswer(model, sunCondition(model, { windows, timeZone }), { windows, timeZone }) : null;
+    return { model, sky, summary, forecast, wind, scene, sun, sentence, answer, feelsLike, rainChance: finite(liveWeather?.precipProbability),
+        daily, timeZone, night: isNightAt(forecast, null), live: Boolean(liveWeather) };
 }
 
 /**
- * The Today tab's one sun line, in words: the outdoor space and the same short
- * text as the guest card's sun tile ("Beer garden · Sun until 4:10pm",
- * "Terrace · Raining"). Null when the venue has no outdoor space of its own,
- * or no modelled sun day: then Today shows no sun line.
+ * The outdoor space's sun for the Today board, in the guest card's sun words
+ * ("Beer garden", "Sun until 4:10pm"). Null when the venue has no outdoor
+ * space of its own, or no modelled sun day: the board then says the chance of rain.
  *
  * @param {{ space: ReturnType<import('./partnerVenueControls.js').partnerOutdoorSpace>, summary: object|null }} input
- * @returns {null | { icon: string, text: string, state: string, kind: string }}
+ * @returns {null | { icon: string, label: string, value: string }}
  */
 export function partnerSunLine({ space, summary } = {}) {
     if (!space?.label || space.communal || space.room || !summary?.statText) return null;
     const label = `${space.label.charAt(0).toUpperCase()}${space.label.slice(1)}`;
     // Shade is the space's own icon; sun, rain, cloud and night read as the sky.
-    const icon = summary.kind === 'shaded' ? space.icon : forecastKindIconName(summary.kind);
-    return { icon, text: `${label} · ${summary.statText}`, state: summary.state, kind: summary.kind };
+    return { icon: summary.kind === 'shaded' ? space.icon : forecastKindIconName(summary.kind), label, value: summary.statText };
 }

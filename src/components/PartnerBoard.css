@@ -1,0 +1,55 @@
+/* The manager's Today board (PartnerToday.jsx): the day's answer, three facts, the seating strip, each side's sun and the jobs. */
+.ss-partner-board { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ss-partner-answer h3 { margin-top: 2px; color: var(--color-ink); font-size: var(--text-title); font-weight: 800; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }
+.ss-partner-answer h3 + p { margin-top: 4px; color: #475569; font-size: var(--text-body); line-height: 1.5; }
+
+.ss-partner-facts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.ss-partner-facts > div { display: flex; flex-direction: column; padding: 10px 6px 12px; border-radius: var(--radius-card); background: #fbf6ec; text-align: center; }
+.ss-partner-facts dt { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #475569; font-size: var(--text-caption); font-weight: 500; line-height: 1.35; }
+.ss-partner-facts dd { color: var(--color-ink); font-size: var(--text-body); font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+
+.ss-partner-seating { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 80px; padding: 12px 16px 12px 80px; border-radius: var(--radius-card); background: #f6f1e6; }
+.ss-partner-seating[data-tone='sun'] { background: #fef1c4; }
+.ss-partner-seating dt { color: #475569; font-size: var(--text-secondary); font-weight: 700; line-height: 1.35; }
+.ss-partner-seating[data-tone='sun'] dt { color: var(--color-gold-text); }
+.ss-partner-seating dt img { position: absolute; top: 50%; left: 18px; transform: translateY(-50%); }
+.ss-partner-seating dd { color: #475569; font-size: var(--text-secondary); line-height: 1.45; }
+.ss-partner-seating strong { display: block; color: var(--color-ink); font-size: var(--text-title); font-weight: 800; line-height: 1.25; }
+
+.ss-partner-service-tip { display: flex; align-items: flex-start; gap: 8px; color: #475569; font-size: var(--text-secondary); line-height: 1.5; }
+.ss-partner-service-tip strong { color: var(--color-gold-text); }
+.ss-partner-service-on { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--color-warm-rule); }
+.ss-partner-service-on p { flex: 1; min-width: 0; color: #64748b; font-size: var(--text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
+.ss-partner-service-on strong { display: block; color: var(--color-ink); font-size: var(--text-body); font-weight: 800; }
+.ss-partner-service-on button { flex: none; }
+.ss-partner-board-note { color: #64748b; font-size: var(--text-caption); line-height: 1.5; }
+.ss-partner-service-reading { color: var(--color-gold-text); font-size: var(--text-caption); font-weight: 600; line-height: 1.5; }
+
+/* Each side's day on one row, all on the same hours, with the hours once underneath. */
+.ss-partner-sides { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; margin-top: 8px; }
+.ss-partner-sides > :is(h4, .ss-partner-board-note) { grid-column: 1 / -1; }
+.ss-partner-sides h4 { color: var(--color-ink); font-size: var(--text-section); font-weight: 800; line-height: 1.3; letter-spacing: 0; }
+.ss-partner-sides ul, .ss-partner-sides li { display: contents; }
+.ss-partner-sides li > * { align-self: center; }
+.ss-partner-sides li > strong { min-height: 40px; align-content: center; color: var(--color-ink); font-size: var(--text-body); font-weight: 800; line-height: 1.3; }
+.ss-partner-side-status { color: #475569; font-size: var(--text-caption); text-align: right; }
+.ss-partner-sides .ss-sun-lane-ticks { grid-column: 2; }
+.ss-partner-sides .ss-partner-board-note { margin-top: 8px; }
+/* The smallest phones have room for the first and last hour only. */
+@media (max-width: 350px) { .ss-partner-sides .ss-sun-lane-ticks > span:nth-child(2):not(:last-child) { display: none; } }
+
+.ss-partner-todo-section { display: flex; flex-direction: column; }
+.ss-partner-todo-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ss-partner-todo-heading { font-size: var(--text-section); font-weight: 800; line-height: 1.3; letter-spacing: 0; }
+.ss-partner-todo-head p { flex: none; color: #64748b; font-size: var(--text-secondary); font-weight: 700; }
+.ss-partner-progress { height: 8px; margin: 10px 0 4px; overflow: hidden; border-radius: var(--radius-pill); background: #f4efe4; }
+.ss-partner-progress span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width var(--ss-motion-normal) var(--ss-ease); }
+.ss-partner-todo li { border-bottom: 1px solid var(--color-warm-rule); }
+.ss-partner-todo button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0; text-align: left; }
+.ss-partner-todo button > span { flex: 1; min-width: 0; }
+.ss-partner-todo strong { display: block; font-size: var(--text-body); font-weight: 800; line-height: 1.4; }
+.ss-partner-todo small { display: block; color: #64748b; font-size: var(--text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
+.ss-partner-tick { display: flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; border: 2px solid #d9cdb8; border-radius: var(--radius-round); color: white; }
+.ss-partner-todo button[data-done] .ss-partner-tick { border-color: var(--color-gold-text); background: var(--color-gold-text); }
+
+@media (prefers-reduced-motion: reduce) { .ss-partner-progress span { transition: none; } }

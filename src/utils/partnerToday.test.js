@@ -6,7 +6,7 @@ import { getBadgeState } from './dataBadgeState.js';
 import { readMicroclimate } from './microclimate.js';
 import { freshMicroclimateEntry } from './microclimateProvenance.js';
 import {
-    clockLabel, nextService, parseListedHours, parseListedService, partnerDataStatus, partnerServiceHours, partnerTodayHeadline,
+    clockLabel, nextService, parseListedHours, parseListedService, partnerBoardHeadline, partnerDataStatus, partnerServiceHours, partnerSourceLine,
     partnerTodayTasks, partnerTodayView, serviceHoursSummary, serviceWeather, venueDateLabel,
 } from './partnerToday.js';
 
@@ -43,7 +43,7 @@ test('scenario: sunny lunch at a cafe that is open now', () => {
     assert.equal(view.service.label, 'Open now · until 5pm');
     assert.equal(view.service.span, '8am–5pm');
     assert.equal(view.service.source, 'listing');
-    assert.deepEqual(view.weather, { kind: 'sun', icon: 'sun', text: 'Sunny, 23°', detail: 'Dry through service' });
+    assert.deepEqual(view.weather, { kind: 'sun', icon: 'sun', text: 'Sunny, 23°', detail: 'Dry through service', warmest: 23, through: 'through service' });
     assert.equal(view.forecastMissing, false);
 
     const tasks = partnerTodayTasks({ venue: tulk, heatingConflict: heatingConflict(tulk) });
@@ -138,7 +138,7 @@ test('service weather speaks for the service window only', () => {
     assert.equal(serviceWeather({ forecast: rainyEvening, start, end, now: melbourne(19, 16) }).text, 'Rain likely from 6pm');
     assert.equal(serviceWeather({ forecast: rainyEvening, start: melbourne(19, 18), end, now: melbourne(19, 18, 30) }).text, 'Rain likely during service');
     assert.deepEqual(serviceWeather({ forecast: sunny, start: melbourne(19, 21), end: melbourne(19, 23), now: melbourne(19, 12) }),
-        { kind: 'clear', icon: 'night', text: 'Clear and dry, 23°', detail: null });
+        { kind: 'clear', icon: 'night', text: 'Clear and dry, 23°', detail: null, warmest: 23 });
     const cloudy = forecast(() => ({ code: 3, temp: 17.6 }));
     assert.equal(serviceWeather({ forecast: cloudy, start, end, now: start }).text, 'Cloudy and dry, 18°');
     assert.equal(serviceWeather({ forecast: sunny, start: melbourne(22, 12), end: melbourne(22, 15), now: melbourne(19, 12) }).kind, 'beyond');
@@ -239,22 +239,35 @@ test('a reading from another day says which day and how old, never just a time',
         'Venue reading expired Wed 18 Nov, 12:10pm · left off your guest card until it refreshes');
 });
 
-test('the Today headline: open now or the next opening, then its hours and weather in one line', () => {
+test('the Today headline: the weather for a service today, or the day the next one opens', () => {
     const lunch = partnerTodayView({ venue: tulk, forecast: sunny, now: melbourne(19, 12, 15) });
-    assert.deepEqual(partnerTodayHeadline(lunch), { title: 'Open now', detail: 'Until 5pm · Sunny, 23°, dry through service' });
+    assert.deepEqual(partnerBoardHeadline(lunch, { feelsLike: 19.6 }), { title: 'Sunny through service', detail: '23° and dry. Feels like 20° now.' });
 
     const evening = partnerTodayView({ venue: laLaLand, forecast: rainyEvening, now: melbourne(19, 16, 10) });
-    assert.deepEqual(partnerTodayHeadline(evening), { title: 'Opens 5pm', detail: 'Until 1am · Rain likely from 6pm · 80% chance · 14°' });
-
-    const late = { service: nextService({ hours: parseListedHours('Daily 3pm–late'), now: melbourne(19, 21) }), weather: null };
-    assert.deepEqual(partnerTodayHeadline(late), { title: 'Open now', detail: 'Until late · Forecast unavailable right now' });
-
-    const tomorrow = { service: nextService({ hours: parseListedHours('Mon–Fri 8am–5pm'), now: melbourne(19, 18) }), weather: null };
-    assert.deepEqual(partnerTodayHeadline(tomorrow), { title: 'Opens 8am tomorrow', detail: '8am to 5pm · Forecast unavailable right now' });
+    const rain = partnerBoardHeadline(evening, { feelsLike: 12 });
+    assert.equal(rain.title, 'Rain likely from 6pm');
+    assert.match(rain.detail, /80% chance/);
 
     const unknown = partnerTodayView({ venue: arbory, forecast: null, now: melbourne(19, 12, 15) });
-    assert.deepEqual(partnerTodayHeadline(unknown), { title: 'Hours not set', detail: 'Add your service hours to see your next service and its weather.' });
-    assert.deepEqual(partnerTodayHeadline(null), partnerTodayHeadline(unknown));
+    assert.deepEqual(partnerBoardHeadline(unknown), { title: 'Hours not set', detail: 'Add your service hours to see your next service and its weather.' });
+    assert.deepEqual(partnerBoardHeadline(null), partnerBoardHeadline(unknown));
+});
+
+test('a forecast on its way is never called unavailable', () => {
+    const open = { service: nextService({ hours: parseListedHours('Daily 3pm–late'), now: melbourne(19, 21) }), weather: null };
+    assert.deepEqual(partnerBoardHeadline(open, { loading: true }), { title: 'Checking the forecast', detail: null });
+    assert.equal(partnerBoardHeadline(open).title, 'Forecast unavailable right now');
+    const tomorrow = { service: nextService({ hours: parseListedHours('Mon–Fri 8am–5pm'), now: melbourne(19, 18) }), weather: null };
+    assert.deepEqual(partnerBoardHeadline(tomorrow), { title: 'Opens 8am tomorrow', detail: '8am to 5pm · Forecast unavailable right now' });
+    assert.equal(partnerBoardHeadline(tomorrow, { loading: true }).detail, '8am to 5pm · Checking the forecast');
+});
+
+test('where the hours and weather come from, in one line', () => {
+    const forecast = { sublabel: 'Updated 2 min ago' };
+    assert.equal(partnerSourceLine({ service: { source: 'listing', area: 'Rooftop bar' }, forecast }), 'Rooftop bar hours from your listing · Open-Meteo forecast updated 2 min ago');
+    assert.equal(partnerSourceLine({ service: { source: 'listing-unconfirmed' } }), 'Hours from your listing, not yet confirmed');
+    assert.equal(partnerSourceLine({ service: { source: 'set', area: 'Rooftop bar' } }), 'Hours you set in this preview');
+    assert.equal(partnerSourceLine({}), null);
 });
 
 test('service hours read as one short line for the Listing tab', () => {

@@ -6,8 +6,8 @@ Every sun and wind graph uses the same parts, so a change in one place shows eve
 | --- | --- | --- |
 | Sun hill (full, `bare`, `mini`) | `src/components/SunWindowsGraph.jsx`, drawn from `src/utils/sunWindowsGraph.js` | List rows, venue cards, stays and rooms, booking demo, partner preview |
 | Inputs for a day | `src/utils/dayGraph.js` | `dayModelSun` (the card's day model), `forecastSpans` (cloud and rain), `windRibbon` (list rows) |
-| Time slider | `src/components/SunSlider.jsx`, coloured by `src/utils/sunSlider.js` | The top of a venue's or stay's card |
-| The card's day graph | `src/components/DaySun.jsx` | The card's own sun section, with its sentence |
+| Time slider | `src/components/SunSlider.jsx`, coloured by `src/utils/sunSlider.js` | The top of a venue's or stay's card, and the manager's Sun tab |
+| The card's day graph | `src/components/DaySun.jsx` | The card's own sun section, with its sentence, and the manager's Sun tab |
 | Legend, compass | `src/components/graphs/GraphParts.jsx` | The sun hill, `src/components/WindToday.jsx` |
 | Colours | `src/components/graphs/graphs.css` (`--ss-graph-*`), `src/utils/weatherScales.js` (wind and rain) | All of them |
 
@@ -42,6 +42,9 @@ Don't draw a new strip or gradient for sun or wind. Add a prop or a variant to t
   the headline, one sun line and the time slider. Words come from `src/utils/venueAnswer.js` and `stayAnswer.js`. The
   slider is gold for direct sun, hatched where cloud or rain hides it, plain for shade and blue-grey after dark. It must not
   move while it is dragged, and the sun and moon must never touch the buttons.
-- `VenueGlance.jsx` comes next: the best time outside, then tonight. Its best time repeats
+- The manager's board (`PartnerToday.jsx`, words from `src/utils/partnerBoard.js`) opens on the same picture. Today is always
+  about now; on the Sun tab the picture follows the slider. Its seating time is the same `goodTimes`, kept inside the
+  venue's hours, and its side lanes are `SunSideLane.jsx`.
+- `VenueGlance.jsx` comes next on the card: the best time outside, then tonight. Its best time repeats
   the wind section's, so change `goodTimes` in
   `src/utils/windToday.js`, never the tile.

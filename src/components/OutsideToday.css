@@ -1,5 +1,5 @@
-/* The manager's clay scene (OutsideToday.jsx), and what the guest card shares with it:
-   the time slider, the time pill, and the sentence and note by the sun graph (DaySun.jsx). */
+/* The time slider, the time pill, and the sentence and note by the sun graph (DaySun.jsx),
+   on the guest card and the manager's Sun tab. */
 .ss-outside { display: flex; flex-direction: column; gap: 8px; width: min(100%, 640px); color: #0f172a; }
 .ss-outside h3 { font-size: var(--text-section); font-weight: 800; letter-spacing: 0; line-height: 1.3; color: #0f172a; }
 
@@ -10,24 +10,10 @@
 .ss-outside__slider::-moz-range-thumb { width: 24px; height: 24px; border: 2px solid #0f172a; border-radius: var(--radius-round); background: #ffffff; box-shadow: var(--shadow-e1); }
 .ss-outside__slider:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-control); }
 
-.ss-outside__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ss-outside__legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--text-caption); font-weight: 600; color: #475569; }
-.ss-outside__legend li { display: inline-flex; align-items: center; gap: 4px; }
-.ss-outside__legend i { width: 12px; height: 12px; border-radius: var(--radius-control); }
-.ss-outside__now { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 1px solid #e2e8f0; border-radius: var(--radius-pill); background: #ffffff; font-size: var(--text-secondary); font-weight: 700; color: #0f172a; }
-.ss-outside__now:disabled { color: #64748b; }
-.ss-outside__now:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 .ss-outside__note { font-size: var(--text-caption); font-weight: 600; line-height: 1.5; color: #64748b; }
 
 /* The illustrated forecast has its own slider skin. Wind hour keeps the shared defaults. */
-.ss-outside__scene-description {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-}
-
 .ss-outside__scene-pill {
     padding: 3px 9px;
     border-radius: var(--radius-pill);
@@ -38,13 +24,6 @@
     line-height: 1.5;
 }
 
-.ss-outside__scene-title {
-    color: #0f172a;
-    font-size: var(--text-section);
-    font-weight: 800;
-    line-height: 1.35;
-}
-
 .ss-outside__scene-sentence {
     flex-basis: 100%;
     color: #475569;
@@ -52,6 +31,4 @@
     line-height: 1.5;
 }
 
-.ss-outside__graph { min-width: 0; margin-top: 4px; }
 .ss-day-sun { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.ss-outside__scene-key { display: grid; gap: 2px; }
