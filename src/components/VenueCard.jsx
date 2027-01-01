@@ -228,7 +228,9 @@ function VenueCardFooterActions({ venue, canNavigate, share }) {
 // `preview`: the partner preview's guest view. The same card, drawn as a region
 // inside that panel instead of a modal sheet: no focus grab or return, no
 // backdrop, drag, tilt or slide-in, and no Escape/Tab handling of its own.
-function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, stayDate, preview = false }) {
+// `panel`: on a computer, a region between the list and the map. They stay in use, so focus isn't
+// trapped and nothing covers them; Escape closes the panel from anywhere no other layer has it.
+function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport, setShowOwnerDashboard, setSelectedVenue, liveVenueFeatures, onSheetGesture, stayMatch, stayDate, preview = false, panel: docked = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [allSidesOpen, setAllSidesOpen] = useState(false);
   // The hour picked on another date's slider. Today's hour is the whole app's.
@@ -262,10 +264,14 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     const panel = dialogRef.current;
     scrollerRef.current?.querySelector('[aria-label="Close venue details"]')?.focus({ preventScroll: true });
     return () => {
+      // Around a panel the list and map are in use: only give focus back if the panel has it.
+      if (panel?.hasAttribute('data-venue-dock') && !panel.contains(document.activeElement) && document.activeElement !== document.body) return;
       // The list collapses when a venue opens, so its row may no longer be visible.
       // Wait for that render before returning to the opener or the list handle.
       returnFocusFrame.current = requestAnimationFrame(() => {
         if ([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(element => element !== panel)) return;
+        // Another venue has taken the panel over.
+        if (document.querySelector('[data-venue-dock]')) return;
         const canFocus = element => element instanceof HTMLElement && element.isConnected && element.tabIndex >= 0 && !element.disabled && !element.closest('[inert]') && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden';
         const previous = openerRef.current;
         // An exiting mobile list row can still be mounted during its animation.
@@ -280,13 +286,28 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     // Sun Report and partner preview are separate, portalled dialogs.
     if (event.defaultPrevented || !dialogRef.current?.contains(event.target)) return;
     if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || docked) return;
     const controls = [...dialogRef.current.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
       .filter(element => element.tabIndex >= 0 && !element.disabled && !element.closest('[aria-hidden="true"], [inert]') && element.getClientRects().length);
     const first = controls[0], last = controls.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   };
+
+  useEffect(() => {
+    if (!docked) return undefined;
+    // Looked at before any other handler runs, so one press closes one layer.
+    let free = false;
+    const look = (event) => {
+      if (event.key !== 'Escape') return;
+      free = !event.target.closest?.('input, textarea, select') && ![...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')]
+        .some(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
+    };
+    const close = (event) => { if (event.key === 'Escape' && free && !event.defaultPrevented) onClose(); };
+    window.addEventListener('keydown', look, true);
+    window.addEventListener('keydown', close);
+    return () => { window.removeEventListener('keydown', look, true); window.removeEventListener('keydown', close); };
+  }, [docked, onClose]);
 
   // The match can arrive before the venue's own rooms, when no room is marked yet.
   const matchShown = Boolean(stayMatch?.bestRoom && venue?.roomTypes?.includes?.(stayMatch.bestRoom));
@@ -340,7 +361,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
   const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [4, -4]), { stiffness: 200, damping: 25 });
   const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-4, 4]), { stiffness: 200, damping: 25 });
   const cardRectRef = useRef(null);
-  const enableTilt = useMemo(() => !preview && canUsePointerTilt(), [preview]);
+  const enableTilt = useMemo(() => !preview && !docked && canUsePointerTilt(), [preview, docked]);
   function handlePointerEnter(e) {
     if (!enableTilt) return;
     cardRectRef.current = e.currentTarget.getBoundingClientRect();
@@ -585,9 +606,9 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
     ? () => { setShowOwnerDashboard(true); setSelectedVenue?.(venue); }
     : null;
 
-  const overlayMotionProps = preview ? { initial: false }
+  const overlayMotionProps = preview || docked ? { initial: false }
     : { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.25 } };
-  const articleMotionProps = preview ? { initial: false } : {
+  const articleMotionProps = preview || docked ? { initial: false } : {
     drag: 'y',
     dragControls,
     dragListener: false,
@@ -610,12 +631,13 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
         key={venueOverlayPresenceKey(venue?.id)}
         {...overlayMotionProps}
         ref={dialogRef}
-        role={preview ? 'region' : 'dialog'}
-        aria-modal={preview ? undefined : 'true'}
+        role={preview || docked ? 'region' : 'dialog'}
+        aria-modal={preview || docked ? undefined : 'true'}
+        data-venue-dock={docked || undefined}
         aria-label={preview ? `${displayName} guest card preview` : `${displayName} details`}
         onKeyDown={preview ? undefined : handleDialogKeyDown}
-        className={`absolute inset-0 z-[110] flex flex-col overflow-hidden${preview ? '' : ' bg-slate-950/55'}`}
-        onClick={preview ? undefined : onClose}
+        className={docked ? 'ss-venue-dock' : `absolute inset-0 z-[110] flex flex-col overflow-hidden${preview ? '' : ' bg-slate-950/55'}`}
+        onClick={preview || docked ? undefined : onClose}
       >
         <motion.article
           {...articleMotionProps}
@@ -625,7 +647,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
           onClick={e => e.stopPropagation()}
           style={{
             ...(enableTilt ? { rotateX, rotateY, transformStyle: 'preserve-3d', perspective: 1200 } : null),
-            boxShadow: 'var(--shadow-e1)',
+            boxShadow: docked ? 'var(--shadow-e2)' : 'var(--shadow-e1)',
           }}
           className="ss-venue-detail-card pointer-events-auto relative z-50 flex h-full min-h-0 w-full select-none flex-col overflow-hidden rounded-t-sheet bg-white font-sans"
           onPointerEnter={enableTilt ? handlePointerEnter : undefined}
@@ -676,7 +698,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                 canShare={share.canShare}
                 saved={saved}
                 onToggleSave={toggleSaved}
-                onDragStart={preview ? undefined : (e) => dragControls.start(e)}
+                onDragStart={preview || docked ? undefined : (e) => dragControls.start(e)}
               />
             )}>
               {stayPlan?.view ? <BuildingPicture cover view={stayPlan.view} pale={stayPlan.pale} /> : <ClayScene cover scene={picture} />}

@@ -55,7 +55,7 @@ async function expectOwnIds(page, name) {
   const audit = await page.evaluate(venueName => {
     const counts = {};
     for (const element of document.querySelectorAll('[id]')) counts[element.id] = (counts[element.id] ?? 0) + 1;
-    const cards = [document.querySelector(`#root [role="dialog"][aria-label="${venueName} details"]`),
+    const cards = [document.querySelector(`#root [aria-label="${venueName} details"]`),
       document.querySelector(`[role="region"][aria-label="${venueName} guest card preview"]`)];
     const strays = [];
     let checked = 0;

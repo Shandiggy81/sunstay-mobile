@@ -53,7 +53,7 @@ export async function boot(page, baseURL, now, { horizon = null, forecast = weat
   await page.context().routeWebSocket('**', socket => socket.close());
   await page.route('**/*', async route => {
     const address = new URL(route.request().url());
-    if (address.origin === baseURL) return route.continue();
+    if (address.origin === baseURL) return route.fallback();
     if (address.origin === 'https://api.open-meteo.com' && address.pathname === '/v1/forecast') {
       return forecast ? route.fulfill({ json: forecast }) : route.fulfill({ status: 503, json: { error: 'fixture unavailable' } });
     }

@@ -1,5 +1,14 @@
 /* Detail-card layout only: list rows, partner preview and map stay independent. */
 .ss-venue-detail-card { color: var(--color-ink); font-size: var(--text-body); line-height: 1.5; }
+/* On a computer the card is a panel between the list and the map (utils/venuePanel.js has the same widths).
+   Under 1200px it lies over the list, so the map keeps its room. */
+.ss-venue-dock { position: absolute; z-index: 110; top: 16px; bottom: 16px; left: 406px; display: flex; flex-direction: column; width: 452px; }
+.ss-venue-dock > .ss-venue-detail-card { border-radius: var(--radius-sheet); }
+.ss-venue-dock .ss-venue-drag-target { display: none; }
+@media (max-width: 1199px) {
+    .ss-venue-dock { top: 0; bottom: 0; left: 0; }
+    .ss-venue-dock > .ss-venue-detail-card { border-radius: 0 var(--radius-sheet) var(--radius-sheet) 0; }
+}
 .ss-venue-detail-card button:focus-visible, .ss-venue-detail-card a:focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: 2px; }
 .ss-venue-info { padding: 0 var(--ss-gutter); }
 .ss-venue-info h2 { font-size: var(--text-title); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }

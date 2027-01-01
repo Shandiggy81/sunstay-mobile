@@ -95,6 +95,7 @@ the Sunny chat, and the Rain and Wind switches.
 
 **On a computer** the card is a 452 px panel between the list and the map. Both stay usable: pick another venue and the
 panel changes. Escape or the cross closes it. Under 1200 px wide it covers the list instead, so the map keeps its room.
+Shannon approved the picture on 1 January 2027 ([computer-card.webp](2026-12-18-one-look/computer-card.webp)).
 
 ### Refreshed 24 December 2026: approved the same day ("Build it")
 
