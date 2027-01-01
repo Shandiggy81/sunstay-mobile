@@ -15,6 +15,8 @@ test('the map centres in the part the panel leaves, and phones keep the plain ca
     assert.equal(mapCoveredLeft('sheet'), 0);
     assert.deepEqual(panelOffset(468), { offset: [234, 0] });
     assert.deepEqual(panelOffset(0), {});
+    assert.deepEqual(panelOffset(0, true), {});
+    assert.deepEqual(panelOffset(468, true), { offset: [234, 0], essential: true, duration: 0 });
     assert.deepEqual(panelFitPadding(468), { top: 50, right: 50, bottom: 50, left: 518 });
     assert.equal(panelFitPadding(0), 50);
 });

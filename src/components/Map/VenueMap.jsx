@@ -167,6 +167,7 @@ const isRenderableVenue = (v) => markerCoordinatePlan(v).ok;
 
 // An open card's panel covers the map's left side on a computer: see panelOffset (utils/venuePanel.js).
 const FLY_TO_PADDING = { top: 50, bottom: 50, left: 0, right: 0 };
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 // ── Bounds utility ──────────────────────────────────────────────────────
 const SINGLE_PIN_PAD = 0.008; // ~800m so a one-venue fitBounds stays readable
@@ -830,7 +831,7 @@ const VenueMap = forwardRef(({
                         duration:  900,
                         essential: false,
                         padding:   FLY_TO_PADDING,
-                        ...panelOffset(coveredLeftRef.current),
+                        ...panelOffset(coveredLeftRef.current, prefersReducedMotion()),
                     });
                 });
                 cameraGuardRef.current = decision.state;
@@ -1871,7 +1872,7 @@ const VenueMap = forwardRef(({
                     duration:  900,
                     essential: false,
                     padding:   FLY_TO_PADDING,
-                    ...panelOffset(coveredLeft),
+                    ...panelOffset(coveredLeft, prefersReducedMotion()),
                 });
             });
             cameraGuardRef.current = decision.state;
