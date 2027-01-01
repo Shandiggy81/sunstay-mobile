@@ -24,9 +24,13 @@ export function mapCoveredLeft(layout) {
 /**
  * Moves a camera's centre into the part of the map that shows. An offset belongs to one move;
  * Mapbox keeps padding for every later one, which would leave the map off centre once the card closes.
- * @returns {{}|{ offset: [number, number] }}
+ * With reduced motion Mapbox swaps a non-essential move for a jump that ignores the offset, so there
+ * the move is essential but takes no time: still no animation. Spread it last, over the move's own options.
  */
-export const panelOffset = coveredLeft => (coveredLeft > 0 ? { offset: [coveredLeft / 2, 0] } : {});
+export function panelOffset(coveredLeft, reducedMotion = false) {
+    if (!(coveredLeft > 0)) return {};
+    return { offset: [coveredLeft / 2, 0], ...(reducedMotion ? { essential: true, duration: 0 } : {}) };
+}
 
 /** fitBounds padding that keeps the venues clear of the panel. */
 export const panelFitPadding = (coveredLeft, edge = 50) => (coveredLeft > 0
