@@ -77,7 +77,7 @@ describe('partnerDayModel', () => {
         const day = partnerDayModel({ venue: VENUE, weather: CLEAR, horizon: WALLED, now: at(11) });
         assert.equal(day.summary.statText, 'Shaded today');
         assert.deepEqual(partnerSunLine({ space: GARDEN, summary: day.summary }),
-            { icon: 'beer-garden', text: 'Beer garden · Shaded today', state: 'no-sun', kind: 'shaded' });
+            { icon: 'beer-garden', label: 'Beer garden', value: 'Shaded today' });
     });
 
     it('rain in the reading leads, with the rain icon', () => {
@@ -85,7 +85,7 @@ describe('partnerDayModel', () => {
         assert.equal(day.sky.kind, 'rain');
         const line = partnerSunLine({ space: TERRACE, summary: day.summary });
         assert.equal(line.icon, 'rain');
-        assert.match(line.text, /^Terrace · (Raining|Rain likely)$/);
+        assert.match(line.value, /^(Raining|Rain likely)$/);
     });
 
     it('demo, unavailable or failed weather is not drawn as a forecast', () => {
@@ -119,7 +119,7 @@ describe('partnerSunLine', () => {
     const summary = { state: 'sun-now', kind: 'sun', statText: 'Sun until 4:10pm' };
 
     it('names the space and uses the guest card’s short sun text', () => {
-        assert.deepEqual(partnerSunLine({ space: GARDEN, summary }), { icon: 'sun', text: 'Beer garden · Sun until 4:10pm', state: 'sun-now', kind: 'sun' });
+        assert.deepEqual(partnerSunLine({ space: GARDEN, summary }), { icon: 'sun', label: 'Beer garden', value: 'Sun until 4:10pm' });
         assert.equal(partnerSunLine({ space: TERRACE, summary: { state: 'after-sunset', kind: 'night', statText: 'Sun has set' } }).icon, 'night');
         assert.equal(partnerSunLine({ space: TERRACE, summary: { state: 'sun-now', kind: 'cloud', statText: 'Cloudy now' } }).icon, 'cloud');
     });

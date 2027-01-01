@@ -232,7 +232,6 @@ test('one thin warm line parts rows and sections', async ({ page, baseURL }) => 
   await expectLine(sheet(page).locator('.ss-venue-list-card').first(), 'Between venues', 'top');
   await page.goto('/?venue=dv-20');
   const panel = await openManager(page, 'Mr Tulk');
-  await expectLine(panel.locator('.ss-partner-header'), "Under the manager's name");
   await expectLine(panel.locator('.ss-partner-tabs-bar'), "Under the manager's tabs");
 });
 

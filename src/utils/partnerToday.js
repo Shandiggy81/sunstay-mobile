@@ -225,7 +225,7 @@ export function usableForecast(forecast) {
 /**
  * One line on the weather for the service, read from up to six forecast hours
  * from its start (or now, if it's already open).
- * @returns {{ kind: 'rain'|'sun'|'clear'|'cloud'|'beyond', icon: string, text: string, detail: string|null } | null}
+ * @returns {{ kind: 'rain'|'sun'|'clear'|'cloud'|'beyond', icon: string, text: string, detail: string|null, warmest?: number|null, through?: string } | null}
  *   null when there is no usable forecast; `beyond` when the forecast stops before the service.
  */
 export function serviceWeather({ forecast, start, end, now, timeZone = DEFAULT_TIME_ZONE }) {
@@ -261,9 +261,15 @@ export function serviceWeather({ forecast, start, end, now, timeZone = DEFAULT_T
     }
     const clear = hours.every(hour => hour.code !== null && hour.code <= 1);
     const degrees = warmest === null ? '' : `, ${warmest}°`;
-    if (clear && hours[0].day) return { kind: 'sun', icon: 'sun', text: `Sunny${degrees}`, detail: 'Dry through service' };
-    if (clear) return { kind: 'clear', icon: 'night', text: `Clear and dry${degrees}`, detail: null };
-    return { kind: 'cloud', icon: 'cloud', text: `Cloudy and dry${degrees}`, detail: null };
+    if (clear && hours[0].day) {
+        // How far the sun is promised: never past sunset, or past the hours read here.
+        const last = venueTimeParts(to, timeZone);
+        const through = !hours.every(hour => hour.day) ? 'until sunset'
+            : to === new Date(end).getTime() ? 'through service' : `until at least ${clockLabel(last.hour * 60)}`;
+        return { kind: 'sun', icon: 'sun', text: `Sunny${degrees}`, detail: 'Dry through service', warmest, through };
+    }
+    if (clear) return { kind: 'clear', icon: 'night', text: `Clear and dry${degrees}`, detail: null, warmest };
+    return { kind: 'cloud', icon: 'cloud', text: `Cloudy and dry${degrees}`, detail: null, warmest };
 }
 
 /** "Monday 19 October" in the venue's time zone, built by hand so every browser agrees. */
@@ -290,7 +296,7 @@ export function partnerTodayView({ venue, forecast, now, timeZone = venue?.timeZ
         service: service ? { ...service, source: hours.source, area: hours.area } : null,
         weather,
         forecastMissing: !usableForecast(forecast),
-        tip: tip ? { icon: tip.icon, text: tip.text, timeLabel: tip.timeLabel } : null,
+        tip: tip ? { key: tip.key, icon: tip.icon, text: tip.text, time: tip.time, timeLabel: tip.timeLabel } : null,
     };
 }
 
@@ -303,19 +309,39 @@ function weatherWords(weather) {
 }
 
 /**
- * The partner Today tab's headline for the next service, from
- * partnerTodayView(): "Opens 12pm" over "Until 11pm · Sunny, 23°, dry through
- * service". The date line above it says which day, so today's opening drops
- * "today"; tomorrow's and later ones keep their day ("Opens 12pm tomorrow").
- * @returns {{ title: string, detail: string }}
+ * The Today board's headline, from partnerTodayView(): the weather for a
+ * service that's on or opens today ("Sunny through service", "Rain likely from
+ * 6pm"), since the tag on the picture already says when it opens. A service on
+ * another day leads with that day; without hours the board asks for them.
+ * `loading` is the forecast still on its way, which is not a failed one.
+ * @returns {{ title: string, detail: string|null }}
  */
-export function partnerTodayHeadline(view) {
+export function partnerBoardHeadline(view, { loading = false, feelsLike = null } = {}) {
     const service = view?.service ?? null;
     if (!service) return { title: 'Hours not set', detail: 'Add your service hours to see your next service and its weather.' };
-    const until = service.closes === 'late' ? 'Until late' : `Until ${service.closes}`;
-    const soon = service.status === 'open' || service.status === 'today';
-    const title = service.status === 'open' ? 'Open now' : service.status === 'today' ? `Opens ${service.opens}` : service.label;
-    return { title, detail: `${soon ? until : `${service.opens} to ${service.closes}`} · ${weatherWords(view.weather)}` };
+    const { weather } = view;
+    if (service.status !== 'open' && service.status !== 'today' || weather?.kind === 'beyond') {
+        return { title: service.label, detail: `${service.opens} to ${service.closes} · ${loading && !weather ? 'Checking the forecast' : weatherWords(weather)}` };
+    }
+    if (!weather) return loading ? { title: 'Checking the forecast', detail: null }
+        : { title: 'Forecast unavailable right now', detail: 'We won’t guess the weather for your service.' };
+    const feels = service.status === 'open' && finiteOrNull(feelsLike) != null ? `Feels like ${Math.round(feelsLike)}° now.` : null;
+    if (weather.kind === 'rain') return { title: weather.text, detail: weather.detail };
+    const title = weather.kind === 'sun' ? `Sunny ${weather.through}` : weather.kind === 'clear' ? 'Clear and dry' : 'Cloudy and dry';
+    const warm = weather.warmest == null ? null : `${weather.kind === 'sun' ? `${weather.warmest}° and dry` : `Up to ${weather.warmest}°`}.`;
+    return { title, detail: [warm, feels].filter(Boolean).join(' ') || null };
+}
+
+/**
+ * Where the board's hours and weather come from, and how old they are, as one
+ * line: "Rooftop bar hours from your listing · Open-Meteo forecast updated 2 min ago".
+ */
+export function partnerSourceLine({ service = null, forecast = null }) {
+    const unconfirmed = service?.source === 'listing-unconfirmed' ? ', not yet confirmed' : '';
+    const hours = !service ? null : service.source === 'set' ? 'Hours you set in this preview'
+        : `${service.area ? `${service.area} hours` : 'Hours'} from your listing${unconfirmed}`;
+    const age = forecast?.sublabel ? `Open-Meteo forecast ${forecast.sublabel.toLowerCase()}` : null;
+    return [hours, age].filter(Boolean).join(' · ') || null;
 }
 
 const SHORT_DAYS = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };

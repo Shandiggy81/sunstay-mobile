@@ -20,15 +20,18 @@ rainy.hourly.time.forEach((time, i) => {
   rainy.hourly.precipitation[i] = wet ? 1.4 : 0;
 });
 
-async function openPartnerPreview(page, baseURL, { venue, name, now, forecast, rows = null, venues = null }) {
+async function openPartnerPreview(page, baseURL, { venue, name, now, forecast, rows = null, venues = null, hold = null }) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(now);
   await page.context().routeWebSocket('**', socket => socket.close());
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === baseURL) return route.continue();
-    if (forecast && url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') return route.fulfill({ json: forecast });
+    if (forecast && url.origin === 'https://api.open-meteo.com' && url.pathname === '/v1/forecast') {
+      await hold;
+      return route.fulfill({ json: forecast });
+    }
     // Venue readings (venues_in_bbox rows) only when a test supplies them.
     if (rows && url.origin === FAKE_SUPABASE_URL && url.pathname.endsWith('/rpc/venues_in_bbox')) return route.fulfill({ json: rows });
     // Venue rows only when a test supplies them (the demo list plus a short-stay home).
@@ -102,12 +105,16 @@ async function expectReadableEditor(panel) {
 test('sunny lunch: the next service, a special in its sheet, and the real guest card one tap away at 390×844', async ({ page, baseURL }) => {
   const { errors, card, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: sunny });
   const today = panel.getByRole('tabpanel', { name: 'Today' });
-  await expect(today.getByRole('heading', { name: 'Open now', exact: true })).toBeVisible();
-  await expect(today).toContainText('Until 5pm · Sunny, 23°, dry through service');
-  await expect(today).toContainText('Hours from your listing');
+  // The venue's own picture, with its hours on it, then the service's weather as the answer.
+  await expect(panel.locator('[data-partner-picture] [data-clay-scene]').first()).toBeVisible();
+  await expect(panel.locator('[data-partner-open]')).toHaveText('Open now · until 5pm');
+  await expect(today.getByRole('heading', { name: 'Sunny through service', exact: true })).toBeVisible();
+  await expect(today).toContainText('23° and dry.');
+  await expect(today).toContainText('Hours from your listing · Open-Meteo forecast updated just now');
+  await expect(today.locator('[data-partner-fact]')).toHaveCount(3);
   // One line under the name says what this is and where changes go, instead of the editor's "Preview only" pills.
   // (The guest view keeps its own pill.)
-  await expect(panel.locator('.ss-partner-subtitle')).toHaveText(/ · Partner preview, changes stay on this phone$/);
+  await expect(panel.locator('.ss-partner-subtitle')).toHaveText(/ · Preview, saved on this phone$/);
   const editor = panel.locator('.ss-partner-header, .ss-partner-content');
   await expect(editor.getByText('Preview only', { exact: true })).toHaveCount(0);
   await expect(editor.getByText('until partner editing launches')).toHaveCount(0);
@@ -144,6 +151,7 @@ test('sunny lunch: the next service, a special in its sheet, and the real guest 
   await expect(panel.getByLabel('What’s on special?')).toHaveValue(SPECIAL);
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(panel.locator('[data-partner-sheet]')).toHaveCount(0);
+  await expect(panel.locator('[data-partner-progress]')).toHaveText('2 of 3 done');
   // The same to-do, now done, has focus back.
   const added = panel.getByRole('button', { name: /^Special added/ });
   await expect(added).toBeFocused();
@@ -188,13 +196,24 @@ test('tabs: arrow keys move between Today, Sun and Listing, and Escape closes a 
   await expect(todayTab).toHaveAttribute('aria-selected', 'false');
   await expect(panel.getByRole('tabpanel', { name: 'Today' })).toBeHidden();
 
-  // The Sun tab is the guest card's day: the same scene and its pill.
+  // The Sun tab is the guest card's day: its answer and slider, which the picture at the top follows.
   const sun = panel.getByRole('tabpanel', { name: 'Sun' });
   await expect(sun.getByRole('heading', { name: 'Your sun today' })).toBeVisible();
   await expect(sun.locator('[data-outside-today]')).toBeVisible();
-  await expect(sun.locator('[data-clay-scene]').first()).toBeVisible();
+  await expect(sun.locator('[data-day-sun]')).toBeVisible();
   await expect(sun.locator('[data-scene-pill]').first()).toBeVisible();
-  // The wind section sits under the scene, as on the guest card.
+  await expect(panel.locator('[data-partner-open]')).toBeVisible();
+  const picture = panel.locator('[data-partner-picture] [data-clay-scene]').first();
+  const nowPicture = await picture.getAttribute('aria-label');
+  await sun.getByRole('slider', { name: 'Time of day' }).fill('19');
+  await expect(picture).not.toHaveAttribute('aria-label', nowPicture);
+  // The tag is about now, so it goes while another hour is picked.
+  await expect(panel.locator('[data-partner-open]')).toHaveCount(0);
+  await sun.getByRole('button', { name: 'Back to now' }).click();
+  await expect(picture).toHaveAttribute('aria-label', nowPicture);
+  await expect(panel.locator('[data-partner-open]')).toBeVisible();
+  await sunTab.focus();
+  // The wind section sits under the day, as on the guest card.
   await expect(sun.locator('[data-wind-today]')).toBeVisible();
   await expect(sun.getByRole('slider', { name: 'Wind hour', exact: true })).toBeVisible();
   // No manual sun switch: staff can't override the modelled sun.
@@ -344,8 +363,9 @@ test('areas and menu: each area’s way in and rules, and menu options kept apar
 test('rainy evening: the next service warns about rain before opening', async ({ page, baseURL }) => {
   const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-25', name: 'La La Land Windsor', now: melbourne(16, 10), forecast: rainy });
   const today = panel.getByRole('tabpanel', { name: 'Today' });
-  await expect(today.getByRole('heading', { name: 'Opens 5pm', exact: true })).toBeVisible();
-  await expect(today).toContainText('Until 1am · Rain likely from 6pm · 80% chance · 14°');
+  await expect(panel.locator('[data-partner-open]')).toHaveText('Opens 5pm tonight');
+  await expect(today.getByRole('heading', { name: 'Rain likely from 6pm', exact: true })).toBeVisible();
+  await expect(today).toContainText('80% chance');
   await expect(today).toContainText('Plan for wet arrivals');
   expect(errors).toEqual([]);
 });
@@ -353,8 +373,9 @@ test('rainy evening: the next service warns about rain before opening', async ({
 test('missing data: no forecast and unreadable hours are asked for, not guessed', async ({ page, baseURL }) => {
   const tulk = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: null });
   const today = tulk.panel.getByRole('tabpanel', { name: 'Today' });
-  await expect(today.getByRole('heading', { name: 'Open now', exact: true })).toBeVisible();
-  await expect(today).toContainText('Until 5pm · Forecast unavailable right now');
+  await expect(tulk.panel.locator('[data-partner-open]')).toHaveText('Open now · until 5pm');
+  await expect(today.getByRole('heading', { name: 'Forecast unavailable right now', exact: true })).toBeVisible();
+  await expect(today.locator('[data-partner-seating], [data-partner-fact]')).toHaveCount(0);
   // No day is drawn without a forecast.
   await tulk.panel.getByRole('tab', { name: 'Sun' }).click();
   await expect(tulk.panel.getByText('Forecast unavailable right now. We won’t guess the weather for your venue.')).toBeVisible();
@@ -374,6 +395,27 @@ test('missing data: no forecast and unreadable hours are asked for, not guessed'
   await expect(hours.getByRole('button', { name: /^Mon (Open|Closed)$/ })).toBeVisible();
   await expect(hours.getByRole('button', { name: 'Preview service hours' })).toBeVisible();
   expect(tulk.errors).toEqual([]);
+});
+
+test('a forecast still on its way is not called unavailable', async ({ page, baseURL }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const { panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now: melbourne(12, 15), forecast: sunny, hold: held });
+  const today = panel.getByRole('tabpanel', { name: 'Today' });
+  await expect(today.getByRole('heading', { name: 'Checking the forecast', exact: true })).toBeVisible();
+  await expect(panel.locator('.ss-partner-content').getByText(/unavailable/i)).toHaveCount(0);
+  release();
+  await expect(today.getByRole('heading', { name: 'Sunny through service', exact: true })).toBeVisible();
+});
+
+test('scrolled: the tabs stay beside the close button, and both can be tapped', async ({ page, baseURL }) => {
+  const { panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-18', name: 'The Corner Hotel', now: melbourne(12, 15), forecast: sunny });
+  await panel.locator('.ss-partner-content').evaluate(content => content.scrollTo({ top: 600, behavior: 'instant' }));
+  await expect(panel.locator('.ss-partner-content')).toHaveAttribute('data-stuck', 'true');
+  await panel.getByRole('tab', { name: 'Listing' }).click();
+  await expect(panel.getByRole('tab', { name: 'Listing' })).toHaveAttribute('aria-selected', 'true');
+  await panel.getByRole('button', { name: 'Close partner preview' }).click();
+  await expect(panel).toHaveCount(0);
 });
 
 test('phone switch: the keyboard reaches both views and focus comes back where it left', async ({ page, baseURL }) => {
@@ -421,19 +463,18 @@ test('phone switch: the keyboard reaches both views and focus comes back where i
 
 for (const reading of [
   { status: 'expired', computedMinutesAgo: 95, expiresMinutesAgo: 65, line: 'Venue reading expired at 11:10am · left off your guest card until it refreshes' },
-  { status: 'fresh', computedMinutesAgo: 10, expiresMinutesAgo: null, line: 'Venue reading · on your guest card' },
+  { status: 'fresh', computedMinutesAgo: 10, expiresMinutesAgo: null, line: null },
 ]) {
-  test(`${reading.status === 'expired' ? 'an' : 'a'} ${reading.status} venue reading next to a fresh forecast: each gets its own status`, async ({ page, baseURL }) => {
+  test(`${reading.status === 'expired' ? 'an' : 'a'} ${reading.status} venue reading next to a fresh forecast: only one guests can’t see is mentioned`, async ({ page, baseURL }) => {
     const now = melbourne(12, 15);
     const row = { id: 'dv-20', sun_now: 0.92, effective_sun: 0.92, geometry_confidence: 0.8,
       weather_computed_at: new Date(now - reading.computedMinutesAgo * 60000).toISOString(),
       ...(reading.expiresMinutesAgo == null ? {} : { expires_at: new Date(now - reading.expiresMinutesAgo * 60000).toISOString() }) };
     const { errors, panel } = await openPartnerPreview(page, baseURL, { venue: 'dv-20', name: 'Mr Tulk', now, forecast: sunny, rows: [row] });
     const today = panel.getByRole('tabpanel', { name: 'Today' });
-    await expect(today.getByRole('img', { name: 'Forecast, Updated just now, Source Open-Meteo' })).toBeVisible();
-    await expect(today).toContainText(reading.line);
-    await expect(today.getByRole('img', { name: 'Calculated, Updated 10 minutes ago, Source SunStay venue reading' }))
-      .toHaveCount(reading.status === 'fresh' ? 1 : 0);
+    await expect(today).toContainText('Open-Meteo forecast updated just now');
+    if (reading.line) await expect(today).toContainText(reading.line);
+    else await expect(today).not.toContainText('Venue reading');
 
     // The guest card shows the reading only while it's fresh, so an expired one is never called live.
     await panel.getByRole('group', { name: 'Partner preview view' }).getByRole('button', { name: 'Guest view' }).tap();
@@ -544,7 +585,13 @@ test.describe('partner types', () => {
   test('hotel: rooms and balconies compared on a date, confirmed on this phone, and seen as a guest', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, 'dv-17', 'Lancemore Crossley St');
     await expect(panel.getByRole('tabpanel', { name: 'Today' }).getByRole('heading', { name: 'Before you host' })).toBeVisible();
-    await expect(panel.getByRole('heading', { name: /^(Open now|Opens|Hours not set)/ })).toHaveCount(0);
+    await expect(panel.locator('[data-partner-open]')).toHaveCount(0);
+    await expect(panel.getByRole('heading', { name: 'Hours not set' })).toHaveCount(0);
+    // The building from above, who has the sun, and each side's day on one row.
+    await expect(panel.locator('[data-partner-picture] [data-building-sun]')).toBeVisible();
+    await expect(panel.getByRole('tabpanel', { name: 'Today' }).getByRole('heading', { name: /rooms have the sun$/ })).toBeVisible();
+    await expect(panel.locator('[data-partner-side]')).toHaveCount(4);
+    await expect(panel.locator('[data-partner-side] [data-side-lane]')).toHaveCount(4);
     // A hotel's second tab holds its rooms, so it says Rooms.
     await expect(panel.getByRole('tablist', { name: 'Partner preview sections' }).getByRole('tab')).toHaveText(['Today', 'Rooms', 'Listing']);
     await panel.getByRole('tab', { name: 'Rooms' }).click();
@@ -726,8 +773,8 @@ test.describe('partner types', () => {
   test('café: the morning service and a café special; no what’s-on row', async ({ page, baseURL }) => {
     const { errors, panel } = await open(page, baseURL, 'dv-14', 'Industry Beans Fitzroy');
     const today = panel.getByRole('tabpanel', { name: 'Today' });
-    await expect(today.getByRole('heading', { name: 'Open now', exact: true })).toBeVisible();
-    await expect(today).toContainText('Until 3:30pm');
+    await expect(panel.locator('[data-partner-open]')).toHaveText('Open now · until 3:30pm');
+    await expect(today.getByRole('heading', { name: 'Sunny through service', exact: true })).toBeVisible();
     await expect(panel.locator('.ss-partner-service-on')).toHaveCount(0);
     await panel.getByRole('button', { name: /^Add a special/ }).click();
     const special = panel.getByLabel('What’s on special?');

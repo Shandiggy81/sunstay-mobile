@@ -2,13 +2,16 @@ import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } fr
 import { createPortal, flushSync } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, Eye, PencilLine, X } from 'lucide-react';
-import OutsideToday from './OutsideToday.jsx';
+import ClayScene from './ClayScene.jsx';
+import DaySun from './DaySun.jsx';
+import VenueAnswer from './VenueAnswer.jsx';
 import WindToday from './WindToday.jsx';
 import PartnerToolsEditor from './PartnerToolsEditor.jsx';
 import PartnerRightNow from './PartnerRightNow.jsx';
 import PublishedRightNow from './PublishedRightNow.jsx';
 import { PartnerAreasEditor, PartnerMenuEditor } from './PartnerAreasEditor.jsx';
-import { PartnerSpecialEditor, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
+import { BuildingPicture } from './BuildingSunPlan.jsx';
+import { PartnerSpecialEditor, PartnerStayToday, PartnerToday, PartnerTodoList } from './PartnerToday.jsx';
 import { PartnerGuestView, PartnerListingCheck } from './PartnerWalkthrough.jsx';
 import { PartnerHome, PartnerPool, PartnerRoomSun } from './PartnerStay.jsx';
 import ClayIcon from './common/ClayIcon.jsx';
@@ -21,10 +24,12 @@ import { useVenueSunProfile } from '../hooks/useVenueSunProfile.js';
 import { lookupMicroclimateEntry } from '../utils/microclimate.js';
 import { sunSourceConfidence } from '../utils/sunSourceConfidence.js';
 import { fitUpdatesToAreas, startAreaUpdate, stopAreaUpdate } from '../utils/areaUpdates.js';
-import { partnerServiceHours, partnerTodayTasks, venueDateLabel } from '../utils/partnerToday.js';
+import { partnerServiceHours, partnerTodayTasks, partnerTodayView, venueDateLabel } from '../utils/partnerToday.js';
 import { partnerClock, upcomingPartnerEvents } from '../utils/partnerTools.js';
 import { partnerListingRows, partnerSheet, partnerTabs, partnerTaskDestination } from '../utils/partnerListing.js';
-import { partnerDayModel, partnerSunLine } from '../utils/partnerSun.js';
+import { partnerDayModel } from '../utils/partnerSun.js';
+import { partnerStayBoard } from '../utils/partnerBoard.js';
+import { plainScene } from '../utils/clayScene.js';
 import { DEFAULT_TIME_ZONE } from '../utils/balconySunEngine.js';
 import {
     PARTNER_STAY_KEY, clampStayDate, editRoomType, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
@@ -51,6 +56,7 @@ const WHATS_ON_FRONT = new Set(['pub', 'bar']);
 // An open sheet's heading names the editor inside it.
 const SHEET_HEADING = 'partner-sheet-heading';
 const NO_FORECAST = 'Forecast unavailable right now. We won’t guess the weather for your venue.';
+const FORECAST_LOADING = 'Checking the forecast for your venue.';
 
 // The listing-check answer stays on this device, like the rest of the partner preview.
 function readDrafts() {
@@ -115,6 +121,8 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
     const [now, setNow] = useState(() => new Date());
     const [tab, setTab] = useState('today');
     const [sheet, setSheet] = useState(null);
+    // The tabs have reached the top, where the close button is: they make room for it.
+    const [stuck, setStuck] = useState(false);
     const [hours, setHours] = useState(() => Object.fromEntries(DAYS.map(day => [day,
         venue.hours?.[day] && typeof venue.hours[day] === 'object' ? { ...venue.hours[day] }
             : { open: '', close: '', closed: true },
@@ -173,18 +181,24 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         : partnerStayTasks({ profile, venue, date: stayDate, rooms: rooms ?? [], pool: stayDraft?.pool ?? null, garden: stayDraft?.garden ?? null, guestChecked });
     const listingRows = partnerListingRows({ profile, tools, serviceHours, tags: activeTags, clock });
 
-    // The Sun tab's day is the guest card's "Today outside" scene: the same
-    // forecast, venue reading and time of day, so the two move together.
-    const { weather, error: weatherError, unavailable: weatherUnavailable } = useWeather();
+    // The Sun tab's day is the guest card's: the same forecast, venue reading and
+    // time of day, so the two move together. Today is always about now.
+    const { weather, loading: weatherLoading, error: weatherError, unavailable: weatherUnavailable } = useWeather();
     const { todMinutes, byId } = useMicroclimateState();
     const { setTodMinutes: selectMinutes } = useMicroclimateActions();
     const { horizon, geometryConfidence } = useVenueSunProfile(service ? venueId : null);
     const microclimate = lookupMicroclimateEntry(byId, venueId);
-    const day = useMemo(() => (service ? partnerDayModel({ venue: guestVenue, weather, weatherUnavailable: Boolean(weatherUnavailable || weatherError),
-        microclimate, horizon, now, selectedMinutes: todMinutes }) : null),
-    [service, guestVenue, weather, weatherUnavailable, weatherError, microclimate, horizon, now, todMinutes]);
+    const dayInputs = useMemo(() => ({ venue: guestVenue, weather, weatherUnavailable: Boolean(weatherUnavailable || weatherError), microclimate, horizon, now }),
+        [guestVenue, weather, weatherUnavailable, weatherError, microclimate, horizon, now]);
+    const today = useMemo(() => partnerDayModel(dayInputs), [dayInputs]);
+    const day = useMemo(() => (todMinutes == null ? today : partnerDayModel({ ...dayInputs, selectedMinutes: todMinutes })), [today, dayInputs, todMinutes]);
+    const stayBoard = useMemo(() => (service ? null : partnerStayBoard({ venue, lead: profile.lead, date: stayRange.today, now, day: today })),
+        [service, venue, profile.lead, stayRange.today, now, today]);
     const space = partnerOutdoorSpace(venue, previewedTags);
-    const sunLine = partnerSunLine({ space, summary: day?.summary ?? null });
+    // The picture follows the slider on the Sun tab, and shows now everywhere else, with the service it's now.
+    const pictured = service && tab === 'sun' ? day : today;
+    const scene = pictured?.scene?.path.length > 1 ? pictured.scene : plainScene(venue, { night: Boolean(pictured?.night) });
+    const serviceTag = service && (pictured?.model?.isNow ?? true) ? partnerTodayView({ venue, forecast: null, now }).service?.label ?? null : null;
     const sunSource = service ? sunSourceConfidence({ horizon, geometryConfidence, dataSource: venue.data_source }) : null;
 
     useEffect(() => {
@@ -331,6 +345,10 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         event.preventDefault();
         selectTab(tabs[next].key, true);
     };
+    const onEditorScroll = () => {
+        const content = contentRef.current, bar = tabsBarRef.current;
+        if (content && bar) setStuck(!bar.hidden && content.scrollTop > 0 && bar.getBoundingClientRect().top <= content.getBoundingClientRect().top + 1);
+    };
     const scrollEditorTo = element => {
         const content = contentRef.current;
         if (!content || !element) return;
@@ -364,7 +382,6 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
     const tabPanel = key => ({ role: 'tabpanel', id: `partner-panel-${key}`, 'aria-labelledby': `partner-tab-${key}`, 'data-partner-panel': key,
         className: 'ss-partner-tabpanel', hidden: Boolean(sheet) || tab !== key });
     const heatingAnswer = HEATING_CHOICES.find(choice => choice.id === heating)?.label ?? null;
-    const todayLabel = service ? null : venueDateLabel(now, timeZone);
 
     return createPortal(<div className="ss-partner-overlay" onClick={onClose} onKeyDown={event => {
         if (event.key === 'Escape') {
@@ -384,15 +401,20 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
         <motion.section ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="partner-preview-title" className="ss-partner-panel ss-partner-panel--guest"
             initial={reduceMotion ? false : { y: 32, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}
             onClick={event => event.stopPropagation()}>
-            <header className="ss-partner-header">
-                <div className="ss-partner-title">
-                    <h2 id="partner-preview-title">{venueName}</h2>
-                    <p className="ss-partner-subtitle"><ClayIcon name={type.icon} size={24} /><span>{type.label} · {published ? 'Right now reports are public. Other edits are previews.' : 'Partner preview, changes stay on this phone'}</span></p>
-                </div>
-                <button type="button" className="ss-partner-close" onClick={onClose} aria-label="Close partner preview"><X size={20} aria-hidden="true" /></button>
-            </header>
+            {/* On the picture, then beside the tabs once it has scrolled away; on every view. */}
+            <button type="button" className="ss-partner-close" onClick={onClose} aria-label="Close partner preview"><X size={20} aria-hidden="true" /></button>
             <div className="ss-partner-body" data-view={view}>
-            <div ref={contentRef} className="ss-partner-content">
+            <div ref={contentRef} className="ss-partner-content" data-stuck={stuck || undefined} onScroll={onEditorScroll}>
+                <div className="ss-partner-picture" data-partner-picture hidden={Boolean(sheet)}>
+                    <ForecastErrorBoundary fallback={<div className="ss-venue-picture__empty" aria-hidden="true" />}>
+                        {stayBoard?.plan?.view ? <BuildingPicture cover view={stayBoard.plan.view} pale={stayBoard.plan.pale} /> : <ClayScene cover scene={scene} />}
+                    </ForecastErrorBoundary>
+                    {serviceTag ? <p className="ss-partner-open-tag" data-partner-open>{serviceTag}</p> : null}
+                </div>
+                <header className="ss-partner-header" data-sheet={Boolean(sheet) || undefined}>
+                    <h2 id="partner-preview-title">{venueName}</h2>
+                    <p className="ss-partner-subtitle">{type.label} · {published ? 'Right now reports are public. Other edits are previews.' : 'Preview, saved on this phone'}</p>
+                </header>
                 <div ref={tabsBarRef} className="ss-partner-tabs-bar" hidden={Boolean(sheet)}>
                     <div className="ss-switch" role="tablist" aria-label="Partner preview sections">
                         {tabs.map(entry => <button key={entry.key} ref={element => { tabRefs.current[entry.key] = element; }} type="button" role="tab"
@@ -403,11 +425,11 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
 
                 <div {...tabPanel('today')}>
                     {service ? <>
-                        <PartnerToday venue={venue} now={now} sunLine={sunLine} whatsOn={WHATS_ON_FRONT.has(profile.key)
+                        <PartnerToday venue={venue} now={now} day={today} space={space} whatsOn={WHATS_ON_FRONT.has(profile.key)
                             ? { next: upcomingPartnerEvents(tools?.events, clock)[0] ?? null, onAdd: event => openSheet('events', event.currentTarget) } : null} />
                         <PartnerTodoList tasks={tasks} onTask={openTask} />
                     </> : <>
-                        {todayLabel ? <p className="ss-partner-today-date">{todayLabel}</p> : null}
+                        <PartnerStayToday board={stayBoard} date={venueDateLabel(now, timeZone)} loading={weatherLoading} home={profile.lead === 'home'} />
                         <PartnerTodoList tasks={tasks} onTask={openTask} heading="Before you host" />
                     </>}
                     {published ? <PublishedRightNow venueId={venueId} updates={areaUpdates} timeZone={timeZone} refresh={refreshReports} />
@@ -417,15 +439,18 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                 </div>
 
                 <div {...tabPanel('sun')}>
-                    {service ? <section className="ss-partner-card ss-partner-sun" aria-labelledby="partner-sun-heading">
-                        <div className="ss-partner-section-heading"><ClayIcon name={space?.icon ?? 'sun'} size={40} /><div>
+                    {service ? <section className="ss-partner-sun" aria-labelledby="partner-sun-heading">
+                        {/* The guest card's order: the answer and its slider, the day, then the wind.
+                            Plain blocks, not landmarks: the guest card beside this tab has the same sections. */}
+                        {day?.answer ? <ForecastErrorBoundary><VenueAnswer {...day.answer} onHour={hour => selectMinutes(hour * 60)}
+                            onNow={day.answer.isNow ? null : () => selectMinutes(null)} /></ForecastErrorBoundary>
+                            : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{weatherLoading ? FORECAST_LOADING : NO_FORECAST}</span></p>}
+                        <div className="ss-partner-sun-head">
                             <h3 id="partner-sun-heading">Your sun today</h3>
                             <p>{space ? `${space.label.charAt(0).toUpperCase()}${space.label.slice(1)} · venue’s mapped point` : 'Venue’s mapped point'}</p>
-                        </div></div>
+                        </div>
+                        {day?.model ? <ForecastErrorBoundary><DaySun sun={day.sun} sentence={day.sentence} note={day.scene?.key?.note ?? null} /></ForecastErrorBoundary> : null}
                         {sunSource ? <div className="ss-partner-source"><DataBadge kind={sunSource.kind} source={sunSource.basis} /><p>{sunSource.line}</p></div> : null}
-                        {/* Plain blocks, not landmarks: the guest card beside this tab has the same two sections. */}
-                        {day?.model ? <ForecastErrorBoundary><OutsideToday model={day.model} scene={day.scene} sun={day.sun} sentence={day.sentence} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary>
-                            : <p className="ss-partner-sun-missing"><ClayIcon name="cloud" size={28} /><span>{NO_FORECAST}</span></p>}
                         {day?.model && day.wind ? <ForecastErrorBoundary><WindToday model={day.model} {...day.wind} region={false} onSelectMinutes={selectMinutes} /></ForecastErrorBoundary> : null}
                     </section> : profile.lead === 'rooms' ? <>
                         <PartnerRoomSun ref={roomNameRef} venue={venue} date={stayDate} range={stayRange} rooms={rooms} editorOpen={roomsEditorOpen}

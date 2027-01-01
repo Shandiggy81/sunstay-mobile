@@ -104,6 +104,6 @@ test('local partner service hours override the cached read without another fetch
     await hours.getByRole('button', { name: 'Preview service hours' }).click();
     await panel.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(panel.getByRole('heading', { name: 'Hours not set', exact: true })).toHaveCount(0);
-    await expect(panel.getByRole('tabpanel', { name: 'Today' })).toContainText('6pm');
+    await expect(panel.locator('[data-partner-open]')).toContainText('6pm');
     expect(requests.map(r => r.id)).toEqual([null, 'eq.test-cafe']);
 });

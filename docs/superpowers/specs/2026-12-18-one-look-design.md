@@ -130,12 +130,13 @@ The pub's card in the pictures goes from 4,844 to 4,132 px. The computer panel i
 ## 3. Manager cards
 
 Still no sign-in, still saved on this device, still three tabs.
+Shannon approved the picture on 1 January 2027 ([manager-cards.webp](2026-12-18-one-look/manager-cards.webp)).
 
 1. **Top.** The venue's own scene with an "Open now · until late" tag. Hotels get the building from above.
    The tag uses the hours the board uses today: hours from an unconfirmed listing keep their "not yet confirmed" note, and
    with no hours set there's no tag and the board still asks for them.
 2. **Today, pubs and cafés.** Date, the service headline, three facts, "Best time to seat people outside" (the guest
-   card's stretch, so the two agree), What's on, then "Before service" with a "0 of 3 done" bar.
+   card's stretch, kept inside the venue's hours today), What's on, then "Before service" with a "0 of 3 done" bar.
    The facts: the outdoor area ("Beer garden, sun to 8:35pm"), feels like, gusts. A venue with no outdoor area gets the
    chance of rain as its first fact and no seating strip.
 3. **Today, hotels.** "North rooms have the sun / Until 7:25pm", three facts (sunniest side, feels like, wind), each
