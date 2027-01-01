@@ -315,6 +315,17 @@ test('list rows carry the strip in miniature, and a stay shows the building and 
   const card = await openStay(page);
   const building = card.locator('[data-stay-building-sun]');
   const sideRows = building.locator('[data-building-side]');
+  // The small hours under each side's graph are readable on the card's cream (WCAG AA, 4.5 to 1).
+  const contrast = await sideRows.filter({ has: page.locator('.ss-graph-mini__hours') }).evaluateAll(rows => rows
+    .filter(row => getComputedStyle(row).backgroundImage === 'none').map((row) => {
+      const light = (colour) => {
+        const [r, g, b] = colour.match(/[\d.]+/g).map(Number).map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+      };
+      return light(getComputedStyle(row).backgroundColor) / light(getComputedStyle(row.querySelector('.ss-graph-mini__hours')).color);
+    }));
+  expect(contrast.length).toBeGreaterThan(0);
+  expect(Math.min(...contrast)).toBeGreaterThanOrEqual(4.5);
   await expect(sideRows).toHaveCount(4);
   const plan = card.getByRole('img', { name: /^Building from above at 11am/ });
   const pill = card.locator('[data-scene-pill]');
