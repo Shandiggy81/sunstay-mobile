@@ -3,16 +3,19 @@ import ClayIcon from './common/ClayIcon.jsx';
 import HomeSheetMode from './HomeSheetMode.jsx';
 import HomePopover from './HomePopover.jsx';
 import DataBadge from './DataBadge.jsx';
+import SiteLinks from './SiteLinks.jsx';
 import { ChevronUp, Info } from 'lucide-react';
 import { homeSummaryLabel, slimClause } from '../utils/mapHomeSummary.js';
 
 export function HomeDiscoveryInfo({ experienceContext, dataLabel, captionBadge, cozy }) {
     return <div className="ss-home-info-line"><span>Melbourne time · sun is modelled</span>
-        <HomePopover label="About this map preview" className="ss-home-info" trigger={<Info size={18} aria-hidden="true" />}>
+        <HomePopover label="About this map" className="ss-home-info" trigger={<Info size={18} aria-hidden="true" />}>
             <p>{experienceContext}</p><p>{dataLabel}</p>
             <p>Sun hours on café rows are direct sun at the venue's mapped point on a clear day.</p>
             {captionBadge && <DataBadge {...captionBadge} />}
             {cozy && <p>Cosy filter on</p>}
+            <p><a className="ss-home-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a></p>
+            <SiteLinks />
         </HomePopover>
     </div>;
 }

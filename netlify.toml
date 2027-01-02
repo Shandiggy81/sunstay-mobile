@@ -12,24 +12,15 @@
 [context.deploy-preview.environment]
   VITE_SKYLINE_PILOT = "1"
 
-# Retired: mascots used to live at this unhashed public/ path. First-match
-# wins, so this must sit above the SPA splat — otherwise a miss is rewritten
-# to index.html and then cached as an immutable "image" by the *.png header.
-[[redirects]]
-  from = "/assets/mascots/*"
-  to = "/404"
-  status = 404
-
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# No rewrite to index.html: the app has no router, so every page is a real file
+# (/join, /privacy, /terms) and anything else gets 404.html with a 404 status.
+# With a rewrite, a tab left open across a release was sent the home page in
+# place of a script the new build no longer has.
 
 # Vite emits hashed files under /assets/<name>-<hash>.<ext>. Content-addressed
-# names make these safe to cache forever; a new file is a new URL. Match by
-# extension so a missing path (which the SPA rewrite serves as index.html)
-# does not get cached as an immutable "image". Brucey is still preloaded on
-# idle so the offline modal can paint him from cache when the network is gone.
+# names make these safe to cache forever; a new file is a new URL. Brucey is
+# still preloaded on idle so the offline modal can paint him from cache when
+# the network is gone.
 [[headers]]
   for = "/assets/*.js"
 [headers.values]

@@ -469,8 +469,8 @@ for (const [width, height, reducedMotion] of [[1366, 657, 'no-preference'], [128
 
     test('the note beside the count opens in full, wherever the column is', async ({ page, baseURL }) => {
       await boot(page, baseURL);
-      const column = page.locator('.ss-sidebar'), about = column.getByRole('button', { name: 'About this map preview', exact: true });
-      const note = column.getByRole('dialog', { name: 'About this map preview', exact: true });
+      const column = page.locator('.ss-sidebar'), about = column.getByRole('button', { name: 'About this map', exact: true });
+      const note = column.getByRole('dialog', { name: 'About this map', exact: true });
       await expect(row(page, 0)).toBeVisible();
       await about.click();
       await expect(note).toBeInViewport({ ratio: 1 });

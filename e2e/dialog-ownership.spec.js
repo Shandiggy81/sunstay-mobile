@@ -133,8 +133,8 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
             panel: page.getByRole('dialog', { name: 'Preview time', exact: true }),
           },
           info: {
-            trigger: page.getByRole('button', { name: 'About this map preview', exact: true }),
-            panel: page.getByRole('dialog', { name: 'About this map preview', exact: true }),
+            trigger: page.getByRole('button', { name: 'About this map', exact: true }),
+            panel: page.getByRole('dialog', { name: 'About this map', exact: true }),
           },
         };
         const [first, last] = order.map(key => popovers[key]);
@@ -165,7 +165,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
 
     test('Escape follows focus or the topmost popover and outside clicks still work', async ({ page }) => {
       const time = { trigger: page.locator('.ss-home-time > button'), panel: page.getByRole('dialog', { name: 'Preview time', exact: true }) };
-      const info = { trigger: page.getByRole('button', { name: 'About this map preview', exact: true }), panel: page.getByRole('dialog', { name: 'About this map preview', exact: true }) };
+      const info = { trigger: page.getByRole('button', { name: 'About this map', exact: true }), panel: page.getByRole('dialog', { name: 'About this map', exact: true }) };
       for (const focus of ['older', 'background']) {
         for (const popover of [time, info]) {
           await popover.trigger.focus();

@@ -73,6 +73,8 @@ h1, h2, p, ul, fieldset { margin: 0; padding: 0; }
 .join-foot { color: #334155; font-size: 14px; }
 .join-foot h2 { font-size: 14px; font-weight: 800; }
 .join-foot a { color: inherit; font-weight: 600; }
+.join-pages { display: flex; gap: 20px; }
+.join-pages a { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (hover: hover) { .join-submit:hover:not(:disabled) { background: var(--accent); } }
 

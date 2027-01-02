@@ -36,6 +36,9 @@
 .ss-home-sheet-peek:has(.ss-home-info > button[aria-expanded=true]) { z-index: 42; }
 .ss-home-info .ss-home-popover-panel { bottom: 48px; right: 0; width: min(330px, calc(100vw - 32px)); }
 .ss-home-info .ss-home-popover-panel > [role=img] { margin-top: 10px; }
+.ss-home-credit, .ss-site-links a { display: inline-flex; align-items: center; min-height: var(--ss-hit); color: var(--color-gold-text); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.ss-site-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.ss-home-info .ss-site-links { margin-top: 0; border-top: 1px solid var(--color-warm-rule); }
 .ss-home-night-source { margin-top: 8px; font-size: var(--text-caption); color: #64748b; }
 .ss-map-first-home .ss-mobile-sheet-head { padding: var(--ss-space-4) var(--ss-gutter) 0; align-items: center; z-index: 2; flex-shrink: 0; }
 .ss-map-first-home .ss-mobile-sheet { max-height: calc(100dvh - var(--home-header-bottom) - 12px); }

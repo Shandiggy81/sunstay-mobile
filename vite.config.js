@@ -8,13 +8,18 @@ function preconnect() {
     return {
         name: 'sunstay-preconnect',
         configResolved(config) { env = config.env },
-        // The /join page has no map or venues, so it needs neither connection.
-        transformIndexHtml: (html, { path }) => (path === '/join.html' ? [] : preconnectTags(env)),
+        // Only the app has a map and venues; the other pages need neither connection.
+        transformIndexHtml: (html, { path }) => (path === '/index.html' ? preconnectTags(env) : []),
     }
 }
 
+// Each page is its own file, served without the .html: /join, /privacy, /terms. Netlify shows
+// 404.html, with a 404 status, for any address that is not a page or a file.
+const PAGES = ['index', 'join', 'privacy', 'terms', '404'];
+
 export default defineConfig({
     base: '/',
+    appType: 'mpa', // No router: an unknown address is a 404 here too, not the home page.
     envPrefix: ['VITE_'],
     plugins: [react(), preconnect()],
     server: {
@@ -29,7 +34,7 @@ export default defineConfig({
     },
     build: {
         rollupOptions: {
-            input: { index: 'index.html', join: 'join.html' }, // join.html is served at /join
+            input: Object.fromEntries(PAGES.map(name => [name, `${name}.html`])),
             output: {
                 manualChunks(id) {
                     if (id.includes('node_modules/react-dom/') || id.includes('node_modules/react/')) return 'vendor';

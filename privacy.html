@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-AU">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Privacy – SunStay</title>
+  <meta name="description" content="What stays on your device, what SunStay sends, and the companies that help run it." />
+  <meta name="theme-color" content="#fef3c7" />
+  <link rel="icon" type="image/jpeg" href="/sun-badge.jpg" />
+  <link rel="apple-touch-icon" href="/sunstay-logo.png" />
+  <link rel="stylesheet" href="/src/info/info.css" />
+</head>
+
+<body>
+  <!-- Keep this true to the code: when the app starts or stops sending something, change it here too. -->
+  <main class="info">
+    <a class="info-home" href="/"><img src="/src/assets/logo-header-hd.webp" width="64" height="52" alt="" /><span>Open SunStay</span></a>
+    <h1>Privacy</h1>
+    <p class="info-date">Last updated 2 January 2027</p>
+
+    <section class="info-short" aria-labelledby="short">
+      <h2 id="short">The short version</h2>
+      <ul>
+        <li>You don't need an account. There are no ads and no advertising or tracking cookies.</li>
+        <li>Venues you save stay on your device.</li>
+        <li>If you use the location button, your exact position stays on your device.</li>
+        <li>What you type to Ask Sunny goes to Google's AI, so please leave out personal details.</li>
+      </ul>
+    </section>
+
+    <h2>What stays on your device</h2>
+    <p>Your browser keeps the venues you save, recent weather, a few settings such as whether you've seen the opening screen, and anything you type into the partner preview. None of it is sent to us. Clearing SunStay's site data in your browser removes it.</p>
+
+    <h2>Your location</h2>
+    <p>We only ask for your location when you tap the location button. Your device uses it to move the map, and we don't send or save it. The map then loads the streets and venues around that spot, so the companies below can see which area is on your screen.</p>
+
+    <h2>What is sent, and to whom</h2>
+    <p>SunStay relies on these companies. Any website you open can see your IP address and browser type, and that's true for the ones your browser contacts directly.</p>
+    <dl class="info-list">
+      <div><dt>Netlify: hosts this website</dt>
+        <dd>Your IP address, browser type and the pages you open.</dd></div>
+      <div><dt>Supabase: our database and server</dt>
+        <dd>Your IP address, the venues and map area you look at, and your requests for weather, events and Ask Sunny. Our database is in South Korea.</dd></div>
+      <div><dt>Mapbox: the map and place search</dt>
+        <dd>Your IP address, browser type, the map area on your screen, places you search for, and usage events with a random ID kept in your browser. Mapbox says it deletes IP addresses within 30 days. <a href="https://www.mapbox.com/legal/privacy">Mapbox privacy policy</a></dd></div>
+      <div><dt>Vaisala Xweather: the rain and wind maps</dt>
+        <dd>Only when you turn on Rain or Wind: your IP address and the map area on your screen.</dd></div>
+      <div><dt>Open-Meteo: weather and air quality</dt>
+        <dd>The location of the venue or city you're looking at. Our server asks for it, so Open-Meteo doesn't normally see your IP address. If our server can't be reached, your browser asks directly.</dd></div>
+      <div><dt>Google: Ask Sunny</dt>
+        <dd>What you type, Sunny's recent replies, the time, today's weather and the venues on your map. Our server passes it on without adding your name, IP address or exact location. We don't keep a copy of your chat. Google may use it to improve its products, and its reviewers may read it. <a href="https://ai.google.dev/gemini-api/terms">Google's Gemini terms</a></dd></div>
+      <div><dt>Ticketmaster: After Dark events</dt>
+        <dd>Our server sends the centre of your map, rounded to about a kilometre. Your IP address isn't sent.</dd></div>
+      <div><dt>Sentry: error reports</dt>
+        <dd>When something breaks, and a count of visits: the error, the page address, your browser and device type, and what the app did just before. We've set it not to store your IP address. Reports are kept in Germany.</dd></div>
+    </dl>
+    <p>Links to venues, tickets and directions open other companies' sites, and their privacy policies apply there.</p>
+
+    <h2>If you join the early access list</h2>
+    <p>We keep your email address, whether you're a guest or a venue, and your venue name or suburb if you gave one. We use them only to run the list and email you about it. We don't sell them.</p>
+
+    <h2>If you email us</h2>
+    <p>We get your email address and whatever you write, and use them to reply. Our email is run by Google.</p>
+
+    <h2>Information sent overseas</h2>
+    <p>Some of these companies hold information outside Australia, including in the United States, South Korea and Germany.</p>
+
+    <h2>Children</h2>
+    <p>SunStay isn't made for children, and Ask Sunny is only for people aged 18 or over.</p>
+
+    <h2>Your choices</h2>
+    <p>You can turn off location for SunStay in your browser, clear its site data, or leave Ask Sunny alone. To see, correct or delete something you've sent us, email <a href="mailto:sunstayglobal@gmail.com">sunstayglobal@gmail.com</a>.</p>
+    <p>If you're not happy with our answer, you can contact the <a href="https://www.oaic.gov.au/">Office of the Australian Information Commissioner</a>.</p>
+
+    <h2>Changes</h2>
+    <p>When the way SunStay handles information changes, we'll update this page and the date at the top.</p>
+
+    <nav class="info-foot" aria-label="More pages"><a href="/">Open SunStay</a><a href="/terms">Terms</a><a href="/terms#credits">Data credits</a></nav>
+  </main>
+</body>
+
+</html>
