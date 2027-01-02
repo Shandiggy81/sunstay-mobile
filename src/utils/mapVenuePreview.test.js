@@ -8,16 +8,24 @@ import { sunCondition } from './sunCondition.js';
 import { outdoorSunDay } from './sunMoments.js';
 
 describe('mapVenuePreview', () => {
-    it('prefers an imported photo and keeps a clean type/suburb subtitle', () => {
-        const view = mapVenuePreview({ venueName: 'Test cafe', typeLabel: 'Cafe', suburb: ' CBD ', image_url: ' /photo.jpg ', image: '/other.jpg' });
+    it('shows a photo from our own site and keeps a clean type/suburb subtitle', () => {
+        const view = mapVenuePreview({ venueName: 'Test cafe', typeLabel: 'Cafe', suburb: ' CBD ', image_url: ' /photo.jpg ' });
         assert.equal(view.name, 'Test cafe');
         assert.equal(view.imageUrl, '/photo.jpg');
         assert.equal(view.subtitle, 'Cafe · CBD');
     });
 
-    it('falls back to image, handles missing photos and avoids subtitle separators', () => {
-        assert.equal(mapVenuePreview({ image_url: ' ', image: '/legacy.jpg' }).imageUrl, '/legacy.jpg');
-        assert.equal(mapVenuePreview({ image: {} }).imageUrl, null);
+    it('never loads a photo from another site, or one nobody has cleared', () => {
+        for (const image_url of ['https://example.com/a.jpg', 'http://example.com/a.jpg', '//example.com/a.jpg', '/\\example.com/a.jpg', 'data:image/png;base64,AA', 'photo.jpg']) {
+            assert.equal(mapVenuePreview({ image_url }).imageUrl, null, image_url);
+        }
+        // The older `image` column holds ten files whose owner isn't known.
+        assert.equal(mapVenuePreview({ image: '/images/venues/a.jpg' }).imageUrl, null);
+    });
+
+    it('handles missing photos and avoids subtitle separators', () => {
+        assert.equal(mapVenuePreview({ image_url: ' ' }).imageUrl, null);
+        assert.equal(mapVenuePreview({ image_url: {} }).imageUrl, null);
         assert.equal(mapVenuePreview({ suburb: 'Fitzroy' }).subtitle, 'Fitzroy');
         assert.equal(mapVenuePreview({ typeLabel: 'Eatery' }).subtitle, 'Food & drink');
         assert.equal(mapVenuePreview(null).subtitle, '');

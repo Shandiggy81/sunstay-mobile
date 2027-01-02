@@ -46,14 +46,22 @@ export function previewSun({ venue, forecast, horizon = null, loading = false, m
 }
 
 /**
+ * A venue's photo, only when it's a file on our own site. Showing one from someone else's site borrows it without
+ * asking, and tells that site who is looking: the privacy page says we don't. The security headers block them too.
+ */
+function ownPhoto(venue) {
+    const photo = typeof venue?.image_url === 'string' ? venue.image_url.trim() : '';
+    return /^\/(?![/\\])/.test(photo) ? photo : null;
+}
+
+/**
  * Compact pin content; the amenity order is shared with the list. `sun` is
  * previewSun(); left out (stays, whose sun differs by side), the sun is the open-sky chip.
  */
 export function mapVenuePreview(venue, forecast, sun) {
-    const photo = [venue?.image_url, venue?.image].find(value => typeof value === 'string' && value.trim());
     return {
         name: String(venue?.venueName || venue?.name || 'Venue'),
-        imageUrl: photo?.trim() || null,
+        imageUrl: ownPhoto(venue),
         subtitle: venueSubtitle(venue),
         sun: sun !== undefined ? sun : venueConditionChips({ venue, forecast }).find(chip => chip.key === 'sun') ?? null,
         amenities: keyAmenities(venue).slice(0, 3),

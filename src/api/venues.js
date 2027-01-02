@@ -2,13 +2,13 @@ import { fetchAllRows } from '../utils/fetchAllRows.js';
 import { normalizeVenueRow } from '../hooks/interpretVenueResponse.js';
 import { VENUE_REFRESH_TIMEOUT_MS } from '../utils/venueRefreshRequest.js';
 
-// Postcodes come from address, pin previews use both photo columns, and
+// Postcodes come from address, pin previews use image_url, and
 // outdoorChip / deriveVenueFacing need only the first side, not its profile.
 export const VENUE_BRIEF = [
     'id', 'venueName', 'address', 'suburb', 'lat', 'lng', 'emoji', 'vibe',
     'typeCategory', 'typeLabel', 'tags', 'heating', 'hasBalcony', 'hasFireplace',
     'hasCozy', 'shielding', 'sunshineNow', 'obstacle_height', 'obstacle_distance',
-    'image', 'image_url', 'roomFacing:roomTypes->0->>orientation',
+    'image_url', 'roomFacing:roomTypes->0->>orientation',
 ].join(',');
 
 const DETAILS = [
