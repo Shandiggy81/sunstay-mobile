@@ -36,6 +36,8 @@ Built together on one branch, with tests. They go live when it is merged.
 | Venue photos | None are loaded from other websites; those venues show SunStay's own art |
 | Error reports | No IP address, referring site or typed search |
 | Home screen | Proper iPhone and Android icons, and the name SunStay |
+| Short phones | With Safari's bars showing, a tapped pin, the map's buttons and its credits stay in view. They used to be cut off |
+| Sun report | A shared report stays on screen while fresh details load. It used to blank for about two seconds |
 | Search engines | A sitemap. Each venue doesn't have its own page yet, so Google lists one page for all of them |
 | Paid weather | Both server functions use the paid Open-Meteo service once its key is saved |
 
