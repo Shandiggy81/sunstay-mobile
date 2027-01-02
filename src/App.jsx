@@ -87,7 +87,6 @@ import FeatureMedallion from './components/common/FeatureMedallion.jsx';
 import VenueIcon from './components/common/VenueIcon';
 import { SEARCH_DEBOUNCE_MS } from './utils/debounce';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
-import { columnRowLocation } from './utils/columnRowLocation';
 import { Virtuoso } from 'react-virtuoso';
 import sunBadgeImg from './assets/sun-badge.jpg';
 import fireIconImg from './assets/fire-icon.jpg';
@@ -1446,8 +1445,15 @@ const AppContent = () => {
         if (pairedVenueId == null || searchQuery !== settledSearchQuery) return undefined;
         const index = renderedVenuesRef.current.findIndex((v) => v.id === pairedVenueId);
         if (index < 0) return undefined;
-        sidebarVirtuosoRef.current?.scrollIntoView?.({ index, behavior: sidebarMotion, calculateViewLocation: columnRowLocation(sidebar?.clientHeight) });
         mobileVirtuosoRef.current?.scrollIntoView?.({ index, behavior: 'smooth' });
+        // The computer column, once it has drawn the settled list. A row that's drawn moves only as far as it needs to.
+        // The browser works that out, as Virtuoso's idea of what shows goes stale when the chips above change height.
+        // Not cancelled if the card closes first: the row should be in view by then.
+        requestAnimationFrame(() => {
+            const row = sidebar?.querySelector(`#${CSS.escape(`venue-list-${pairedVenueId}`)}`);
+            if (row) row.scrollIntoView({ block: 'nearest', behavior: sidebarMotion });
+            else sidebarVirtuosoRef.current?.scrollToIndex({ index, align: 'start' });
+        });
         return undefined;
     }, [pairedVenueId, settledSearchQuery]);
 
