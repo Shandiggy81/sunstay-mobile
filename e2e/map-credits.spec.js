@@ -36,7 +36,8 @@ test.beforeEach(async ({ page, baseURL }) => {
   });
 });
 
-for (const [width, height] of [[320, 568], [375, 667], [390, 844], [744, 1133], [844, 390], [1024, 768], [1366, 768]]) {
+// 844x340 and 667x331 are what Safari leaves on an iPhone 14 and an iPhone SE on their sides.
+for (const [width, height] of [[320, 568], [375, 667], [390, 844], [744, 1133], [844, 390], [844, 340], [667, 331], [1024, 768], [1366, 768]]) {
   test(`nothing covers the map's logo and credits at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
@@ -74,7 +75,13 @@ const tapPin = (page, venue) => page.evaluate(picked => {
   part.memoizedProps.onVenueSelect(picked);
 }, venue);
 
-// The heights are what Safari's own bars leave on an iPhone SE and a 14 or 15, then a 14 with the app on its home screen.
+/** Whether any of an element is over a box. */
+const over = async (locator, box) => {
+  const { x, y, width, height } = await locator.boundingBox();
+  return x < box.x + box.width && x + width > box.x && y < box.y + box.height && y + height > box.y;
+};
+
+// What Safari's own bars leave on an iPhone SE and a 14 or 15, a 14 with the app on its home screen, then one on its side.
 // One venue has three tags, the other a name on two lines.
 for (const id of ['dv-nat-03', 'dv-melb-stay-02']) {
   test(`a tapped pin, the credits and whole map buttons show above the preview of ${id}`, async ({ page }) => {
@@ -88,26 +95,29 @@ for (const id of ['dv-nat-03', 'dv-melb-stay-02']) {
     const wind = page.getByRole('switch', { name: 'Wind map', exact: true });
     for (const weatherOn of [false, true]) {
       if (weatherOn) await wind.click();
-      for (const [width, height] of [[375, 553], [390, 664], [390, 844]]) {
+      for (const [width, height] of [[375, 553], [390, 664], [390, 844], [844, 340]]) {
         const where = `at ${width}x${height}${weatherOn ? ' with Wind on' : ''}`;
         await page.setViewportSize({ width, height });
         await addCredits(page);
         await expect.poll(() => covers(page, LOGO), `logo ${where}`).toEqual([]);
         expect(await covers(page, CREDITS), `credits ${where}`).toEqual([]);
-        // Measured on the real map: a picked pin's picture is 30px tall, centred 47px above the middle of the screen.
-        const picture = height / 2 - 47 + 15;
-        expect((await preview.boundingBox()).y, `preview over the pin ${where}`).toBeGreaterThan(picture);
+        // Measured on the real map: a picked pin's picture is 30px across, centred 47px above the middle of the screen.
+        const picture = { x: width / 2 - 15, y: height / 2 - 62, width: 30, height: 30 };
+        const topBar = page.locator('.ss-map-first-topbar');
+        expect(await over(topBar, picture), `header over the pin ${where}`).toBe(false);
+        expect(await over(preview, picture), `preview over the pin ${where}`).toBe(false);
         // On an iPhone SE a long name leaves the key no room to miss the pin altogether.
-        if (weatherOn && height > 600) expect((await page.locator('.ss-weather-key').boundingBox()).y, `key over the pin ${where}`).toBeGreaterThan(picture);
-        const whole = weatherOn || height > 732;
+        if (weatherOn && height !== 553) expect(await over(page.locator('.ss-weather-key'), picture), `key over the pin ${where}`).toBe(false);
+        const whole = width < height && (weatherOn || height > 732);
         await expect(locate, where).toBeVisible({ visible: whole });
-        const header = await page.locator('.ss-map-first-search-pill').boundingBox();
+        const header = await topBar.boundingBox();
         // The layers button stands on this one, and is as tall.
         if (whole) expect((await locate.boundingBox()).y - 48, `map buttons under the header ${where}`).toBeGreaterThan(header.y + header.height);
       }
     }
     await preview.getByRole('button', { name: 'Close venue preview' }).click();
+    await expect(locate, 'on its side, once the preview closes').toBeVisible();
     await page.setViewportSize({ width: 390, height: 664 });
-    await expect(locate).toBeVisible();
+    await expect(locate, 'upright, once the preview closes').toBeVisible();
   });
 }

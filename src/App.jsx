@@ -149,6 +149,8 @@ const venueMatchesWeatherTag = (venue, filterId) => {
 };
 
 const EMPTY_LIVE_FEATURES = Object.freeze({});
+// A phone on its side: the same test as in MapFirstHome.css.
+const SIDEWAYS_PHONE = '(min-width: 480px) and (max-width: 1023px) and (max-height: 500px)';
 
 const LoadingScreen = () => (
     <div className="flex items-center justify-center h-screen bg-gradient-to-br from-amber-50 to-orange-100">
@@ -742,8 +744,12 @@ const AppContent = () => {
 
     const [cardLayout, setCardLayout] = useState(() => venueCardLayout(window.innerWidth));
     const isMobile = cardLayout === 'sheet';
+    const [phoneSideways, setPhoneSideways] = useState(() => window.matchMedia(SIDEWAYS_PHONE).matches);
     useEffect(() => {
-        const handleResize = () => setCardLayout(venueCardLayout(window.innerWidth));
+        const handleResize = () => {
+            setCardLayout(venueCardLayout(window.innerWidth));
+            setPhoneSideways(window.matchMedia(SIDEWAYS_PHONE).matches);
+        };
         window.addEventListener('resize', handleResize, { passive: true });
         return () => window.removeEventListener('resize', handleResize);
     }, []);
@@ -1535,7 +1541,7 @@ const AppContent = () => {
             </div>
 
             <div
-                className={`ss-app-root ss-map-first-home ${previewVenue ? 'ss-map-first-home--preview' : ''} ${sheetExpanded ? 'ss-map-first-home--list-open' : ''} ${sheetExpanded && homeMode === 'after-dark' ? 'ss-map-first-home--after-dark' : ''} ${weatherMapOpen ? 'ss-map-first-home--weather' : ''} ${venuePanelOpen ? 'ss-map-first-home--dock' : ''} flex h-dvh min-h-0 flex-col overflow-hidden ${mobileMapExpanded ? 'ss-app-root--map-expanded' : ''}`}
+                className={`ss-app-root ss-map-first-home ${previewVenue ? 'ss-map-first-home--preview' : ''} ${sheetExpanded ? 'ss-map-first-home--list-open' : ''} ${sheetExpanded && homeMode === 'after-dark' ? 'ss-map-first-home--after-dark' : ''} ${weatherMapOpen ? 'ss-map-first-home--weather' : ''} ${weatherMapOpen || phoneSideways ? 'ss-map-first-home--tight' : ''} ${venuePanelOpen ? 'ss-map-first-home--dock' : ''} flex h-dvh min-h-0 flex-col overflow-hidden ${mobileMapExpanded ? 'ss-app-root--map-expanded' : ''}`}
             >
                 {/* Explore uses a solid warm surface; detail weather retains its own presentation. */}
 

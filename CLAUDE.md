@@ -85,8 +85,11 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   map's share are in `src/utils/venuePanel.js` (`coveredLeft` on `VenueMap`), matched by `.ss-venue-dock` and
   `.ss-map-first-home--dock`. Anything new on the map's left side has to clear the panel.
 - Rain or Wind on (below 1024px) hands the screen to the map: App adds `ss-map-first-home--weather`, which makes the venue
-  bar one line (`HomeSheetSummary`'s `slim`), the header two tight rows and Ask Sunny a round button, and closes an open list.
-  The key (`WeatherMapKey.jsx`) starts as a pill and opens upwards. The map already fills the screen, so nothing resizes it.
+  bar one line (`HomeSheetSummary`'s `slim`) and Ask Sunny a round button, and closes an open list. `ss-map-first-home--tight`
+  makes the header two tight rows, and is also on for a phone on its side. The key (`WeatherMapKey.jsx`) starts as a pill and
+  opens upwards. The map already fills the screen, so nothing resizes it.
+- A tapped pin's preview (`MapVenuePreview.jsx`) reports its height as `--home-preview-height`; the map's buttons, key and
+  credits sit just above it. Safari's own bars leave far less than the full screen: see the sizes in the PR review checklist.
 - Mapbox's terms: its logo and credits stay in view and the logo unstyled. They sit just above the sheet (`MapFirstHome.css`), and
   nothing may cover them (`e2e/map-credits.spec.js`). Xweather's credit is in the Rain and Wind key.
 - `src/components/VenueCard.jsx` is wrapped in `VenueDetailErrorBoundary` and `ForecastErrorBoundary`,

@@ -26,8 +26,8 @@ Files: `src/utils/openMeteoClient.js`, `weatherService.js`, `WeatherContext`, th
 - No new client-side API key, and no new paid or quota-bound call without Shannon's approval.
 
 ## Mobile UI
-- Checked at 390×844 and 320×568: no horizontal page overflow, no ellipsis hiding facts. Anything on the map also at 390×664
-  and 375×553, which is what Safari's own bars leave on an iPhone 14 and an iPhone SE.
+- Checked at 390×844 and 320×568: no horizontal page overflow, no ellipsis hiding facts. Anything on the map, and any
+  sheet, also at 390×664, 375×553 and 844×340: what Safari's own bars leave on an iPhone 14, an iPhone SE and a 14 on its side.
 - No text under 12px; sizes come from 22/17/14/13/12.
 - Touch targets are at least 44×44.
 - Gold is the main accent. Sky blue is for weather that isn't sun (the wind section, the list rows' wind chips, and the

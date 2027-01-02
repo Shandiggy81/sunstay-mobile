@@ -136,6 +136,31 @@ for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
   });
 }
 
+// 340px is what Safari leaves on an iPhone 14 on its side. The rows above the events fill that, so the panel has to scroll.
+test.describe('with the phone on its side', () => {
+  test.use({ viewport: { width: 844, height: 340 }, isMobile: true, hasTouch: true });
+
+  test('a swipe that starts on the words or on the categories reaches the events', async ({ page, baseURL }) => {
+    const panel = await openPanel(page, baseURL);
+    const tickets = panel.getByRole('article').first().getByRole('link', { name: /^Tickets for / });
+    await expect(tickets).toBeVisible();
+    const finger = await page.context().newCDPSession(page);
+    for (const start of [panel.locator('.ss-after-dark-origin'), panel.getByRole('button', { name: 'Comedy', exact: true })]) {
+      await panel.evaluate(element => element.scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(tickets).not.toBeInViewport();
+      const { x, y, height } = await start.boundingBox();
+      const at = up => [{ x: x + 20, y: y + height / 2 - up }];
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+      for (let up = 10; up <= 150; up += 10) {
+        await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(up) });
+        await page.waitForTimeout(16);
+      }
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(tickets).toBeInViewport({ ratio: 1 });
+    }
+  });
+});
+
 for (const [width, height] of [[390, 844], [320, 568]]) {
   test(`Wider Melbourne is opt-in at ${width}px: one request at 10 km, and Nearby comes back from memory`, async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width, height });

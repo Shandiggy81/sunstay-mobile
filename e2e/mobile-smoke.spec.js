@@ -257,3 +257,9 @@ test.describe('desktop Filters column', () => {
     await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeFocused();
   });
 });
+
+test('on its side, a phone has room for a whole venue under the list\'s heading', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 340 }); // What Safari leaves on an iPhone 14.
+  await openList(page);
+  await expect(rows(page).first()).toBeInViewport({ ratio: 0.85 });
+});
