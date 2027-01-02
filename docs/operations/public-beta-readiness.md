@@ -44,7 +44,7 @@ Built together on one branch, with tests. They go live when it is merged.
 
 ## What is real, and what is a demonstration
 
-- **Real:** 1,087 venues, the map, sun and shade from building models, forecast, wind, UV, air quality, rain radar,
+- **Real:** 1,078 venues (2 January 2027), the map, sun and shade from building models, forecast, wind, UV, air quality, rain radar,
   search, filters, After Dark events, Ask Sunny.
 - **Demonstration, labelled as such:** every booking, the example properties, and all partner updates
   (heaters lit, sunshine now, areas, menus). Partner updates never leave the phone they were made on.
@@ -54,7 +54,8 @@ Built together on one branch, with tests. They go live when it is merged.
 
 1. **Weather licence.** Open-Meteo's free service is non-commercial. Move to a paid plan first, then save its key in
    Supabase as the secret `OPEN_METEO_API_KEY`.
-2. **Rain and wind map allowance.** The free Xweather plan covers about 100 five-minute looks a month.
+2. **Rain and wind maps.** The free Xweather plan covers about 100 five-minute looks a month and isn't for commercial use. Its
+   [pay-as-you-go plan](https://www.xweather.com/pricing/weather-api-pay-as-you-go) is for the US and Canada only, so get a quote.
 3. **Venue facts are thin.** Of 1,087 live venues, 7 are tagged Shaded and 2 covered or indoor seating. 12 record
    a fireplace and 27 heated outdoor seating, counting both tags and the `heating` field the app also reads. None records
    air con. "Shade first" and "Cosy first" can only be as good as that. For the launch venues, confirm shade,

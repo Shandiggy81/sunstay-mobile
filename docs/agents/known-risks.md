@@ -35,7 +35,7 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
     power of two, dividing by it (`stateResolution` in its shaders) lands in the wrong cell on some
     graphics chips.
 - Xweather bills by use: 150 accesses per five minutes with a layer on, and the free plan has 15,000
-  a month. That is about 100 five-minute looks, so launch needs a paid plan.
+  a month, for non-commercial use. That is about 100 five-minute looks, so launch needs a paid plan.
 - When Xweather refuses a request, the key says the layer didn't load after about 15 seconds, and the
   library leaves one unhandled `[MapsGL] Request failed: <status>` per tap. Sentry records it. Don't
   filter it out: it is the only sign that the allowance has run out.
