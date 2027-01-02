@@ -91,6 +91,28 @@ test('a direct hotel report waits for the requested room profile without opening
     expect(requests.map(r => r.id)).toEqual([null, 'eq.test-stay']);
 });
 
+test('a report built into the app stays up while the live record loads, then takes its rooms', async ({ page, baseURL }) => {
+    const row = { ...brief, id: 'dv-melb-stay-01', venueName: 'Pullman Melbourne City Centre' };
+    const gates = {};
+    await start(page, baseURL, 'about:blank', { row, extra: { ...details, id: row.id } });
+    for (const [name, id] of [['list', null], ['record', 'eq.' + row.id]]) {
+        const open = new Promise(resolve => { gates[name] = resolve; });
+        await page.route(url => url.origin === FAKE_SUPABASE_URL && url.pathname === '/rest/v1/venues' && url.searchParams.get('id') === id,
+            async route => { await open; return route.fallback(); });
+    }
+    await page.goto('/?report=' + row.id);
+    const report = page.getByRole('dialog', { name: row.venueName, exact: true });
+    const sides = report.locator('.ss-sun-report__side');
+    await expect(sides).toHaveCount(4);
+    const asked = page.waitForRequest(request => request.url().includes('id=eq.' + row.id));
+    gates.list();
+    await asked;
+    await expect(report.getByText('Finding your hotel…', { exact: true })).toHaveCount(0);
+    await expect(sides).toHaveCount(4);
+    gates.record();
+    await expect(sides).toHaveCount(1);
+});
+
 test('local partner service hours override the cached read without another fetch', async ({ page, baseURL }) => {
     const row = { ...brief, id: 'test-cafe', venueName: 'Local Cafe', typeCategory: 'Bar', typeLabel: 'Cafe' };
     const requests = await start(page, baseURL, '/?venue=test-cafe', { row, extra: { id: row.id, hours: null } });

@@ -188,7 +188,6 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
   }, []);
 
   useEffect(() => {
-    setPrepared(null);
     setShareStatus('');
     setCopyLink('');
     if (!venue || loading || onRetry) return undefined;
@@ -247,9 +246,12 @@ export default function HotelSunReport({ venue, date = null, onClose, onDateChan
     };
   }, []);
 
-  const report = prepared?.venue === venue && prepared?.date === reportDate ? prepared.report : null;
-  const failed = prepared?.venue === venue && prepared?.date === reportDate && prepared.error;
-  const busy = loading || Boolean(venue && !report && !failed && !onRetry);
+  // The live record lands after the one built into the app. Keep this hotel and date's finished report up
+  // until the new one is ready: taking it down left the guest looking at "Finding your hotel" again.
+  const settled = venue && prepared?.venue.id === venue.id && prepared.date === reportDate ? prepared : null;
+  const report = onRetry ? null : settled?.report ?? null;
+  const failed = settled?.venue === venue && settled?.error;
+  const busy = !report && (loading || Boolean(venue && !failed && !onRetry));
   const venueName = venue?.venueName || venue?.name || 'Hotel';
   const venueAddress = venue?.address || venue?.full_street_address;
   const firstOpenSide = defaultOpenSideId(report?.rooms);
