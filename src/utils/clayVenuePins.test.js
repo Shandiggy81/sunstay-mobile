@@ -31,7 +31,7 @@ describe('clay venue pins', () => {
             'Elwood Bathers': 'beach',
             'Grand Hyatt Melbourne': 'hotel-views',
             'The Corner Hotel': 'live-music',
-            'CQ City Bar': 'fireplace',
+            'CQ Bar': 'fireplace',
             'Royal Standard Hotel': 'pint',
             'Good Heavens Rooftop': 'cocktail',
             'La La Land Windsor': 'cocktail',
