@@ -10,6 +10,8 @@ import '@fontsource/plus-jakarta-sans/latin-800.css'
 import './index.css'
 import './styles/weather-bg.css'
 import App from './App.jsx'
+import AppErrorBoundary from './components/AppErrorBoundary.jsx'
+import { loadPart } from './utils/loadPart.js'
 import { watchSessionCrashes } from './utils/sessionCrashWatch.js'
 import { sentryEnvironment, sentryRelease } from './utils/sentryEnvironment.js'
 
@@ -60,7 +62,7 @@ watchSessionCrashes({
 
 const container = document.getElementById('root')
 const showBookingPreview = new URLSearchParams(window.location.search).get('bookingPreview') === '1'
-const BookingPreview = lazy(() => import('./components/BookingPreview.jsx'))
+const BookingPreview = lazy(() => loadPart(() => import('./components/BookingPreview.jsx')))
 
 try {
     const root = createRoot(container)
@@ -70,9 +72,11 @@ try {
                 follow it. "user" does, so every motion component in the app skips its
                 movement when the guest has asked for less motion. */}
             <MotionConfig reducedMotion="user">
-                {showBookingPreview
-                    ? <Suspense fallback={<p role="status">Opening the SunStay booking preview…</p>}><BookingPreview /></Suspense>
-                    : <App />}
+                <AppErrorBoundary>
+                    {showBookingPreview
+                        ? <Suspense fallback={<p role="status">Opening the SunStay booking preview…</p>}><BookingPreview /></Suspense>
+                        : <App />}
+                </AppErrorBoundary>
             </MotionConfig>
         </StrictMode>,
     )
@@ -80,14 +84,11 @@ try {
     console.error("Critical Boot Error:", e)
     Sentry.captureException(e)
     document.body.innerHTML = `
-        <div style="padding: 20px; font-family: sans-serif; text-align: center; color: #333;">
-            <h1 style="color: #e11d48;">Sunstay Failed to Load</h1>
-            <p>We encountered a critical error while starting the app.</p>
-            <pre style="background: #f1f5f9; padding: 15px; border-radius: 8px; text-align: left; overflow: auto;"></pre>
-            <p style="margin-top: 20px; font-size: 12px; color: #64748b;">Please verify your Mapbox token and network connection.</p>
-        </div>
+        <main style="max-width: 400px; margin: 20vh auto 0; padding: 24px; text-align: center; color: #0f172a;">
+            <h1 style="font-size: 24px; font-weight: 800;">SunStay didn't start</h1>
+            <p style="margin: 8px 0 20px;">Reload the page to try again.</p>
+            <button type="button" class="ss-action ss-action--primary">Reload</button>
+        </main>
     `
-    // The error text goes in as text, never as HTML.
-    const pre = document.body.querySelector('pre')
-    if (pre) pre.textContent = String(e)
+    document.body.querySelector('button').onclick = () => window.location.reload()
 }

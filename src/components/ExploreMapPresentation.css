@@ -105,8 +105,6 @@
 }
 
 [data-webgl-recovery="1"] > div { box-shadow: var(--shadow-e3); }
-.ss-map-container [data-react-render-error="1"] { background: var(--color-ink); border-radius: var(--radius-sheet); letter-spacing: 0; }
-[data-react-render-error="1"] :is(.animate-pulse, button) { box-shadow: var(--shadow-e2); }
 [data-react-render-error="1"] button { min-height: var(--ss-hit); border-radius: var(--radius-control); scale: 1; }
 [data-react-render-error="1"] :is(.uppercase, button) { letter-spacing: 0; }
 

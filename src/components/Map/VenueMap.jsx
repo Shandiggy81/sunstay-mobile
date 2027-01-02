@@ -16,6 +16,7 @@ import {
 } from '../../utils/clusterMomentBadge.js';
 import { areaPromptNeeded } from '../../utils/searchArea';
 import { filterRefitNeeded } from '../../utils/filterRefit';
+import { loadPart } from '../../utils/loadPart.js';
 import { parseXweatherCredentials } from '../../utils/xweatherKey';
 import { createWeatherLayerHost } from '../../utils/weatherLayerHost.js';
 import { nextWeatherLayer, weatherLayerAfterMapLoss, weatherLayerStatus } from '../../utils/weatherLayers.js';
@@ -277,7 +278,7 @@ const XWEATHER_CREDENTIALS = parseXweatherCredentials(
 let mapsGlModulePromise = null;
 function loadMapsGl() {
     // A failed download is forgotten, so the next try can work.
-    mapsGlModulePromise ??= import('@xweather/mapsgl').catch(error => {
+    mapsGlModulePromise ??= loadPart(() => import('@xweather/mapsgl')).catch(error => {
         mapsGlModulePromise = null;
         throw error;
     });

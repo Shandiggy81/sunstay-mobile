@@ -55,7 +55,8 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   forecast". Typical climate is a link to the Bureau's averages, never a forecast or a chance of sun.
 - `src/App.jsx`: `WeatherProvider` > `MicroclimateProvider` > `AppErrorBoundary` > `AppContent`,
   with `NetworkErrorModal` alongside. No router; panels and sheets are toggled with React state.
-  `FilterSheet`, `OwnerDashboard`, `HotelSunReport` and `VenueMap` are loaded with `React.lazy`.
+  `OwnerDashboard`, `HotelSunReport` and `VenueMap` are loaded with `React.lazy`, through `loadPart` (`src/utils/loadPart.js`): a tab
+  left open across a release reloads itself once per release, and a dropped download is tried once more. Wrap a new lazy part in it.
   VenueMap (and mapbox-gl, ~450 KB gzipped) is kept out of the startup bundle so the top bar, sheet
   and list paint first; App's map calls are all optional (`mapRef.current?.…`). Venue lists use `react-virtuoso`.
 - Search: `src/utils/searchText.js` folds case, accents, straight and curly apostrophes, "&" and

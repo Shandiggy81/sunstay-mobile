@@ -25,7 +25,8 @@ Read this section and the helpers below before editing the map.
 - Resume is manual: the user taps "Resume map". Recovery allows one resume per session after a
   5 s cooldown; a second context loss locks the session. A resume creates a new generation and
   restores the camera with `jumpTo`.
-- `MapErrorBoundary` is separate: it catches React render errors and retries once after 3 s.
+- `MapErrorBoundary` is separate: it catches React render errors and retries once after 3 s, then says
+  "The map didn't load" with a "Try again" button that reloads the page. The list carries on without the map.
 - Pins and clusters are map-aligned, so they tilt with the pitch. Their hit boxes use
   `--ss-pin-hit-height` from `pinHitHeight(pitch)` (`src/utils/sunPin.js`), set on load and `pitchend`,
   which keeps them 44 px tall on screen. `--ss-pin-stand` (`pinStand(pitch)`) stretches the drawing from its

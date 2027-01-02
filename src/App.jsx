@@ -92,6 +92,7 @@ import { Virtuoso } from 'react-virtuoso';
 import sunBadgeImg from './assets/sun-badge.jpg';
 import fireIconImg from './assets/fire-icon.jpg';
 import mascotLogoImg from './assets/sunny-mascot.jpg';
+import FilterSheet from './components/FilterSheet';
 import MapErrorBoundary from './components/MapErrorBoundary';
 import AppErrorBoundary from './components/AppErrorBoundary';
 import NetworkErrorModal from './components/common/NetworkErrorModal';
@@ -104,6 +105,7 @@ import { rowClearDayLine, rowSunAxis } from './utils/cafeRowSun.js';
 import { listRowSunLine } from './utils/listRowSunLine.js';
 import { venueSunCondition } from './utils/sunCondition.js';
 import { venueRowLabel } from './utils/venueRowLabel.js';
+import { loadPart } from './utils/loadPart.js';
 import { isHoverPointer, isKeyboardFocus, nextHighlightedVenueId, sameVenueId } from './utils/listMapPairing.js';
 import { ROW_SUN_FAILED, setCafeRowSunScrolling, useCafeRowSun, useMinuteNow, useScoreNow } from './hooks/useCafeRowSun.js';
 
@@ -111,10 +113,9 @@ import { ROW_SUN_FAILED, setCafeRowSunScrolling, useCafeRowSun, useMinuteNow, us
 // bar, sheet and list paint while it downloads, instead of the whole app
 // waiting for it. The download starts on the first render (the map mounts
 // under the splash), and a failed download stays inside MapErrorBoundary.
-const VenueMap = lazy(() => import('./components/Map/VenueMap'));
-const FilterSheet = lazy(() => import('./components/FilterSheet'));
-const OwnerDashboard = lazy(() => import('./components/OwnerDashboard'));
-const HotelSunReport = lazy(() => import('./components/HotelSunReport.jsx'));
+const VenueMap = lazy(() => loadPart(() => import('./components/Map/VenueMap')));
+const OwnerDashboard = lazy(() => loadPart(() => import('./components/OwnerDashboard')));
+const HotelSunReport = lazy(() => loadPart(() => import('./components/HotelSunReport.jsx')));
 
 // Filter ID constants (cozy-mode, sunny-mode) live in utils/filterIds.
 
@@ -1798,25 +1799,23 @@ const AppContent = () => {
                         )}
                     </AnimatePresence>
 
-                    <Suspense fallback={null}>
-                        <FilterSheet
-                            isOpen={mobileFilterOpen}
-                            onClose={closeMobileFilters}
-                            activeFilters={activeFilters}
-                            onToggleFilter={handleFilterToggle}
-                            onClearAll={handleClearFilters}
-                            canClear={canClear}
-                            autoWeather={autoWeather}
-                            onAutoWeather={setAutoWeather}
-                            showReports={Object.keys(liveVenueFeatures).length > 0 || activeFilters.some(isLiveFilter)}
-                            published={published}
-                            customFilters={customFilters}
-                            newCustomFilter={newFilter}
-                            setNewCustomFilter={setNewFilter}
-                            onAddCustomFilter={addCustomFilter}
-                            resultCount={matchingCount}
-                        />
-                    </Suspense>
+                    <FilterSheet
+                        isOpen={mobileFilterOpen}
+                        onClose={closeMobileFilters}
+                        activeFilters={activeFilters}
+                        onToggleFilter={handleFilterToggle}
+                        onClearAll={handleClearFilters}
+                        canClear={canClear}
+                        autoWeather={autoWeather}
+                        onAutoWeather={setAutoWeather}
+                        showReports={Object.keys(liveVenueFeatures).length > 0 || activeFilters.some(isLiveFilter)}
+                        published={published}
+                        customFilters={customFilters}
+                        newCustomFilter={newFilter}
+                        setNewCustomFilter={setNewFilter}
+                        onAddCustomFilter={addCustomFilter}
+                        resultCount={matchingCount}
+                    />
                 </main>
 
                 {/* Hidden while Filters is open: the fixed bar sat on top of the

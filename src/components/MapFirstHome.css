@@ -116,7 +116,7 @@
  /* The map's credits wrap inside the part that shows, under the logo. */
  .ss-map-first-home--dock .mapboxgl-ctrl-bottom-right { left: calc(var(--dock-edge) - 390px); }
  .ss-map-first-home--dock .mapboxgl-ctrl-attrib { text-align: right; }
- .ss-map-first-home--dock :is(.ss-map-state, .ss-map-empty, [data-webgl-recovery], [data-react-render-error]) { padding-left: calc(var(--dock-edge) - 390px); }
+ .ss-map-first-home--dock :is(.ss-map-state, .ss-map-empty, [data-webgl-recovery], .ss-map-failed) { padding-left: calc(var(--dock-edge) - 390px); }
  /* The .ss-map-first-home prefix outranks ExploreHeader.css and ExplorePresentation.css. */
  .ss-map-first-home .ss-sidebar .ss-sidebar-count { flex-wrap: wrap; column-gap: 8px; padding: 0 var(--ss-gutter); }
  .ss-sidebar-count > span:empty { display: none; }

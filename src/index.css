@@ -1827,6 +1827,20 @@ body,
   font-weight: 600;
 }
 
+/* The map couldn't be loaded, or crashed twice (MapErrorBoundary). */
+.ss-map-loading.ss-map-failed {
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px max(24px, calc(50% - 160px));
+  text-align: center;
+}
+.ss-map-failed__title { color: var(--color-ink); font-size: var(--text-title); font-weight: 800; }
+.ss-map-failed > button { margin-top: 8px; }
+/* On a phone: between the header and the map's buttons, with less to say where there's less room. */
+@media (max-width: 479px) { .ss-map-loading.ss-map-failed { justify-content: flex-start; padding-top: calc(var(--home-header-bottom) + 60px); } }
+@media (max-width: 479px) and (max-height: 700px) { .ss-map-loading.ss-map-failed { padding-top: calc(var(--home-header-bottom) + 12px); } .ss-map-failed > img { display: none; } }
+@media (max-width: 479px) and (max-height: 620px) { .ss-map-failed > p:not(.ss-map-failed__title) { display: none; } }
+
 /* ── MapView internal ──────────────────────────────────── */
 
 .ss-mapview-root {
