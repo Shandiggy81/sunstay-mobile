@@ -12,13 +12,15 @@
 .ss-map-layer-controls #map-layers-menu { --menu-drop: 0px; pointer-events: auto; position: absolute; bottom: calc(-1 * var(--menu-drop)); right: 60px; max-height: calc(100dvh - var(--home-header-bottom) - var(--home-controls-bottom) - 52px + var(--menu-drop)); overflow-y: auto; }
 /* Short phones: start lower, beside both buttons. Not at 320px, where the key is there. */
 @media (min-width: 360px) and (max-width: 479px) and (max-height: 700px) { .ss-map-layer-controls #map-layers-menu { --menu-drop: 48px; } }
-/* A venue card lifts the layers button behind the header on these, with no room for a row, so a menu left open goes too. */
-@media (max-width: 479px) and (max-height: 674px) { .ss-map-first-home--preview #map-layers-menu { visibility: hidden; } }
+/* A venue's preview lifts the map buttons, and with the browser's bars showing most phones have no room for that: they
+   ended up cut off behind the header. They make way until it closes, and so does a menu left open. */
+@media (max-width: 479px) and (max-height: 732px) { .ss-map-first-home--preview:not(.ss-map-first-home--weather) :is(.ss-home-locate-layer, .ss-map-layer-controls) { visibility: hidden; } }
 .ss-map-first-home .ss-map-search-area { top: calc(var(--home-header-bottom) + 8px); padding: 0 16px; pointer-events: none; }
 .ss-map-first-home .ss-map-search-area button { min-height: 44px; font-size: var(--text-caption); }
 .ss-map-first-home--list-open .ss-map-search-area { visibility: hidden; }
 .ss-map-first-home .ss-footer-badge { display: none; }
-.ss-map-first-home--preview { --home-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 310px); }
+/* What's on the map sits just above a venue's preview. MapVenuePreview sets its height; 220px is the tallest. */
+.ss-map-first-home--preview { --home-preview-top: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 12px + var(--home-preview-height, 220px)); --home-controls-bottom: calc(var(--home-preview-top) + 78px); }
 .ss-map-first-home .ss-map-venue-preview { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 12px); }
 .ss-home-sheet-mode { flex-shrink: 0; }
 /* On phones it shares a line with the count, so each side is only as wide as its words. */
@@ -49,7 +51,7 @@
 .ss-home-sunny-row { position: absolute; top: var(--home-header-bottom); right: var(--ss-gutter); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + var(--ss-space-4)); left: var(--ss-gutter); z-index: 40; container-type: size; display: flex; flex-flow: row-reverse wrap-reverse; align-content: flex-start; align-items: flex-start; gap: var(--ss-space-2); pointer-events: none; }
 .ss-home-sunny-fab { flex-shrink: 0; pointer-events: auto; display: flex; align-items: center; gap: var(--ss-space-2); height: 56px; min-width: var(--ss-hit); padding: var(--ss-space-2) var(--ss-space-4) var(--ss-space-2) var(--ss-space-2); border-radius: var(--radius-pill); background: var(--color-ink); color: white; font-size: var(--text-body); font-weight: 700; box-shadow: var(--shadow-e2); }
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
-.ss-map-first-home--preview .ss-home-sunny-row { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 246px); }
+.ss-map-first-home--preview .ss-home-sunny-row { bottom: calc(var(--home-preview-top) + 14px); }
 /* Too little room between the header and the sheet: the key steps aside first, then Ask Sunny. */
 @container (max-height: 97px) { .ss-weather-key-slot { display: none; } }
 @container (max-height: 55px) { .ss-home-sunny-fab { display: none; } }
@@ -76,11 +78,18 @@
 .ss-map-first-home:has(.mapboxgl-compact-show) .ss-weather-key-slot { visibility: hidden; }
 @media (max-width: 1023px) {
  .ss-map-first-home { --home-credits-bottom: calc(var(--home-peek-height) - 2px); }
- .ss-map-first-home--preview { --home-credits-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 232px); }
+ .ss-map-first-home--preview { --home-credits-bottom: var(--home-preview-top); }
  .ss-map-first-home .mapboxgl-ctrl-bottom-left { bottom: var(--home-credits-bottom); left: 8px; }
  .ss-map-first-home .mapboxgl-ctrl-bottom-right, .ss-map-first-home .mapboxgl-ctrl-bottom-right:has(> .mapboxgl-compact) { right: auto; bottom: var(--home-credits-bottom); left: 112px; }
  .ss-map-first-home .mapboxgl-ctrl-bottom-right > .mapboxgl-ctrl-attrib { max-width: calc(100vw - 290px); margin: 0 0 8px; }
  .ss-weather-key-slot { --key-lift: 18px; margin-bottom: var(--key-lift); }
+}
+/* So the picked pin shows, short phones drop the preview's last row while Rain or Wind's key is there too. An iPhone SE
+   in Safari is shorter still: it always drops it, and Ask Sunny makes way. */
+@media (max-width: 479px) and (max-height: 700px) { .ss-map-first-home--weather .ss-map-venue-preview__amenities { display: none; } }
+@media (max-width: 479px) and (max-height: 600px) {
+ .ss-map-first-home .ss-map-venue-preview__amenities { display: none; }
+ .ss-map-first-home--preview:not(.ss-map-first-home--weather) .ss-home-sunny-fab { display: none; }
 }
 /* From here Mapbox writes the credits out, on up to two lines. */
 @media (min-width: 641px) and (max-width: 1023px) { .ss-weather-key-slot { --key-lift: 38px; } }

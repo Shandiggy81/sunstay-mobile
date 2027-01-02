@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
@@ -33,9 +33,22 @@ export default function MapVenuePreview({ venue, weather, onOpen, onClose, mapEx
         }));
     }, [venue, weather, stay, horizon, loading, microclimate, todMinutes, minute]);
     useEffect(() => { openButton.current?.focus({ preventScroll: true }); }, []);
+    // The map's buttons, key and credits sit just above this (MapFirstHome.css), however tall the name makes it. The
+    // last height stays set, so they don't jump between one venue's preview and the next.
+    const card = useRef(null);
+    useLayoutEffect(() => {
+        const preview = card.current, home = preview.closest('.ss-map-first-home');
+        if (!home) return undefined;
+        const measure = () => home.style.setProperty('--home-preview-height', `${preview.offsetHeight}px`);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(preview);
+        return () => observer.disconnect();
+    }, []);
 
     return (
         <motion.div
+            ref={card}
             role="region"
             aria-label={`${view.name} preview`}
             className={`ss-map-venue-preview absolute inset-x-3 z-[60] overflow-hidden lg:left-4 lg:right-auto lg:w-[400px] ${mapExpanded ? 'bottom-4' : 'bottom-[calc(env(safe-area-inset-bottom)+80px)] lg:bottom-4'}`}

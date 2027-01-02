@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { NOW, weather } from './fixtures/weather.js';
+import { demoVenues } from '../src/data/demoVenues.js';
 
 // Mapbox's terms want its logo and the map's credits in view, and the sheet used to cover both. With no token this build
 // has no map, so the test adds the elements Mapbox would, under Mapbox's own stylesheet. Mapbox folds the credits up to 640px.
@@ -62,5 +63,51 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 844], [744, 1133], 
       await button.click();
       await expect(page.locator(WORDS)).toBeHidden();
     }
+  });
+}
+
+// With no map there's no pin to tap, so this calls what a tapped pin calls: the handler App gives the map.
+const tapPin = (page, venue) => page.evaluate(picked => {
+  const map = document.querySelector('[data-map-webgl-lost]');
+  let part = map[Object.keys(map).find(key => key.startsWith('__reactFiber$'))];
+  while (!part.memoizedProps?.onVenueSelect) part = part.return;
+  part.memoizedProps.onVenueSelect(picked);
+}, venue);
+
+// The heights are what Safari's own bars leave on an iPhone SE and a 14 or 15, then a 14 with the app on its home screen.
+// One venue has three tags, the other a name on two lines.
+for (const id of ['dv-nat-03', 'dv-melb-stay-02']) {
+  test(`a tapped pin, the credits and whole map buttons show above the preview of ${id}`, async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Map failed to load', { exact: true })).toBeVisible();
+    await page.addStyleTag({ content: '.ss-map-state { display: none !important; }' });
+    await tapPin(page, demoVenues.find(venue => venue.id === id));
+    const preview = page.getByRole('region', { name: / preview$/ });
+    await expect(preview).toBeVisible();
+    const locate = page.getByRole('button', { name: 'Locate Me', includeHidden: true });
+    const wind = page.getByRole('switch', { name: 'Wind map', exact: true });
+    for (const weatherOn of [false, true]) {
+      if (weatherOn) await wind.click();
+      for (const [width, height] of [[375, 553], [390, 664], [390, 844]]) {
+        const where = `at ${width}x${height}${weatherOn ? ' with Wind on' : ''}`;
+        await page.setViewportSize({ width, height });
+        await addCredits(page);
+        await expect.poll(() => covers(page, LOGO), `logo ${where}`).toEqual([]);
+        expect(await covers(page, CREDITS), `credits ${where}`).toEqual([]);
+        // Measured on the real map: a picked pin's picture is 30px tall, centred 47px above the middle of the screen.
+        const picture = height / 2 - 47 + 15;
+        expect((await preview.boundingBox()).y, `preview over the pin ${where}`).toBeGreaterThan(picture);
+        // On an iPhone SE a long name leaves the key no room to miss the pin altogether.
+        if (weatherOn && height > 600) expect((await page.locator('.ss-weather-key').boundingBox()).y, `key over the pin ${where}`).toBeGreaterThan(picture);
+        const whole = weatherOn || height > 732;
+        await expect(locate, where).toBeVisible({ visible: whole });
+        const header = await page.locator('.ss-map-first-search-pill').boundingBox();
+        // The layers button stands on this one, and is as tall.
+        if (whole) expect((await locate.boundingBox()).y - 48, `map buttons under the header ${where}`).toBeGreaterThan(header.y + header.height);
+      }
+    }
+    await preview.getByRole('button', { name: 'Close venue preview' }).click();
+    await page.setViewportSize({ width: 390, height: 664 });
+    await expect(locate).toBeVisible();
   });
 }
