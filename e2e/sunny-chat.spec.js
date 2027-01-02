@@ -209,6 +209,34 @@ for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
   });
 }
 
+test('the chat says Sunny is AI and for adults, and links to the privacy page', async ({ page, baseURL }) => {
+  await boot(page, baseURL);
+  const dialog = await openChat(page);
+  await expect(dialog.getByText('Sunny is AI and can get things wrong. For people 18 and over. Please leave out personal details.')).toBeInViewport({ ratio: 1 });
+  const privacy = dialog.getByRole('link', { name: 'Privacy', exact: true });
+  const box = await privacy.boundingBox();
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  const opened = page.waitForEvent('popup');
+  await privacy.click();
+  expect(new URL((await opened).url()).pathname).toBe('/privacy');
+  await expect(dialog).toBeVisible();
+});
+
+test('a filter for a part of the day that is over is left off', async ({ page, baseURL }) => {
+  // It's 7:06pm: "Coffee sun" is about this morning. These demo venues have no sun times, so with it on the list would be empty.
+  await boot(page, baseURL, { chatSunny: { json: { reply: remoteReply, toolCalls: [{ name: 'setFilters', args: { tags: ['moment-coffee', 'Rooftop'] } }] } } });
+  const dialog = await openChat(page);
+  const input = dialog.getByRole('textbox', { name: 'Message Sunny' });
+  await input.fill('a coffee on a rooftop in Fitzroy');
+  await input.press('Enter');
+  await expect(dialog.getByText(remoteReply, { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close chat' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Filters', exact: true });
+  await expect(filters.getByRole('button', { name: 'Rooftop', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(filters.getByRole('button', { name: /^Show [1-9]\d* venues?$/ })).toBeVisible();
+});
+
 test('Sunny chips match the computed styles of the list sheet chips', async ({ page, baseURL }) => {
   await boot(page, baseURL);
   const styles = chip => chip.evaluate(el => {

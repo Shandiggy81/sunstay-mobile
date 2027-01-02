@@ -94,7 +94,7 @@ describe("Sunny's six asks, on fixed data", () => {
         assert.deepEqual(ctx.visibleVenues.slice(0, 2).map((v) => v.id), ['dv-23', 'fz-1']);
         assert.equal(ctx.placeAsked, 'Fitzroy');
         assert.equal(ctx.visibleVenues.some((v) => LANDMARKS.has(v.id)), false);
-        assert.equal(ctx.visibleVenues[0].sunWindow, '10am–4pm', 'sun times still go with a clear forecast');
+        assert.equal(ctx.visibleVenues[0].sunWindow, 'now–4pm', 'sun times still go with a clear forecast');
     });
 
     it('2. Somewhere outdoors for a drink: the beer-garden chip, with no landmark picks', () => {

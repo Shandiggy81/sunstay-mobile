@@ -31,6 +31,9 @@
 .ss-sunny-message { flex-shrink: 0; min-width: 0; color: var(--color-slate-800); font-size: var(--text-body); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
 .ss-sunny-message + .ss-sunny-message { margin-top: 16px; }
 .ss-sunny-message + .ss-sunny-message--rows { margin-top: 8px; }
+.ss-sunny-note { display: flex; flex-shrink: 0; align-items: center; gap: 12px; margin-top: 12px; color: var(--color-slate-500); font-size: var(--text-caption); font-weight: 500; line-height: 1.4; }
+.ss-sunny-note > a { display: inline-flex; flex-shrink: 0; align-items: center; min-width: var(--ss-hit); min-height: var(--ss-hit); color: var(--color-gold-text); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.ss-sunny-note + .ss-sunny-message { margin-top: 16px; }
 .ss-sunny-message--guest { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: var(--radius-card) var(--radius-card) 6px var(--radius-card); background: var(--color-gold-soft); color: var(--color-gold-text); font-weight: 600; }
 .ss-sunny-brucey { display: flex; align-items: center; gap: 8px; }
 .ss-sunny-typing { display: flex; gap: 6px; }
@@ -52,4 +55,4 @@
 .ss-sunny-form { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-inline: 16px; }
 .ss-sunny-form input { flex: 1; min-width: 0; height: 44px; padding-inline: 16px; border: 1px solid var(--color-slate-200); border-radius: var(--radius-pill); background: white; color: var(--color-slate-800); font-size: var(--text-input); }
 .ss-sunny-form input::placeholder { color: var(--color-slate-500); }
-.ss-sunny-sheet :is(button, input, .ss-sunny-conversation):focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: -2px; }
+.ss-sunny-sheet :is(button, input, a, .ss-sunny-conversation):focus-visible { outline: 2px solid var(--color-gold-text); outline-offset: -2px; }

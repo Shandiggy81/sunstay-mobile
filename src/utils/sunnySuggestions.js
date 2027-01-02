@@ -120,37 +120,41 @@ export function timeOfDayChip(hour) {
 const SUN_SLOT = 0.5;
 
 /**
- * Today's sun window for one venue: the longest run of hours where its
+ * When one venue gets sun in what's left of today: the runs of hours where its
  * microclimate curve has the venue in sun AND the forecast has direct sun.
- * Falls back to whichever of the two is available.
+ * Falls back to whichever of the two is available. Sun that has been and gone
+ * is left out, so Sunny can't offer this morning's sun in the afternoon.
  *
  * @param {number[]|null} curve 24 Melbourne-hour sun fractions (sun_hour_fraction)
  * @param {object|null} forecast deriveSunForecast() result
- * @returns {string|null} e.g. "10am–2pm", "none" when neither finds sun, null when nothing is known
+ * @param {number} nowHour the time now, as a decimal Melbourne hour
+ * @returns {string|null} e.g. "now–2pm, 4pm–7pm", "none" when there's no more sun today, null when nothing is known
  */
-export function venueSunWindowToday(curve, forecast) {
+export function venueSunLeftToday(curve, forecast, nowHour) {
     const hasCurve = Array.isArray(curve) && curve.length === 24;
     const hasForecast = Boolean(forecast?.hasHourly && Array.isArray(forecast.hours));
     if (!hasCurve && !hasForecast) return null;
 
-    let best = null;
+    // Like heroSunChip: the first and last sunny hours end at sunrise and sunset.
+    const first = Math.max(nowHour, forecast?.sunriseHour ?? 0);
+    const last = forecast?.sunsetHour ?? 24;
+    const runs = [];
     let start = null;
-    for (let h = 0; h <= 24; h += 1) {
+    for (let h = Math.floor(nowHour); h <= 24; h += 1) {
         const inCurve = h < 24 && (!hasCurve || Number(curve[h]) >= SUN_SLOT);
         const inForecast = h < 24 && (!hasForecast || forecast.hours[h]?.kind === 'sun');
         const sunny = inCurve && inForecast;
         if (sunny && start == null) start = h;
         if (!sunny && start != null) {
-            if (!best || h - start > best[1] - best[0]) best = [start, h];
+            const from = Math.max(start, first);
+            const to = Math.min(h, last);
+            if (to > from) runs.push([from, to]);
             start = null;
         }
     }
-    if (!best) return 'none';
-    // Like heroSunChip: the first and last sunny hours end at sunrise and sunset.
-    const from = Number.isFinite(forecast?.sunriseHour) ? Math.max(best[0], forecast.sunriseHour) : best[0];
-    const to = Number.isFinite(forecast?.sunsetHour) ? Math.min(best[1], forecast.sunsetHour) : best[1];
-    if (to <= from) return 'none';
-    return `${formatHour(from)}–${formatHour(to)}`;
+    // The three longest, in order: on a day of broken cloud a full list would take the context over its size limit.
+    return runs.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, 3).sort((a, b) => a[0] - b[0])
+        .map(([from, to]) => `${from === nowHour ? 'now' : formatHour(from)}–${formatHour(to)}`).join(', ') || 'none';
 }
 
 const KIND_WORD = Object.freeze({ sun: 'sun', cloud: 'cloud', rain: 'rain', night: 'night', day: 'day', shaded: 'shade' });

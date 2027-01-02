@@ -13,11 +13,13 @@
  */
 
 import { canonicalFilterId } from './filterIds.js';
-import { forecastSummary, topTags, venueSunWindowToday } from './sunnySuggestions.js';
+import { forecastSummary, topTags, venueSunLeftToday } from './sunnySuggestions.js';
+import { activeSunMoments } from './sunMomentFilters.js';
 import { SUN_MOMENTS } from './sunMoments.js';
 import { isVisitOnlyPlace } from './sunnyAsk.js';
 import { keyAmenities } from './venueAmenities.js';
 import { normaliseTag } from './venueOfferings.js';
+import { venueHour } from './venueTime.js';
 import { venueTypeLabel } from './venueTypeLabel.js';
 
 export const SUNNY_TOOL_NAMES = Object.freeze(['setTimeOfDay', 'setFilters', 'panToVenue']);
@@ -32,7 +34,6 @@ const MAX_MESSAGE_CHARS = 2000;
 const MAX_TURNS = 12;
 
 const KNOWN_TOOLS = new Set(SUNNY_TOOL_NAMES);
-const MOMENT_TITLES = new Map(SUN_MOMENTS.map((m) => [m.key, m.title]));
 
 function asFiniteNumber(value) {
     if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -198,6 +199,24 @@ export function applySunnyToolCalls(toolCalls, handlers = {}) {
     return notes;
 }
 
+/** Today's sun moments that aren't over yet: key → title. */
+function momentsAhead(forecast, now) {
+    const hour = venueHour(now);
+    const isAhead = ({ sunset, to }) => hour < (sunset ? forecast?.sunsetHour ?? 24 : to);
+    return new Map(SUN_MOMENTS.filter(isAhead).map((m) => [m.key, m.title]));
+}
+
+/**
+ * Sunny's filters without the sun moments that are over: "Coffee sun" at 5pm
+ * would list where the sun was this morning. Null when that leaves none of the
+ * filters Sunny asked for, so the guest's own stay as they are.
+ */
+export function filtersForNow(tags, forecast, now = new Date()) {
+    const ahead = momentsAhead(forecast, now);
+    const kept = tags.filter((tag) => activeSunMoments([tag]).every((key) => ahead.has(key)));
+    return tags.length && !kept.length ? null : kept;
+}
+
 function pickMicroclimate(row) {
     if (!row || typeof row !== 'object') return {};
     const out = {};
@@ -232,12 +251,13 @@ function slimVenue(row) {
  * Hidden context posted with the chat, never rendered in the transcript.
  *
  * Besides the slider time and venues, it carries a compact forecast for the
- * rest of today (`forecastToday`) and, per venue, its sun window today
- * (`sunWindow`, e.g. "10am–2pm" or "none") and up to three amenity tags, so
+ * rest of today (`forecastToday`) and, per venue, the sun it still gets today
+ * (`sunWindow`, e.g. "now–2pm" or "none") and up to three amenity tags, so
  * Sunny can answer "sunny beer at 4pm?". Venues with sun in a moment today
  * (sunMomentFilters: building horizon plus a sky that isn't cloud or rain)
  * carry `sunMoments`, e.g. ["Morning coffee", "Sunset drinks"], and are
- * listed first so "sunset drinks in the sun?" finds them. Kept small:
+ * listed first so "sunset drinks in the sun?" finds them. A moment that is
+ * over is left out, or Sunny offers "a morning brew" at 3pm. Kept small:
  * chat-sunny rejects a context over MAX_CONTEXT_CHARS (limits.js).
  *
  * @param {{
@@ -277,7 +297,8 @@ export function buildSunnyContext({
     );
     // Bbox rows carry no type, so the full venue row decides.
     const fits = (row) => !(foodOrDrink && isVisitOnlyPlace(fullById.get(String(row?.id)) ?? row));
-    const momentsFor = (id) => (sunMomentsById instanceof Map ? sunMomentsById.get(String(id)) : null);
+    const ahead = momentsAhead(forecast, now);
+    const momentsFor = (id) => (sunMomentsById instanceof Map ? sunMomentsById.get(String(id)) ?? [] : []).filter((key) => ahead.has(key));
     const allRows = Array.isArray(visibleById) ? visibleById : Object.values(visibleById || {});
     const rowById = new Map(allRows.filter((r) => r?.id != null).map((r) => [String(r.id), r]));
     // Venues in a place the user named come first (with the map's sun data
@@ -290,11 +311,11 @@ export function buildSunnyContext({
     const rest = allRows.filter((r) => !(r?.id != null && placeIds.has(String(r.id))) && fits(r));
     const rows = [
         ...placeRows,
-        ...rest.filter((r) => r?.id != null && momentsFor(r.id)?.length),
-        ...rest.filter((r) => !(r?.id != null && momentsFor(r.id)?.length)),
+        ...rest.filter((r) => r?.id != null && momentsFor(r.id).length),
+        ...rest.filter((r) => !(r?.id != null && momentsFor(r.id).length)),
     ];
     const enrich = (row, slim) => {
-        const window = withSun ? venueSunWindowToday(row.sun_hour_fraction, forecast) : null;
+        const window = withSun ? venueSunLeftToday(row.sun_hour_fraction, forecast, venueHour(now)) : null;
         if (window) slim.sunWindow = window;
         const full = fullById.get(slim.id) ?? row;
         // Key amenities (wheelchair, pram, dog, hidden gem) always make the
@@ -314,7 +335,7 @@ export function buildSunnyContext({
         if (type) slim.type = type.slice(0, 32);
         const suburb = String(full?.suburb ?? row?.suburb ?? '').trim();
         if (suburb) slim.suburb = suburb;
-        const moments = withSun ? (momentsFor(slim.id) ?? []).map((key) => MOMENT_TITLES.get(key)).filter(Boolean) : [];
+        const moments = withSun ? momentsFor(slim.id).map((key) => ahead.get(key)) : [];
         if (moments.length) slim.sunMoments = moments;
         return slim;
     };

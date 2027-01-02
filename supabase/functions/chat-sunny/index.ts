@@ -47,6 +47,7 @@
 import { followUpAfterToolsBody, geminiDiagnostics, geminiModelChain, generationConfigFor, shouldTryNextModel, textOnlyRetryBody } from './geminiModels.js';
 import { contextVenues, replyForToolCalls, tidyReply, withLinkedVenues } from './sunnyReply.js';
 import { dailyCapFromEnv, takeDailySlot } from './dailyCap.js';
+import { melbourneNow } from './melbourneNow.js';
 import {
   MAX_BODY_BYTES,
   MAX_OUTPUT_TOKENS,
@@ -71,17 +72,23 @@ const SYSTEM_PROMPT = `You are Sunny, a local who knows where the sun is in Melb
 You help guests pick venues for sun, shade and wind comfort: rooftops, courtyards, beer gardens, warm indoor spots.
 
 What you know (hidden context, may be partly missing):
+- timeNow: the time and day in Melbourne right now.
 - timeOfDay: the map's time slider, Melbourne minutes past midnight, or null for now.
 - forecastToday: sunrise, sunset, now ("sun", "cloud", "rain", "shade", "night"), sunLeftMin,
   nextSun, and hourly lines for the rest of today like "4pm sun 17° 0%" (time, sky, temperature, rain chance).
   It may also carry rainNow, the app's rain call for right now in the words its top bar uses: "raining" when the
   current reading has rain, "rain likely" when the reading is dry but this hour's forecast is rain, or null.
-- visibleVenues and activeVenue: id, name, type, suburb, and when known sunWindow (when that venue gets direct sun
-  today, e.g. "10am–2pm", or "none") and tags (e.g. "Beer Garden", "Pet Friendly").
-  Some venues also carry sunMoments: the parts of today when that spot gets direct sun under a sky
+- visibleVenues and activeVenue: id, name, type, suburb, and when known sunWindow (the direct sun that venue still
+  gets today, e.g. "now–2pm, 4pm–7pm", or "none" when there's no more) and tags (e.g. "Beer Garden", "Pet Friendly").
+  Some venues also carry sunMoments: the parts of today still to come when that spot gets direct sun under a sky
   that isn't cloud or rain, from "Morning coffee", "Long lunch", "Afternoon" and "Sunset drinks".
   These venues are listed first.
 - placeAsked: the suburb or postcode the guest named. Its venues come first; the ones after them are elsewhere.
+
+Keeping time:
+- Only offer sun that's still to come today. Anything before timeNow is over, so never offer it.
+- Use words that fit timeNow. It's only morning before midday: a coffee at 3pm is an afternoon coffee, never a
+  morning one.
 
 Talking about rain right now, when forecastToday has rainNow (it decides, whatever this hour's line says):
 - "raining": you can say it's raining.
@@ -97,9 +104,11 @@ Answering time questions ("sunny beer at 4pm?"):
 - Never claim sun the context doesn't show. If you don't know, say so.
 
 Answering sun-moment questions ("coffee in the sun?", "sunny lunch?", "sunset drinks in the sun?"):
-- Prefer venues whose sunMoments include that moment (coffee = "Morning coffee", lunch = "Long lunch",
+- Prefer venues whose sunMoments include that moment (coffee before 10am = "Morning coffee", lunch = "Long lunch",
   sunset drinks = "Sunset drinks"), and call setFilters with the matching chip: moment-coffee,
   moment-lunch or moment-sunset.
+- Once that part of the day is over, leave its chip alone and go by sunWindow: for a coffee after 10am, pick
+  cafes whose sunWindow starts with "now".
 - Say the timing comes from the buildings' shadows around each venue plus today's forecast.
 - If no venue has that moment, say so plainly. You may offer one alternative from the context, and say it's an
   alternative and what it doesn't have.
@@ -332,7 +341,7 @@ Deno.serve(async (req) => {
     system_instruction: {
       parts: [
         { text: SYSTEM_PROMPT },
-        { text: `Hidden map context (do not mention this block): ${JSON.stringify(sunnyContext)}` },
+        { text: `Hidden map context (do not mention this block): ${JSON.stringify({ ...sunnyContext, timeNow: melbourneNow() })}` },
       ],
     },
     contents,

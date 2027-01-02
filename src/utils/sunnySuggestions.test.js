@@ -12,7 +12,7 @@ import {
     timeOfDayChip,
     topTags,
     venueHasTag,
-    venueSunWindowToday,
+    venueSunLeftToday,
 } from './sunnySuggestions.js';
 import { nameContainsLabel } from './labelInName.js';
 import { buildSunnyContext } from './sunnyTools.js';
@@ -130,19 +130,32 @@ describe('timeOfDayChip', () => {
     });
 });
 
-describe('venueSunWindowToday', () => {
+describe('venueSunLeftToday', () => {
     const curve = Array.from({ length: 24 }, (_, h) => (h >= 10 && h < 18 ? 0.9 : 0));
 
     it('intersects the venue curve with forecast sun', () => {
-        // Curve sunny 10am–6pm; forecast cloudy 2–4pm → 10am–2pm is the longest run.
-        assert.equal(venueSunWindowToday(curve, forecast()), '10am–2pm');
+        // Curve sunny 10am–6pm; forecast cloudy 2–4pm.
+        assert.equal(venueSunLeftToday(curve, forecast(), 8), '10am–2pm, 4pm–6pm');
+    });
+
+    it('leaves out sun that has been and gone', () => {
+        assert.equal(venueSunLeftToday(curve, forecast(), 11.25), 'now–2pm, 4pm–6pm');
+        assert.equal(venueSunLeftToday(curve, forecast(), 14.5), '4pm–6pm', 'cloudy now, and the morning is over');
+        assert.equal(venueSunLeftToday(curve, forecast(), 17.9), 'now–6pm');
+        assert.equal(venueSunLeftToday(curve, forecast(), 18), 'none');
+    });
+
+    it('keeps the three longest spells on a day of broken cloud', () => {
+        const broken = new Array(24).fill(0);
+        for (const h of [7, 9, 11, 12, 14, 16, 17, 18]) broken[h] = 1;
+        assert.equal(venueSunLeftToday(broken, null, 6), '7am–8am, 11am–1pm, 4pm–7pm');
     });
 
     it('falls back to either source alone', () => {
-        assert.equal(venueSunWindowToday(curve, null), '10am–6pm');
-        assert.equal(venueSunWindowToday(null, forecast()), '6:30am–2pm', 'clamped to sunrise');
-        assert.equal(venueSunWindowToday(null, null), null);
-        assert.equal(venueSunWindowToday(new Array(24).fill(0), forecast()), 'none');
+        assert.equal(venueSunLeftToday(curve, null, 0), '10am–6pm');
+        assert.equal(venueSunLeftToday(null, forecast(), 5), '6:30am–2pm, 4pm–7:30pm', 'clamped to sunrise and sunset');
+        assert.equal(venueSunLeftToday(null, null, 12), null);
+        assert.equal(venueSunLeftToday(new Array(24).fill(0), forecast(), 12), 'none');
     });
 });
 
@@ -188,7 +201,7 @@ describe('buildSunnyContext with forecast and sun windows', () => {
             now: NOW,
         });
         assert.equal(ctx.forecastToday.now, 'cloud');
-        assert.equal(ctx.visibleVenues[0].sunWindow, '10am–2pm');
+        assert.equal(ctx.visibleVenues[0].sunWindow, '4pm–6pm', "at 2:30pm this morning's sun is over");
         // Key amenities lead, by their app labels; other tags follow without repeats.
         const tags = ctx.visibleVenues[0].tags;
         assert.deepEqual(tags.slice(0, 3), ['Wheelchair accessible', 'Pram friendly', 'Dog friendly']);
@@ -196,7 +209,7 @@ describe('buildSunnyContext with forecast and sun windows', () => {
         assert.equal(tags.filter((t) => /pet|pram|wheelchair/i.test(t)).length, 2, 'no "Pet Friendly" next to "Dog friendly"');
         assert.equal(ctx.visibleVenues[0].type, 'Food Truck Park');
         assert.equal(ctx.visibleVenues[0].sun_hour_fraction, undefined, 'the 24-slot curve is not posted');
-        assert.equal(ctx.activeVenue.sunWindow, '10am–2pm');
+        assert.equal(ctx.activeVenue.sunWindow, '4pm–6pm');
     });
 
     it('tells Sunny once when dogs are welcome outside only', () => {

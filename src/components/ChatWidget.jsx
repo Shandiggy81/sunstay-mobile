@@ -7,6 +7,7 @@ import { useMicroclimateActions, useMicroclimateState } from '../context/Microcl
 import {
   applySunnyToolCalls,
   buildSunnyContext,
+  filtersForNow,
   parseChatSunnyResponse,
   postChatSunny,
   friendlyChatError,
@@ -342,7 +343,10 @@ const ChatWidget = ({
     const namedIds = [];
     const notes = applySunnyToolCalls(parsed.toolCalls, {
       setTimeOfDay: setTodMinutes,
-      setFilters: onSetFilters,
+      setFilters: (tags) => {
+        const filters = filtersForNow(tags, sunForecast);
+        if (filters) onSetFilters(filters);
+      },
       panToVenue: (id) => {
         if (!venues.some((v) => String(v?.id) === String(id))) return false;
         namedIds.push(id);
@@ -485,6 +489,10 @@ const ChatWidget = ({
 
         <div ref={conversationRef} className="ss-sunny-conversation" role="log" aria-label="Conversation with Sunny" tabIndex={0}>
           <p className="ss-sunny-message">{greeting}</p>
+          <div className="ss-sunny-note">
+            <p>Sunny is AI and can get things wrong. For people 18 and over. Please leave out personal details.</p>
+            <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+          </div>
           {messages.map((msg, index) => (
             <div key={msg.id} className={`ss-sunny-message${msg.type === 'user' ? ' ss-sunny-message--guest' : ''}${!msg.text ? ' ss-sunny-message--rows' : ''}`}>
               {msg.text && (msg.avatar === 'brucey' ? (

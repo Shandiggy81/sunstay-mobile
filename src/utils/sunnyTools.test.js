@@ -5,6 +5,7 @@ import {
     validateToolCall,
     applySunnyToolCalls,
     buildSunnyContext,
+    filtersForNow,
     toLlmMessages,
     postChatSunny,
     friendlyChatError,
@@ -226,6 +227,30 @@ describe('buildSunnyContext', () => {
         assert.ok(ctx.visibleVenues[1].sunMoments.includes('Morning coffee'));
         assert.ok(!ctx.visibleVenues[1].sunMoments.includes('Sunset drinks'));
         assert.equal(ctx.visibleVenues[2].sunMoments, undefined);
+    });
+
+    it('drops each sun moment once it is over, so no morning coffee at 3pm', () => {
+        const row = { id: 'v1', name: 'V1', lat: -37.8136, lng: 144.9631 };
+        const sunMomentsById = new Map([['v1', ['coffee', 'lunch', 'afternoon', 'sunset']]]);
+        const at = (hour, minute = 0) => {
+            const now = new Date(Date.UTC(2026, 9, 14, hour - 11, minute));
+            return buildSunnyContext({ visibleById: [row], sunMomentsById, now, forecast: { sunriseHour: 6.5, sunsetHour: 19.5, nowHour: hour } }).visibleVenues[0].sunMoments;
+        };
+        assert.deepEqual(at(9, 59), ['Morning coffee', 'Long lunch', 'Afternoon', 'Sunset drinks']);
+        assert.deepEqual(at(10), ['Long lunch', 'Afternoon', 'Sunset drinks']);
+        assert.deepEqual(at(15, 28), ['Afternoon', 'Sunset drinks']);
+        assert.deepEqual(at(19, 29), ['Sunset drinks']);
+        assert.equal(at(19, 30), undefined);
+    });
+
+    it('ignores a sun-moment filter once that part of the day is over', () => {
+        const forecast = { sunsetHour: 19.5 };
+        const at = (hour) => new Date(Date.UTC(2026, 9, 14, hour - 11));
+        assert.deepEqual(filtersForNow(['moment-coffee', 'Rooftop'], forecast, at(9)), ['moment-coffee', 'Rooftop']);
+        assert.deepEqual(filtersForNow(['moment-coffee', 'Rooftop'], forecast, at(17)), ['Rooftop']);
+        assert.deepEqual(filtersForNow(['moment-sunset'], forecast, at(17)), ['moment-sunset']);
+        assert.equal(filtersForNow(['moment-coffee'], forecast, at(17)), null, "the guest's own filters stay");
+        assert.deepEqual(filtersForNow([], forecast, at(17)), [], 'an empty list on purpose still clears them');
     });
 
     it('works without sun moments', () => {
