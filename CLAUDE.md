@@ -46,6 +46,11 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
   `src/utils/bookingDemo.js`): no live inventory, booking or payment. Its one network read is the shared Melbourne
   forecast (its own `WeatherProvider`: once per page load, never per date or card). The home sheet's "Stays" and
   "Properties" doors (`HomeDemoLinks.jsx`) open it; keep it labelled Demo and apart from live venues and stays.
+- `/privacy`, `/terms` and `404.html` are static pages with no JavaScript (`PAGES` in `vite.config.js`). There is no rewrite to
+  `index.html`: an unknown address is a real 404. The privacy page says what is collected and who gets it, so a change to either,
+  or a new outside service, updates `privacy.html` too.
+- Every page is served with the headers in `src/utils/securityHeaders.js`, and so is `vite preview`. An outside host the browser
+  contacts has to be listed there or it is blocked.
 - `join.html` → `src/join/main.js` is the early access page at `/join`: a second Vite entry in plain JavaScript, with no React or map.
   Sign-ups are off (it says nothing was saved) until Netlify builds with `VITE_JOIN_SIGNUPS=1`.
   They go through the Edge Function `join-early-access` (rate limits, hidden trap field, 300 a day) into
@@ -102,6 +107,7 @@ session, and no automatic WebGL retry loops.
   and `release` is `sunstay@<commit>`. Both come through the Vite `define` constants
   `__NETLIFY_CONTEXT__` and `__COMMIT_REF__` (`src/utils/sentryEnvironment.js`). Local and e2e builds
   use Vite's mode. Filter issues to `environment:production` for real users.
+- Reports carry no IP address, referring site or request query (`src/utils/errorReportPrivacy.js`), as the privacy page promises.
 - `src/utils/sessionCrashWatch.js` keeps a sessionStorage flag (`ss-session-open`) that is cleared on
   `pagehide`. On the next load, a leftover flag is reported to Sentry: `foreground` as a fatal
   "Abnormal Session Termination (Possible Jetsam Kill)", `background` as an info "Background tab evicted".
@@ -133,6 +139,7 @@ The main SunStay app has no user authentication. The separate sunstay-admin app 
   `chat_sunny_daily_usage`, service role only). Past the cap it answers 429 `daily_cap`. It fails open.
 - Edge Function `supabase/functions/enrich-microclimate` runs every 20 minutes from pg_cron
   (`20260918034428_schedule_enrich_microclimate_cron.sql`); changing either is a production change.
+  It and the `weather` function use Open-Meteo's paid host once the `OPEN_METEO_API_KEY` secret is set.
 - Edge Function `supabase/functions/events-tonight` serves After Dark from Ticketmaster's Discovery API with a
   server-side `TICKETMASTER_API_KEY` secret, up to 10 km (`MAX_RADIUS_KM`), trimmed to the fields the list reads.
   Coverage, what it keeps and the second-source options are in `docs/agents/after-dark-sources.md`.

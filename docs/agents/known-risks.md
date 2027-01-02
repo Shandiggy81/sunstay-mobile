@@ -41,14 +41,20 @@ Moved from CLAUDE.md. Update this file, not CLAUDE.md, when a risk is verified o
   filter it out: it is the only sign that the allowance has run out.
 - Open-Meteo's free API is for non-commercial use only (https://open-meteo.com/en/terms). The app's
   forecast and air-quality calls and the `enrich-microclimate` job both use it keylessly; commercial
-  use needs a paid Open-Meteo plan before launch.
+  use needs a paid Open-Meteo plan before launch. Setting the `OPEN_METEO_API_KEY` secret in Supabase
+  moves both functions to the paid host. The browser's own fallback, for when the function fails, stays free.
+- Google's Gemini terms (from 23 March 2026) don't allow apps likely to be used by under-18s, and on an
+  unpaid key Google may use what people type. The chat and the privacy page say 18 and over.
+- 56 venues' `image_url` points at other websites. The app shows a photo only from our own site
+  (`mapVenuePreview.js`), and the security headers block the rest. Ten files in `public/images/venues/`
+  have no known owner and aren't shown with live data.
+- Production errors reach Sentry (read 2027-01-02). Its region is Germany, as the privacy page says.
 
 ### Requires production configuration or dashboard verification
 - Whether Gemini quota or rate limits protect `chat-sunny`. (Production verified 2026-10-11: the
   hardening migration is applied, `venues` has only a public SELECT policy with RLS on, and the
   deployed `chat-sunny` has `verify_jwt = true`.)
 - Whether the Mapbox token is URL-restricted and whether keys from Git history have been rotated.
-- Whether `VITE_SENTRY_DSN` is set in Netlify so Sentry events are actually sent.
 - Whether `VITE_OPENUV_API_KEY` and `VITE_OPENAQ_API_KEY` are deleted from Netlify and both keys revoked.
   The app stopped using them on 2026-12-21: the OpenUV result was never shown, and nothing imported
   the OpenAQ hook.

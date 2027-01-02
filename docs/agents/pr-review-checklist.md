@@ -50,6 +50,9 @@ Files: `src/utils/openMeteoClient.js`, `weatherService.js`, `WeatherContext`, th
   `src/utils/migrationGrants.test.js` checks SECURITY DEFINER functions, tables and views; it reads only
   top-level statements, so review SQL built inside `DO` blocks or function bodies by hand.
 - No new write path to `venues` from the browser.
+- A host the browser newly contacts is in `src/utils/securityHeaders.js`, and anything newly collected, or sent to
+  someone new, is on the privacy page (`privacy.html`).
+- No photo, font or script loaded from someone else's site. A venue photo needs the venue's permission and our own copy.
 
 ## Deployment
 - Any change under `supabase/` is called out as a production deploy on merge (functions redeploy, migrations may push).

@@ -9,9 +9,10 @@ anything that depends on real CDN behaviour, which `vite dev` cannot show:
 Mascots live in `src/assets/mascots/` and are imported as ES modules so Vite
 emits them as hashed `/assets/<name>-<hash>.png` files. Do **not** put them
 back under `public/` — that path is unhashed, and returning visitors will keep
-seeing the old artwork until their cache expires. PWA icons
-(`public/sun-badge.jpg`, `public/sunny-mascot.jpg`, `public/sunstay-logo.png`)
-stay at the site root because `manifest.json` cannot take a hashed URL.
+seeing the old artwork until their cache expires. The app icons
+(`public/icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `apple-touch-icon.png`
+and the tab icon `sun-badge.jpg`) stay at the site root because `manifest.json`
+cannot take a hashed URL.
 
 ```bash
 # After a production/preview build, the hashed filename is in the JS bundle:
@@ -26,9 +27,27 @@ curl -sI https://sunstayglobal30.netlify.app/assets/brucey-offline-v2-<hash>.png
 
 Netlify's default for static assets is `max-age=0, must-revalidate`. Hashed
 `/assets/*.{js,css,png,jpg}` files get an explicit `immutable` header in
-`netlify.toml` so the offline modal can still paint Brucey from cache. The
-match is by extension so a missing path (SPA-rewritten to `index.html`) is
-not cached as an image.
+`netlify.toml` so the offline modal can still paint Brucey from cache.
+
+## Pages, missing addresses and security headers
+
+Each page is a real file. Anything else is `404.html` with a 404 status, including
+a script from an older release, which the app needs to see so it can reload itself
+(`src/utils/loadPart.js`).
+
+```bash
+site='https://deploy-preview-<PR>--sunstayglobal30.netlify.app'
+for path in / /join /privacy /terms /nothing-here /assets/old-1234.js; do
+  curl -s -o /dev/null -w "%{http_code} $path\n" "$site$path"   # 200 ×4, then 404 ×2
+done
+curl -sI "$site/" | grep -iE 'content-security-policy|x-frame|x-content-type|referrer|permissions'
+```
+
+The policy lists the hosts this build's `VITE_*` values name, so check the map, rain, wind and
+Ask Sunny on the preview with the browser console open: a blocked host is logged there as
+"Refused to connect". Previews also allow Netlify's review toolbar; production doesn't.
+
+## Link previews
 
 Venue link previews (`netlify/edge-functions/venue-preview.js`) only run for
 crawler user agents, so check them by sending one. The `x-sunstay-link-preview`
