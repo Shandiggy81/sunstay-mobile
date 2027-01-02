@@ -139,7 +139,7 @@ export function refreshPageQuery(client, { after, cutoff, limit, signal }) {
 
 export async function runEnrichment({ selectPage, writeBatch, score,
   fetchImpl = fetch, clock = () => performance.now(), wallNow = () => new Date(),
-  deadline = clock() + LIMITS.invocationMs, pageSize, ttlMinutes,
+  deadline = clock() + LIMITS.invocationMs, pageSize, ttlMinutes, weatherKey = '',
 }) {
   const started = clock();
   const metrics = { ok: false, selected: 0, updated: 0, skipped: 0, pages: 0,
@@ -190,12 +190,16 @@ export async function runEnrichment({ selectPage, writeBatch, score,
     }
     metrics.cells = cells.size;
     const keys = [...cells.keys()];
+    // A paid Open-Meteo plan has its own host and a key; weather/request.js does the same.
+    const paidKey = (weatherKey || '').trim();
+    const weatherHost = `https://${paidKey ? 'customer-' : ''}api.open-meteo.com/v1/forecast`;
     for (let i = 0; i < keys.length; i += LIMITS.weatherChunk) {
       const chunk = keys.slice(i, i + LIMITS.weatherChunk);
       const points = chunk.map(key => { const [lat, lng] = key.split(',').map(Number); return { lat, lng }; });
-      const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + points.map(p => p.lat).join(',') +
+      const url = weatherHost + '?latitude=' + points.map(p => p.lat).join(',') +
         '&longitude=' + points.map(p => p.lng).join(',') +
-        '&current=wind_speed_10m,wind_direction_10m,cloud_cover,shortwave_radiation&wind_speed_unit=ms&timezone=UTC&timeformat=unixtime';
+        '&current=wind_speed_10m,wind_direction_10m,cloud_cover,shortwave_radiation&wind_speed_unit=ms&timezone=UTC&timeformat=unixtime' +
+        (paidKey ? `&apikey=${encodeURIComponent(paidKey)}` : '');
       let weather;
       try {
         const body = await fetchWeatherJSON(url, { deadline, fetchImpl, clock, metrics });

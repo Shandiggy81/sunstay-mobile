@@ -101,6 +101,24 @@ async function run(rows, extra = {}) {
     writeBatch: async batch => { writes.push(batch); return batch.length; }, ...extra });
   return { result, writes, reads };
 }
+test('the free weather service is asked without a key, and the paid one with it', async () => {
+  const asked = async weatherKey => {
+    let asked;
+    const { result } = await run([profile('a')], { weatherKey, fetchImpl: async url => { asked = new URL(url); return response(weather()); } });
+    assert.equal(result.ok, true);
+    assert.doesNotMatch(JSON.stringify(result), /paid-key/, 'the key never reaches the log line');
+    return asked;
+  };
+  for (const none of [undefined, '', ' ']) {
+    const url = await asked(none);
+    assert.equal(url.host, 'api.open-meteo.com');
+    assert.equal(url.searchParams.has('apikey'), false);
+  }
+  const url = await asked(' paid-key&1 ');
+  assert.equal(url.host, 'customer-api.open-meteo.com');
+  assert.equal(url.searchParams.get('apikey'), 'paid-key&1');
+  assert.equal(url.searchParams.get('latitude'), '-37.85');
+});
 test('1081 profiles page without skips and bulk write in <=200 chunks', async () => {
   const rows = Array.from({ length: 1081 }, (_, i) => profile(String(i).padStart(4, '0')));
   const { result, writes, reads } = await run(rows);

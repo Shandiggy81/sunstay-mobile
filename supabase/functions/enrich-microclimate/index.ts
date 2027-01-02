@@ -6,7 +6,8 @@
  * modulates cached morphology with live Open-Meteo wind/cloud.
  *
  * Decisions (Marcin):
- *   - Open-Meteo forecast API (no key, free, multi-point lat/lng lists)
+ *   - Open-Meteo forecast API (multi-point lat/lng lists). Free and keyless until the
+ *     OPEN_METEO_API_KEY secret is set, then the paid plan; the weather function shares it
  *   - 8-sector wind multipliers already on the row (morphology_hw_v1)
  *   - ~0.05° weather cells to collapse nearby venues into one fetch
  *   - Writes via apply_microclimate_weather_bulk_v1; geometry stays intact
@@ -52,6 +53,7 @@ export async function enrichBatch() {
     deadline,
     pageSize: Deno.env.get("ENRICH_BATCH_SIZE"),
     ttlMinutes: Deno.env.get("ENRICH_TTL_MINUTES"),
+    weatherKey: Deno.env.get("OPEN_METEO_API_KEY"),
     score: (profile: Profile, weather: Weather, now: Date) => scoreVenue(profile, weather, melbourneHour(now)),
     selectPage: async ({ after, cutoff, limit, signal }: PageRequest) => {
       const { data, error } = await refreshPageQuery(supabase, { after, cutoff, limit, signal });
