@@ -74,9 +74,9 @@
 .ss-venue-list-action > svg { flex-shrink: 0; color: #475569; }
 .ss-venue-list-action > span { flex: 1; min-width: 0; }
 .ss-venue-list-action strong { display: block; font-size: var(--text-body); font-weight: 700; }
-.ss-venue-list-action > span > span { display: block; font-size: var(--text-secondary); font-weight: 600; color: #64748b; }
-.ss-venue-source-note { padding: 12px 16px; font-size: var(--text-caption); font-weight: 600; line-height: 1.5; color: #64748b; }
-.ss-venue-source-note a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-right: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.ss-venue-list-action > span > span { display: block; font-size: var(--text-secondary); font-weight: 600; color: #64748b; overflow-wrap: anywhere; }
+.ss-venue-source-note { display: grid; gap: 4px; padding: 12px 16px; font-size: var(--text-caption); font-weight: 600; line-height: 1.5; color: #64748b; }
+.ss-venue-credit { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-right: 12px; font-size: var(--text-caption); font-weight: 600; color: #64748b; text-decoration: underline; text-underline-offset: 2px; }
 .ss-venue-footer { border-top: 1px solid var(--color-warm-rule); background: var(--ss-surface-overlay); padding: var(--ss-space-3) var(--ss-gutter) calc(var(--ss-space-3) + env(safe-area-inset-bottom, 0px)); }
 .ss-venue-footer-actions { display: flex; gap: 10px; }
 .ss-venue-footer-actions > .ss-action { min-height: 52px; }

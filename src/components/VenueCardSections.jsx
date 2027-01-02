@@ -1,15 +1,14 @@
 import './VenueCard.css';
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { PARTNER_PREVIEW_NOTE } from '../utils/partnerTools.js';
-import { X, Share2, Heart, ChevronRight, Camera, Store } from 'lucide-react';
+import { X, Share2, Heart, ChevronRight, Mail, Store } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
+import WeatherCredit from './common/WeatherCredit';
 import LiveSunTimeline from './LiveSunTimeline';
 import { OFFERINGS_PREVIEW } from '../utils/venueOfferings';
 import { accessSourceLine, venueAccessibleToilet } from '../utils/venueAccess.js';
 import { PUBLIC_TOILET_CREDIT, publicToiletHours, publicToiletKind, publicToiletLine } from '../utils/publicToilets.js';
-import { PHOTO_COMING_SOON_MESSAGE } from '../utils/demoDeadEnds';
-
-const PHOTO_NOTICE_MS = 4500;
+import { listingProblemEmail, SUNSTAY_EMAIL } from '../utils/listingEmail.js';
 
 export const SECTION_TITLE = 'text-section font-extrabold tracking-normal text-slate-900';
 
@@ -134,6 +133,7 @@ export function HourByHour({ items, forecastLabel }) {
           ))}
         </ol>
       </div>
+      <WeatherCredit className="ss-venue-credit" />
     </section>
   );
 }
@@ -235,10 +235,11 @@ export function AboutAndHours({ description, hours, waiting = null, websiteUrl }
 
 export function VenueSourceNote({ note }) {
   if (!note) return null;
-  return <p role="note" aria-label="Listing source" className="ss-venue-source-note">
-    {note.seats ? <>{note.seats} </> : null}{note.credit}{' '}
-    {note.links.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}
-  </p>;
+  return <div role="note" aria-label="Listing source" className="ss-venue-source-note">
+    {note.seats ? <p>{note.seats}</p> : null}
+    <p>{note.credit}</p>
+    <p>{note.links.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="ss-venue-credit">{link.label}</a>)}</p>
+  </div>;
 }
 
 export function PartnerExtrasSection({ events = [], outdoor = [] }) {
@@ -282,26 +283,12 @@ export function MenuSection({ menu }) {
   </section>;
 }
 
-// ── 9. Vibe + manage link ───────────────────────────────────
-export function VibeSection({ onManage, venueName }) {
-  const [photoNotice, setPhotoNotice] = useState(false);
-  useEffect(() => {
-    if (!photoNotice) return undefined;
-    const timer = setTimeout(() => setPhotoNotice(false), PHOTO_NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [photoNotice]);
-  // Keep the existing device-local photo notice and immediately discard the file.
-  const handlePhotoPicked = (event) => {
-    const input = event.target;
-    if (input.files?.length) setPhotoNotice(true);
-    input.value = '';
-  };
+// ── 9. Fix a listing + manage link ──────────────────────────
+export function ListingActions({ venue, venueName, onManage }) {
   return <div className="ss-venue-list-actions">
-    <label className="ss-venue-list-action focus-within:ring-2 focus-within:ring-amber-400">
-      <Camera size={22} aria-hidden="true" /><span><strong>How’s the vibe?</strong><span>Share what it’s like right now</span></span><ChevronRight size={20} aria-hidden="true" />
-      <input aria-label="Capture the vibe" type="file" accept="image/*" capture="environment" className="sr-only" onChange={handlePhotoPicked} />
-    </label>
-    <p role="status" aria-live="polite" className={photoNotice ? 'ss-venue-fact-source' : 'sr-only'}>{photoNotice ? PHOTO_COMING_SOON_MESSAGE : ''}</p>
+    <a href={listingProblemEmail(venue, window.location.href)} className="ss-venue-list-action">
+      <Mail size={22} aria-hidden="true" /><span><strong>Something wrong?</strong><span>Email {SUNSTAY_EMAIL}</span></span><ChevronRight size={20} aria-hidden="true" />
+    </a>
     {onManage ? <button type="button" onClick={onManage} className="ss-venue-list-action">
       <Store size={22} aria-hidden="true" /><span><strong>Run {venueName || 'this venue'}?</strong><span>{import.meta.env.VITE_VENUE_REPORTS === '1'
         ? 'Manager sign-in for public updates' : 'Partner preview · changes stay on this device'}</span></span><ChevronRight size={20} aria-hidden="true" />

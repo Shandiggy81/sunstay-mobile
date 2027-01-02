@@ -107,3 +107,19 @@ test('local partner service hours override the cached read without another fetch
     await expect(panel.locator('[data-partner-open]')).toContainText('6pm');
     expect(requests.map(r => r.id)).toEqual([null, 'eq.test-cafe']);
 });
+
+test('the card credits its sources and says where to report a mistake', async ({ page, baseURL }) => {
+    const row = { ...brief, id: 'test-bar', venueName: 'Local Bar', typeCategory: 'Bar', typeLabel: 'Bar' };
+    await start(page, baseURL, '/?venue=test-bar', { row, extra: { id: row.id, data_source: 'osm' } });
+    const card = page.getByRole('article', { name: row.venueName, exact: true });
+    await expect(card.getByRole('link', { name: 'Weather data by Open-Meteo.com', exact: true })).toHaveAttribute('href', 'https://open-meteo.com/');
+    const source = card.getByRole('note', { name: 'Listing source' });
+    await expect(source).toContainText('Listing from OpenStreetMap contributors (ODbL). Not yet verified by SunStay.');
+    await expect(source.getByRole('link', { name: '© OpenStreetMap contributors', exact: true })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+    const mistake = card.getByRole('link', { name: 'Something wrong? Email sunstayglobal@gmail.com', exact: true });
+    const mail = new URL(await mistake.getAttribute('href'));
+    expect(mail.protocol + mail.pathname).toBe('mailto:sunstayglobal@gmail.com');
+    expect(mail.searchParams.get('subject')).toBe('Local Bar on SunStay');
+    expect(mail.searchParams.get('body')).toContain(`${baseURL}/?venue=test-bar`);
+    for (const link of [mistake, ...await source.getByRole('link').all()]) expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+});

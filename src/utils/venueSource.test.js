@@ -19,6 +19,15 @@ test('City of Melbourne venues credit the council and show their seat count', ()
     assert.match(note.links[1].label, /OpenStreetMap/);
 });
 
+test('venues added from OpenStreetMap credit it', () => {
+    const note = venueSourceNote({ data_source: 'osm', outdoor_seats: 54 });
+    assert.equal(note.seats, null, 'the council count is for its own listings');
+    assert.match(note.credit, /OpenStreetMap contributors \(ODbL\)/);
+    assert.match(note.credit, /Not yet verified/);
+    assert.doesNotMatch(note.credit, /City of Melbourne/);
+    assert.deepEqual(note.links.map((l) => l.url), [OSM_COPYRIGHT_URL]);
+});
+
 test('seat count is singular for one and hidden when missing', () => {
     assert.equal(venueSourceNote({ data_source: 'clue', outdoor_seats: 1 }).seats, '1 outdoor seat (council count)');
     for (const outdoor_seats of [null, undefined, 0, -2, 'x', 2.5]) {

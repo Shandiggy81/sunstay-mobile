@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import ClayIcon from './common/ClayIcon';
+import WeatherCredit from './common/WeatherCredit';
 import { EVENT_CATEGORIES, warmPairings } from '../utils/afterDarkEvents.js';
 import {
     AFTER_DARK_SCOPES, afterDarkDistanceLabel, afterDarkNightDate, afterDarkOriginLine, afterDarkPlaceLine, afterDarkPriceLabel,
@@ -131,7 +132,7 @@ export default function AfterDarkPanel({
                 </div>}
                 <p className="ss-after-dark-source">
                     {state.ticketmasterStatus === 'unavailable' ? 'Ticketmaster unavailable' : 'Events from Ticketmaster'}{state.lmlStatus === 'ready' && <> · Data courtesy of <a href="https://lml.live" target="_blank" rel="noopener noreferrer">Live Music Locator</a></>}{state.lmlStatus === 'unavailable' && <> · Live Music Locator unavailable</>}{state.oneStatus === 'ready' && <> · <a href="https://oneticket.com.au/" target="_blank" rel="noopener noreferrer">One Ticket</a> (reviewed comedy venues; locations: <a href="https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/" target="_blank" rel="noopener noreferrer">City of Melbourne</a>, CC BY){state.oneLimited && <> · Partial list</>}</>}{state.oneStatus === 'unavailable' && <> · One Ticket unavailable</>}{night && <> for {night}</>}{updated && <> · updated <time dateTime={state.fetchedAt} title="Melbourne time">{updated}</time></>}.
-                    {' '}Many pub gigs and comedy nights sell tickets elsewhere, so they may not be listed.
+                    {' '}Many pub gigs and comedy nights sell tickets elsewhere, so they may not be listed. <WeatherCredit />
                 </p>
             </div>
         </section>

@@ -44,7 +44,7 @@ import {
   VenueSunNow,
   VenueWeatherNow,
   VenueSunCaption,
-  VibeSection,
+  ListingActions,
   AccessSection,
   AreaRulesSection,
   MenuSection,
@@ -837,7 +837,7 @@ function VenueCard({ venue, details, weather, onClose, onCenter, onOpenSunReport
                     <MenuSection menu={partnerMenu} />
                     <PartnerExtrasSection events={partnerEvents} outdoor={partnerOutdoor} />
                   </section>
-                  <VibeSection onManage={handleManage} venueName={displayName} />
+                  <ListingActions venue={venue} venueName={displayName} onManage={handleManage} />
                   <VenueSourceNote note={venueSourceNote(venue)} />
                 </div>
               </VenueDetailErrorBoundary>

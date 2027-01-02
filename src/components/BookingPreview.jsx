@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
+import WeatherCredit from './common/WeatherCredit';
 import OutdoorSun, { FacingDial, SeasonBars, SunRatingPill } from './OutdoorSun.jsx';
 import SunWindowsGraph from './SunWindowsGraph.jsx';
 import { formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
@@ -62,7 +63,7 @@ function DateWeather({ date, today, model, spot }) {
     <dl>
       <div><dt><ClayIcon name="sun" size={40} /> Clear-day sun</dt><dd>{model}</dd></div>
       <div><dt><ClayIcon name={result.status === 'forecast' ? weatherClayIcon(result.condition) : 'sun-cloud'} size={40} /> Forecast</dt>
-        <dd><span role="status">{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}{effect && <>{' '}<strong className="ss-book-preview__effect">{effect}</strong></>}</span></dd></div>
+        <dd><span role="status">{words.text}{words.detail && <>{' '}<small>{words.detail}</small></>}{effect && <>{' '}<strong className="ss-book-preview__effect">{effect}</strong></>}</span>{result.status === 'forecast' && <>{' '}<WeatherCredit /></>}</dd></div>
       <div><dt><ClayIcon name="sun-calendar" size={40} /> {typicalMonthLabel(date)}</dt>
         <dd><a href={MELBOURNE_CLIMATE_URL} target="_blank" rel="noopener noreferrer">Melbourne monthly climate averages (Bureau of Meteorology)</a>
           {' '}<small>Long-term averages, not a forecast.</small></dd></div>

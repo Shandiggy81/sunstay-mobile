@@ -6,9 +6,6 @@
 /** "Your filters" in the filter sheet saved text but filtered nothing. */
 export const SHOW_CUSTOM_FILTERS = false;
 
-/** Shown after someone picks or takes a photo with "Capture the Vibe". */
-export const PHOTO_COMING_SOON_MESSAGE = '📸 Photo sharing is coming soon — nothing was uploaded.';
-
 /**
  * Where the venue card's "Xh direct sun" number came from:
  * - 'forecast': today's hourly forecast (same as the Sun Forecast tab)

@@ -4,6 +4,7 @@ import HomeSheetMode from './HomeSheetMode.jsx';
 import HomePopover from './HomePopover.jsx';
 import DataBadge from './DataBadge.jsx';
 import SiteLinks from './SiteLinks.jsx';
+import WeatherCredit from './common/WeatherCredit.jsx';
 import { ChevronUp, Info } from 'lucide-react';
 import { homeSummaryLabel, slimClause } from '../utils/mapHomeSummary.js';
 
@@ -14,7 +15,7 @@ export function HomeDiscoveryInfo({ experienceContext, dataLabel, captionBadge, 
             <p>Sun hours on café rows are direct sun at the venue's mapped point on a clear day.</p>
             {captionBadge && <DataBadge {...captionBadge} />}
             {cozy && <p>Cosy filter on</p>}
-            <p><a className="ss-home-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a></p>
+            <p><WeatherCredit className="ss-home-credit" /></p>
             <SiteLinks />
         </HomePopover>
     </div>;

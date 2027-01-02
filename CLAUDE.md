@@ -122,7 +122,7 @@ The main SunStay app has no user authentication. The separate sunstay-admin app 
   `npm test` enforces this (`src/utils/migrationGrants.test.js`): it replays `supabase/migrations/` and fails on
   a public SECURITY DEFINER function anon or authenticated can still execute, a table without RLS, or an
   owner-rights view. Fix the migration; don't add to its allow list without the owner's approval.
-- `OwnerDashboard.jsx` is reachable from the venue card (the "Run {venue}?" button in `VibeSection`,
+- `OwnerDashboard.jsx` is reachable from the venue card (the "Run {venue}?" button in `ListingActions`,
   `VenueCardSections.jsx`) without sign-in. It is a device-local preview: production has no UPDATE
   policy on `venues` for anon or authenticated, so it makes no Supabase writes and says so. Its timed
   area updates (`useVenueFeatures`), areas, menu and hotel room confirmations stay on the phone and

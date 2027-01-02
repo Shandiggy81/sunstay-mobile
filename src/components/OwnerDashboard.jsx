@@ -31,6 +31,7 @@ import { partnerDayModel } from '../utils/partnerSun.js';
 import { partnerStayBoard } from '../utils/partnerBoard.js';
 import { plainScene } from '../utils/clayScene.js';
 import { DEFAULT_TIME_ZONE } from '../utils/balconySunEngine.js';
+import { SUNSTAY_EMAIL } from '../utils/listingEmail.js';
 import {
     PARTNER_STAY_KEY, clampStayDate, editRoomType, partnerProfile, partnerStayTasks, restoreStayDrafts, roomTypesFor,
     stayDateRange, stayGuestVenue, updateStayDraft,
@@ -468,7 +469,7 @@ function OwnerDashboardInner({ venue, onClose, liveVenueFeatures, setLiveVenueFe
                         {listingRows.map(row => <li key={row.key}><ListingRow row={row} icon={row.icon ?? SPECIAL_ICON[profile.key] ?? 'pint'} onOpen={openSheet} /></li>)}
                     </ul>
                     <section className="ss-partner-card ss-partner-invite"><ClayIcon name="sun" size={56} /><h3>Want this live for your guests?</h3><p>Let’s bring your venue’s sun story to SunStay.</p>
-                        <a className="ss-partner-button" href={`mailto:sunstayglobal@gmail.com?subject=${encodeURIComponent(`SunStay partner enquiry: ${venueName}`)}`}>Become a SunStay partner</a>
+                        <a className="ss-partner-button" href={`mailto:${SUNSTAY_EMAIL}?subject=${encodeURIComponent(`SunStay partner enquiry: ${venueName}`)}`}>Become a SunStay partner</a>
                     </section>
                 </div>
 

@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Printer, Share2, ChevronDown } from 'lucide-react';
 import ClayIcon from './common/ClayIcon.jsx';
+import WeatherCredit from './common/WeatherCredit';
 import BuildingSunPlan from './BuildingSunPlan.jsx';
 import { FacingDial, SunRatingPill } from './OutdoorSun.jsx';
 import { DEFAULT_TIME_ZONE, formatGuestDate, venueLocalDate } from '../utils/balconySunEngine.js';
@@ -146,6 +147,7 @@ function ReportOutlook({ venue, date, today, onChange, labelId }) {
           <h2>Local forecast</h2>
           <p>{words.text}</p>
           {words.detail && <p className="ss-sun-report__section-subtitle">{words.detail}</p>}
+          {forecast.status === 'forecast' && <WeatherCredit />}
         </div>
       </div>
       {hasCentralMelbourneOutlook(venue) && <div className="ss-sun-report__outlook-row">

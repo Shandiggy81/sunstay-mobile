@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    PHOTO_COMING_SOON_MESSAGE,
     SHOW_CUSTOM_FILTERS,
     sunHoursSource,
 } from './demoDeadEnds.js';
@@ -9,11 +8,6 @@ import {
 describe('demo dead ends', () => {
     it('hides controls that have no working outcome yet', () => {
         assert.equal(SHOW_CUSTOM_FILTERS, false);
-    });
-
-    it('tells people their photo was not uploaded', () => {
-        assert.match(PHOTO_COMING_SOON_MESSAGE, /coming soon/i);
-        assert.match(PHOTO_COMING_SOON_MESSAGE, /nothing was uploaded/i);
     });
 
     it('marks sun hours as an estimate only when there is no forecast or curve', () => {
