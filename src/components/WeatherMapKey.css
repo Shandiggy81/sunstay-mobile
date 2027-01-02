@@ -46,8 +46,9 @@ button.ss-weather-key-head:focus-visible { outline: 2px solid var(--color-accent
 .ss-weather-key-stamp[data-kind="forecast"] { border: 1px dashed #b45309; background: #fffbeb; color: #78350f; }
 
 /* Taller than its room only on the smallest screens, where it scrolls. */
-.ss-weather-key-legend { display: grid; gap: 8px; max-height: calc(100cqh - 56px); padding: 10px 12px; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; text-wrap: pretty; }
+.ss-weather-key-legend { display: grid; gap: 8px; max-height: calc(100cqh - 56px - var(--key-lift, 0px)); padding: 10px 12px; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; text-wrap: pretty; }
 .ss-weather-key-legend[hidden] { display: none; }
+.ss-weather-key-credit { justify-self: start; display: inline-flex; align-items: center; min-height: var(--ss-hit); margin-block: -8px; color: var(--color-gold-text); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .ss-weather-key-wind { display: flex; align-items: center; justify-content: space-between; gap: var(--ss-space-2); }
 .ss-weather-key-from { white-space: nowrap; }
 .ss-weather-key-scale { position: relative; display: grid; grid-template-columns: repeat(var(--bands), 1fr); gap: 3px; padding-top: 4px; color: var(--color-ink); text-align: center; }

@@ -82,6 +82,8 @@ JavaScript/JSX. npm with `package-lock.json`. Hosted on Netlify (`netlify.toml`,
 - Rain or Wind on (below 1024px) hands the screen to the map: App adds `ss-map-first-home--weather`, which makes the venue
   bar one line (`HomeSheetSummary`'s `slim`), the header two tight rows and Ask Sunny a round button, and closes an open list.
   The key (`WeatherMapKey.jsx`) starts as a pill and opens upwards. The map already fills the screen, so nothing resizes it.
+- Mapbox's terms: its logo and credits stay in view and the logo unstyled. They sit just above the sheet (`MapFirstHome.css`), and
+  nothing may cover them (`e2e/map-credits.spec.js`). Xweather's credit is in the Rain and Wind key.
 - `src/components/VenueCard.jsx` is wrapped in `VenueDetailErrorBoundary` and `ForecastErrorBoundary`,
   defers forecast fetching (`useDeferredForecastReady`), and calls `useOpenAQ` (Open-Meteo air quality through
   the `weather` function, despite its name) and `useTomorrowRain`.

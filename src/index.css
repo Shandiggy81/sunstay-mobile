@@ -219,11 +219,6 @@ body,
   background: white;
 }
 
-/* Remove Mapbox logo (optional - check Mapbox terms) */
-.mapboxgl-ctrl-logo {
-  opacity: 0.3;
-}
-
 /* ── Professional Mapbox Popup Styling ───────────────── */
 .mapboxgl-popup-content {
   background: #ffffff;

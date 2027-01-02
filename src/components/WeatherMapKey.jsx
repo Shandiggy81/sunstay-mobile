@@ -50,6 +50,7 @@ function KeyCard({ view, startOpen }) {
                 </div>
                 {view.note && <p>{view.note}</p>}
                 {view.forecast && <p><span className="ss-weather-key-stamp" data-kind="forecast">Forecast</span>{' '}{view.forecast}</p>}
+                <a className="ss-weather-key-credit" href="https://www.xweather.com/" target="_blank" rel="noopener">Powered by Vaisala Xweather</a>
             </div>
         </div>
     );

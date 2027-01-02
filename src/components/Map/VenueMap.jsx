@@ -1950,7 +1950,7 @@ const VenueMap = forwardRef(({
 
     // ── Render ──────────────────────────────────────────────────────
     return (
-        <div className="relative h-full w-full max-lg:[&_.mapboxgl-ctrl-top-right]:hidden lg:[&_.mapboxgl-ctrl-bottom-right]:bottom-2 [&_.mapboxgl-ctrl-bottom-right]:bottom-[calc(env(safe-area-inset-bottom)+90px)] [&_.mapboxgl-ctrl-bottom-right]:right-[6.75rem]">
+        <div className="relative h-full w-full max-lg:[&_.mapboxgl-ctrl-top-right]:hidden">
             <div
                 ref={mapContainer}
                 data-map-webgl-lost={webglLost ? '1' : '0'}

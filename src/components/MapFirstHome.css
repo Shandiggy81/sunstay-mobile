@@ -51,7 +51,7 @@
 .ss-home-sunny-fab img { width: 44px; height: 44px; border-radius: var(--radius-round); object-fit: cover; }
 .ss-map-first-home--preview .ss-home-sunny-row { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 246px); }
 /* Too little room between the header and the sheet: the key steps aside first, then Ask Sunny. */
-@container (max-height: 59px) { .ss-weather-key-slot { display: none; } }
+@container (max-height: 97px) { .ss-weather-key-slot { display: none; } }
 @container (max-height: 55px) { .ss-home-sunny-fab { display: none; } }
 .ss-home-summary-copy:focus-visible, .ss-home-sunny-fab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .ss-app-root :is(.ss-mobile-sheet--after-dark,.ss-home-sheet-peek--after-dark) .ss-home-summary-row { flex-wrap: wrap; }
@@ -66,6 +66,30 @@
 /* "Search this area" moves up there too, clear of the key and the map buttons. */
 @media (min-width: 480px) and (max-width: 1023px) and (max-height: 500px) { .ss-map-first-home .ss-map-search-area { top: 8px; right: 66px; left: calc(358px + 2 * var(--ss-gutter)); padding: 0; } }
 @media (max-width: 1023px) and (min-height: 701px) { .ss-map-first-home--after-dark .ss-mobile-sheet--after-dark { height: 64dvh; } }
+/* Mapbox's logo and the map's credits have to stay in view: side by side, just above the sheet on phones and tablets.
+   On a narrow map Mapbox folds the credits behind its (i). Opened, they sit above it, in the weather key's place. */
+.ss-map-first-home .mapboxgl-ctrl-bottom-right:has(> .mapboxgl-compact) { right: auto; left: 104px; }
+.ss-map-first-home .mapboxgl-ctrl-attrib.mapboxgl-compact { margin: 0 0 8px; }
+.ss-map-first-home .mapboxgl-ctrl-attrib.mapboxgl-compact-show { max-width: none; padding: 2px 24px 2px 0; }
+.ss-map-first-home .mapboxgl-compact-show .mapboxgl-ctrl-attrib-inner { position: absolute; bottom: 32px; left: -96px; width: max-content; max-width: min(300px, calc(100vw - 194px)); padding: 8px 12px; border-radius: var(--radius-control); background: white; box-shadow: var(--shadow-e2); text-align: left; }
+.ss-map-first-home .mapboxgl-ctrl-attrib-button::before { position: absolute; inset: -10px; content: ''; }
+.ss-map-first-home:has(.mapboxgl-compact-show) .ss-weather-key-slot { visibility: hidden; }
+@media (max-width: 1023px) {
+ .ss-map-first-home { --home-credits-bottom: calc(var(--home-peek-height) - 2px); }
+ .ss-map-first-home--preview { --home-credits-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--home-peek-height) + 232px); }
+ .ss-map-first-home .mapboxgl-ctrl-bottom-left { bottom: var(--home-credits-bottom); left: 8px; }
+ .ss-map-first-home .mapboxgl-ctrl-bottom-right, .ss-map-first-home .mapboxgl-ctrl-bottom-right:has(> .mapboxgl-compact) { right: auto; bottom: var(--home-credits-bottom); left: 112px; }
+ .ss-map-first-home .mapboxgl-ctrl-bottom-right > .mapboxgl-ctrl-attrib { max-width: calc(100vw - 290px); margin: 0 0 8px; }
+ .ss-weather-key-slot { --key-lift: 18px; margin-bottom: var(--key-lift); }
+}
+/* From here Mapbox writes the credits out, on up to two lines. */
+@media (min-width: 641px) and (max-width: 1023px) { .ss-weather-key-slot { --key-lift: 38px; } }
+/* A phone on its side: a venue's preview sits beside the header panel, and the credits beside the preview. */
+@media (min-width: 480px) and (max-width: 1023px) and (max-height: 500px) {
+ .ss-map-first-home .ss-map-venue-preview { left: calc(358px + 2 * var(--ss-gutter)); }
+ .ss-map-first-home--preview { --home-credits-bottom: calc(var(--home-peek-height) - 2px); }
+ .ss-map-first-home--preview .mapboxgl-ctrl-bottom-right > .mapboxgl-ctrl-attrib { max-width: 262px; }
+}
 @media (max-width: 1023px) { .ss-map-first-home--list-open .ss-home-locate-layer, .ss-map-first-home--list-open .ss-map-layer-controls, .ss-map-first-home--list-open .mapboxgl-ctrl-top-right { visibility: hidden; } }
 /* Rain or Wind on (phones and tablets): the map gets the screen. The peek is one line (HomeSheetSummary's slim),
    the header two tight rows (MapFirstTopBar.css) and Ask Sunny its face, beside the key's pill. */
@@ -101,7 +125,9 @@
  .ss-sidebar :is(.ss-venue-list, .ss-mascot-ptr__list, .ss-mascot-ptr__scroller) { flex: none; padding: 0; overflow: visible; }
  /* Both sheets are portalled to body, outside the map-first app root. */
  body:has(.ss-map-first-home) > :is(.ss-filter-sheet, .ss-sunny-sheet) { right: auto; width: 390px; }
- .ss-map-first-home .ss-map-venue-preview { bottom: 16px; }
+ /* Above Mapbox's logo. */
+ .ss-map-first-home .ss-map-venue-preview { bottom: 40px; }
+ .ss-map-first-home--preview .ss-home-sunny-row { bottom: 270px; }
  /* The row starts beside the list, so the key is on the map: above Mapbox's logo, and short of the middle, where a picked pin lands. */
  .ss-home-sunny-row { bottom: 24px; right: 80px; left: calc(390px + var(--ss-gutter)); }
  .ss-weather-key-slot { max-width: 50%; margin: 0 auto 14px 0; }
@@ -116,6 +142,7 @@
  /* The map's credits wrap inside the part that shows, under the logo. */
  .ss-map-first-home--dock .mapboxgl-ctrl-bottom-right { left: calc(var(--dock-edge) - 390px); }
  .ss-map-first-home--dock .mapboxgl-ctrl-attrib { text-align: right; }
+ .ss-map-first-home--dock .mapboxgl-ctrl-bottom-right:has(> .mapboxgl-compact) { bottom: 40px; left: calc(var(--dock-edge) - 286px); }
  .ss-map-first-home--dock :is(.ss-map-state, .ss-map-empty, [data-webgl-recovery], .ss-map-failed) { padding-left: calc(var(--dock-edge) - 390px); }
  /* The .ss-map-first-home prefix outranks ExploreHeader.css and ExplorePresentation.css. */
  .ss-map-first-home .ss-sidebar .ss-sidebar-count { flex-wrap: wrap; column-gap: 8px; padding: 0 var(--ss-gutter); }
