@@ -17,7 +17,7 @@ jobs:
   test-and-build:
     name: SunStay CI / test-and-build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25 # A normal run takes about 11.
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,8 +40,10 @@ jobs:
       - name: Build production app
         run: npm run build
 
+      # No --with-deps: GitHub's machines already have the libraries Chromium needs, so it only added fonts
+      # we don't use, and a slow Ubuntu mirror once turned that into seven minutes.
       - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run mobile browser smoke tests
         run: npm run test:smoke
