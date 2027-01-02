@@ -8,7 +8,8 @@
  *                                              (behind a proxy, set NODE_USE_ENV_PROXY=1)
  *
  * Snapshot: scripts/data/tree-shade-pilot.json. Horizons are production's
- * microclimate_profiles.sun_horizon_deg, read 1 January 2027. Trees are Vicmap
+ * microclimate_profiles.sun_horizon_deg, read 1 January 2027, except six venues
+ * worked out the same way at their corrected pins on 2 January. Trees are Vicmap
  * Vegetation Tree Urban (CC BY 4.0), via its public query service.
  * Report: docs/design/research/tree-shade-pilot.md
  */
@@ -43,7 +44,7 @@ async function fetchTrees({ lat, lng }) {
 
 if (process.argv.includes('--fetch')) {
     for (const venue of snapshot.venues) venue.trees = await fetchTrees(venue);
-    snapshot.note = `Tree shade pilot inputs. ${VICMAP_TREES_ATTRIBUTION}. Building horizons: SunStay production, read 2027-01-01.`;
+    snapshot.note = `Tree shade pilot inputs. ${VICMAP_TREES_ATTRIBUTION}. Building horizons: SunStay production buildings; six venues worked out at their corrected pins, 2027-01-02.`;
     snapshot.treesFetched = new Date().toISOString().slice(0, 10);
     const venues = snapshot.venues.map(venue => `    ${JSON.stringify(venue)}`).join(',\n');
     writeFileSync(snapshotUrl, `{\n  "note": ${JSON.stringify(snapshot.note)},\n  "treesFetched": "${snapshot.treesFetched}",\n  "venues": [\n${venues}\n  ]\n}\n`);
