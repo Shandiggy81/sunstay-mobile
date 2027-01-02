@@ -11,6 +11,7 @@ import './index.css'
 import './styles/weather-bg.css'
 import App from './App.jsx'
 import AppErrorBoundary from './components/AppErrorBoundary.jsx'
+import { ERROR_REPORT_DATA, trimBreadcrumb } from './utils/errorReportPrivacy.js'
 import { loadPart } from './utils/loadPart.js'
 import { watchSessionCrashes } from './utils/sessionCrashWatch.js'
 import { sentryEnvironment, sentryRelease } from './utils/sentryEnvironment.js'
@@ -27,6 +28,8 @@ Sentry.init({
     // Deploy previews and branch deploys report under their own environment.
     environment: sentryEnvironment(__NETLIFY_CONTEXT__, import.meta.env.MODE),
     release: sentryRelease(__COMMIT_REF__),
+    dataCollection: ERROR_REPORT_DATA,
+    beforeBreadcrumb: trimBreadcrumb,
     integrations: [
         Sentry.globalHandlersIntegration({
             onerror: true,
