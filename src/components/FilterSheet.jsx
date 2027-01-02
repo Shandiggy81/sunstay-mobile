@@ -191,7 +191,7 @@ const FilterSheet = ({
                                 onClick={onClose}
                                 type="button"
                             >
-                                <span>Show {resultCount} venue{resultCount !== 1 ? 's' : ''}</span>
+                                <span>Show {resultCount.toLocaleString('en-AU')} venue{resultCount !== 1 ? 's' : ''}</span>
                                 <ChevronRight size={18} aria-hidden="true" />
                             </button>
                         </div>

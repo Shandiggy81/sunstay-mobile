@@ -12,9 +12,11 @@
 .ss-home-weather-copy > span, .ss-home-wind-copy > span { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-secondary); font-weight: 600; color: var(--color-slate-600); line-height: 1.25; }
 /* Missing weather must stay readable even though its details button is disabled. */
 .ss-home-weather-card:disabled .ss-home-weather-copy > span { white-space: normal; overflow: visible; text-overflow: clip; }
-.ss-home-wind-copy { gap: 4px; }
+/* Where both don't fit on a line, the speed drops to the next one whole. */
+.ss-home-wind-copy { flex-wrap: wrap; gap: 0 2px; }
 .ss-home-wind-copy strong { font-size: var(--text-secondary); font-weight: 800; line-height: 1.2; }
-.ss-home-wind-copy > span::before { content: '· '; }
+.ss-home-wind-copy strong::after { content: ' ·'; }
+.ss-home-wind-copy > span { white-space: nowrap; }
 .ss-home-weather-divider { display: none; }
 .ss-home-layers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ss-space-2); }
 .ss-home-layer { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 6px; border: 1px solid #ece6d9; border-radius: var(--radius-pill); background: white; font-size: var(--text-body); font-weight: 700; color: var(--color-ink); pointer-events: auto; }
@@ -49,7 +51,8 @@
 /* Above phone widths the header keeps the 390px phone layout instead of stretching. */
 @media (min-width: 480px) { .ss-map-first-topbar.ss-explore-topbar { right: auto; width: 358px; } }
 @media (max-width: 359px) { .ss-map-first-brand { width: 112px; object-fit: contain; } .ss-map-first-topbar-row { gap: 8px; } .ss-home-weather-card { column-gap: var(--ss-space-1); padding-inline: var(--ss-space-2); } .ss-map-first-search-icon { display: none; } .ss-home-search-row { gap: 8px; } .ss-map-first-search-pill { padding-left: 10px; gap: 4px; } }
-@media (max-width: 359px) { .ss-home-weather-card { padding-right: 6px; } .ss-home-wind-copy { gap: 2px; } .ss-home-wind-copy strong, .ss-home-wind-copy > span { font-size: var(--text-caption); } }
+@media (max-width: 389px) { .ss-home-weather-card { padding-right: 6px; } }
+@media (max-width: 374px) { .ss-home-wind-copy strong, .ss-home-wind-copy > span { font-size: var(--text-caption); } }
 /* While Rain or Wind is on the header is two tight rows: weather and switches, then search and filters. */
 .ss-map-first-home--weather .ss-map-first-topbar { top: calc(env(safe-area-inset-top, 0px) + 8px); }
 .ss-map-first-home--weather .ss-map-first-brand { display: none; }
