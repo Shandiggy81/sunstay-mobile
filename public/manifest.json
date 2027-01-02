@@ -1,29 +1,32 @@
 {
-  "name": "Sunstay Global",
-  "short_name": "Sunstay",
+  "name": "SunStay",
+  "short_name": "SunStay",
+  "description": "Find a Melbourne table or stay in the sun, in the shade or by the fire.",
+  "lang": "en-AU",
   "display": "standalone",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "background_color": "#ffffff",
   "theme_color": "#FFEA00",
   "icons": [
     {
-      "src": "/sun-badge.jpg",
-      "sizes": "320x320",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "/sunny-mascot.jpg",
-      "sizes": "320x320",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "/sunstay-logo.png",
-      "sizes": "239x320",
+      "src": "/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
