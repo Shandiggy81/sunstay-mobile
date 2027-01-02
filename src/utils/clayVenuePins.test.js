@@ -21,7 +21,7 @@ describe('clay venue pins', () => {
     it('maps representative demo venues', () => {
         const expected = {
             'Dick Whittington Tavern': 'pint',
-            'The Great Britain Hotel': 'garden-table',
+            'Harlow': 'garden-table',
             'The Emerson Rooftop': 'rooftop-bar',
             'Naked for Satan': 'rooftop-bar',
             'The Vineyard': 'wine',

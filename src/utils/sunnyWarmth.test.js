@@ -114,7 +114,7 @@ describe('sunnyWarmthAnswer with the repo venue data', () => {
         const r = sunnyWarmthAnswer('where can we sit by a fire in Richmond?', demoVenues);
         assert.deepEqual(r.venues, []);
         assert.equal(r.place, 'Richmond');
-        assert.equal(r.reply, "I couldn't confirm that any of the 2 Richmond venues I have lists a fireplace.");
+        assert.equal(r.reply, "I couldn't confirm that any of the 2 Richmond venues I have lists a fireplace. 1 of those venues has no heating details on record, so it's worth asking them directly.");
     });
 
     it('leaves other questions to chat-sunny', () => {
